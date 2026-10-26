@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ClipBoard Manager Test Page</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
+    />
+    <style>
+      #app button,
+      #app input,
+      #app div {
+        all: unset !important;
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" data-host-application="true">HOST APPLICATION CONTENT</div>
+
+    <h1>Test Page for ClipBoard Manager</h1>
+
+    <div id="copy-source">
+      <h2>Copy Source</h2>
+      <p id="text-content">This is sample text to copy for testing purposes.</p>
+      <pre id="code-content">
+const hello = "world";
+console.log(hello);</pre
+      >
+      <a id="link-content" href="https://example.com">https://example.com</a>
+      <div id="image-copy-area">
+        <h3>Image to Copy</h3>
+        <img
+          id="test-image"
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9QzwAEIGAUow0DACfpAQ8D1aH2AAAAAElFTkSuQmCC"
+          alt="Test red square"
+          width="50"
+          height="50"
+        />
+        <p>Right-click the image above and select "Copy Image"</p>
+      </div>
+    </div>
+
+    <div id="paste-target">
+      <h2>Paste Target</h2>
+      <input
+        type="text"
+        id="text-input"
+        placeholder="Click here to see tooltip"
+      />
+      <textarea id="text-area" placeholder="Paste area"></textarea>
+      <button type="button" id="outside-button">Outside action</button>
+      <div
+        contenteditable="true"
+        id="editable-div"
+        style="border: 1px solid #ccc; padding: 8px; min-height: 50px"
+      >
+        Click and type here...
+      </div>
+      <!-- Behaves like a chat/issue composer: it uploads pasted image files itself. -->
+      <textarea id="chat-composer" placeholder="Chat composer"></textarea>
+      <script>
+        document.getElementById("chat-composer").addEventListener("paste", (event) => {
+          const file = event.clipboardData && event.clipboardData.files[0];
+          if (!file || !file.type.startsWith("image/")) return;
+          event.preventDefault();
+          event.currentTarget.dataset.pastedImage = file.type + ":" + file.size;
+        });
+      </script>
+    </div>
+  </body>
+</html>

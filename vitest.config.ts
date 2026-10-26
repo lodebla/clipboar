@@ -1,0 +1,33 @@
+import { defineConfig } from "vitest/config";
+import vue from "@vitejs/plugin-vue";
+import { resolve } from "path";
+
+export default defineConfig({
+  plugins: [vue()],
+  resolve: {
+    alias: {
+      src: resolve(__dirname, "src"),
+    },
+  },
+  test: {
+    globals: true,
+    environment: "happy-dom",
+    // Repository suites fsync every commit: under a loaded disk the 5 s default
+    // times out on I/O, not on logic.
+    testTimeout: 20_000,
+    setupFiles: ["tests/setup/isolate-native-host.ts"],
+    include: [
+      "tests/unit/**/*.test.{ts,tsx}",
+      "tests/integration/native-host/**/*.test.ts",
+      "tests/integration/electron/**/*.test.ts",
+      "tests/windows/**/*.test.ts",
+      "tests/security/**/*.test.ts",
+    ],
+    // Real Windows paste smoke runs under Playwright (playwright.windows-paste.config.ts).
+    exclude: ["**/node_modules/**", "tests/integration/electron/windows-paste-smoke.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/shared/**", "src/composables/**", "src/stores/**"],
+    },
+  },
+});

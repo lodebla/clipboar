@@ -1,0 +1,586 @@
+/*
+ * Desktop overlay chrome layered on top of the shared Tooltip CSS
+ * (`generateTooltipCSS`). Rendered inside the overlay's shadow root, so the
+ * Quasar global styles of the SPA entry never reach it.
+ */
+:host {
+  display: block;
+  position: fixed;
+  inset: 0;
+}
+
+#clipboard-manager-tooltip.desktop-tooltip {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.desktop-tooltip-header {
+  position: relative;
+  -webkit-app-region: drag;
+  cursor: default;
+  gap: var(--cb-space-2);
+  font-family: var(--cb-font-display);
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+}
+
+.desktop-tooltip-header::before,
+.desktop-drawer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cb-primary), transparent 70%);
+  opacity: var(--cb-hud-accent);
+  pointer-events: none;
+}
+
+.desktop-tooltip-header:active {
+  cursor: default;
+}
+
+.desktop-no-drag,
+.desktop-tooltip-header button,
+.desktop-tooltip-header select,
+.desktop-tooltip-header input {
+  -webkit-app-region: no-drag;
+}
+
+.desktop-tooltip-title {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.desktop-tooltip-title > #clipboard-manager-tooltip-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-tooltip-header .header-actions {
+  flex: 0 0 auto;
+}
+
+.desktop-status {
+  font-family: var(--cb-font-display);
+  font-size: var(--cb-font-xs);
+  font-weight: 400;
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+  padding: 2px var(--cb-space-2);
+  border-radius: var(--cb-radius-sm);
+  border: 1px solid var(--cb-border);
+  color: var(--cb-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+.desktop-status--target {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 24px;
+  flex: 0 1 auto;
+}
+
+.desktop-paste-warmup-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: var(--cb-space-1) var(--cb-space-3);
+  border-bottom: 1px solid var(--cb-border);
+  color: var(--cb-text);
+  background: var(--cb-surface);
+  font-family: var(--cb-font-body);
+  font-size: var(--cb-font-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.desktop-paste-warmup-notice svg { flex: 0 0 auto; }
+.desktop-paste-warmup-notice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desktop-target-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.desktop-target-spinner {
+  animation: desktop-target-spin 1s linear infinite;
+}
+
+@keyframes desktop-target-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-target-spinner { animation: none; }
+}
+
+.desktop-status--target svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.desktop-status--watcher,
+.desktop-status--sync,
+.desktop-status--lock {
+  transition: color var(--cb-motion-fast) var(--cb-ease),
+    border-color var(--cb-motion-fast) var(--cb-ease),
+    opacity var(--cb-motion-fast) var(--cb-ease);
+}
+
+.desktop-status.is-muted,
+.desktop-status--watcher.is-paused,
+.desktop-status--sync.is-offline {
+  color: var(--cb-text-muted);
+}
+
+.desktop-status--sync.is-error,
+.desktop-status--lock.is-locked {
+  border-color: var(--cb-danger);
+  color: var(--cb-danger);
+}
+
+.desktop-status--target:not(.is-muted),
+.desktop-status--watcher:not(.is-paused),
+.desktop-status--sync.is-live {
+  border-color: var(--cb-primary);
+  box-shadow: var(--cb-glow);
+}
+
+.desktop-status--lock:not(.is-locked) {
+  border-color: var(--cb-success);
+}
+
+.desktop-icon-button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--cb-text-muted);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--cb-radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--cb-font-display);
+  transition: background-color var(--cb-motion-fast) var(--cb-ease),
+    border-color var(--cb-motion-fast) var(--cb-ease),
+    color var(--cb-motion-fast) var(--cb-ease),
+    transform var(--cb-motion-fast) var(--cb-ease-spring);
+}
+
+.desktop-icon-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.desktop-icon-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.desktop-icon-button:hover,
+.desktop-icon-button[aria-pressed="true"],
+.desktop-icon-button[aria-expanded="true"] {
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  border-color: var(--cb-border);
+}
+
+.desktop-icon-button[aria-pressed="true"],
+.desktop-icon-button[aria-expanded="true"] {
+  color: var(--cb-primary);
+  border-color: var(--cb-primary);
+  box-shadow: var(--cb-glow);
+}
+
+.desktop-icon-button:active,
+.desktop-drawer__link:active,
+.desktop-unlock button:active {
+  transform: scale(0.97);
+}
+
+.pin-btn {
+  position: relative;
+}
+
+.pin-btn[data-saved="true"] svg {
+  animation: desktop-pin-pop var(--cb-motion-slow) var(--cb-ease-spring);
+}
+
+.pin-btn[data-saved="true"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cb-success);
+}
+
+@keyframes desktop-pin-pop {
+  50% { transform: scale(1.25); }
+}
+
+#clipboard-manager-tooltip .desktop-icon-button:focus-visible,
+#clipboard-manager-tooltip .desktop-drawer select:focus-visible,
+#clipboard-manager-tooltip .desktop-drawer input:focus-visible,
+#clipboard-manager-tooltip .desktop-drawer__link:focus-visible,
+#clipboard-manager-tooltip .desktop-unlock input:focus-visible,
+#clipboard-manager-tooltip .desktop-unlock button:focus-visible {
+  /* Transparent, not none: forced-colors mode drops box-shadow but keeps the outline. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--cb-focus-ring);
+}
+
+/* Floats over the list so a paste result never reflows the Tooltip. */
+.desktop-feedback {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+  padding: 6px var(--cb-space-3);
+  color: var(--cb-text);
+  background: var(--cb-elevated);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  box-shadow: var(--cb-shadow-md);
+  font-family: var(--cb-font-body);
+  font-size: var(--cb-font-sm);
+  pointer-events: none;
+  animation: desktop-feedback-enter var(--cb-motion-base) var(--cb-ease) both;
+}
+.desktop-feedback__check {
+  flex: 0 0 auto;
+  color: var(--cb-success);
+}
+
+.desktop-feedback__message { min-width: 0; }
+
+.desktop-feedback.is-success {
+  color: var(--cb-success);
+  border-color: var(--cb-success);
+}
+
+.desktop-feedback.is-leaving {
+  animation: desktop-feedback-exit var(--cb-motion-fast) var(--cb-ease) both;
+}
+
+@keyframes desktop-feedback-exit {
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes desktop-feedback-enter {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+.desktop-feedback.is-error {
+  color: var(--cb-danger);
+}
+
+.clipboard-tooltip-body {
+  position: relative;
+}
+
+.desktop-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(340px, 100%);
+  background: var(--cb-bg);
+  color: var(--cb-text);
+  font-family: var(--cb-font-body);
+  font-size: var(--cb-font-md);
+  border-left: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg) 0 0 var(--cb-radius-lg);
+  box-shadow: var(--cb-shadow-md);
+  padding: var(--cb-space-2) var(--cb-space-3) var(--cb-space-3);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-2);
+  z-index: 10;
+  animation: desktop-drawer-enter var(--cb-motion-base) var(--cb-ease) both;
+}
+
+.desktop-drawer[data-closing="true"] {
+  animation: desktop-drawer-exit var(--cb-motion-base) var(--cb-ease) both;
+  pointer-events: none;
+}
+
+@keyframes desktop-drawer-enter {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes desktop-drawer-exit {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(16px); }
+}
+
+.desktop-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.desktop-drawer__header strong,
+.desktop-drawer__group legend {
+  font-family: var(--cb-font-display);
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+}
+
+.desktop-drawer__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cb-space-2);
+  font-size: var(--cb-font-sm);
+}
+
+.desktop-drawer__row--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.desktop-drawer__row small {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+}
+
+.desktop-drawer__inline {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+}
+
+.desktop-drawer__row[data-saved="true"]::after {
+  content: "Salvato";
+  display: inline-block;
+  color: var(--cb-success);
+  white-space: nowrap;
+  font-size: var(--cb-font-xs);
+  animation: desktop-saved-pulse var(--cb-motion-slow) var(--cb-ease-out);
+}
+
+@keyframes desktop-saved-pulse {
+  50% { opacity: 0.65; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-feedback,
+  .desktop-feedback.is-leaving,
+  .desktop-drawer,
+  .desktop-drawer[data-closing="true"],
+  .desktop-drawer__row[data-saved="true"]::after,
+  .pin-btn[data-saved="true"] svg {
+    animation: none;
+  }
+}
+
+.desktop-drawer__row .cb-select,
+.desktop-drawer__row .cb-segmented {
+  flex: 0 1 184px;
+  width: 184px;
+  min-width: 128px;
+  max-width: 184px;
+}
+
+.desktop-drawer__row input[type="number"] {
+  min-height: 32px;
+  min-width: 96px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-family: var(--cb-font-body);
+  font-size: var(--cb-font-sm);
+}
+
+/* Every drawer checkbox is an on/off setting: label on the left, switch on
+   the right, like the rows with a control. */
+.desktop-drawer__row:has(> input[type="checkbox"]),
+.desktop-drawer__inline:has(> input[type="checkbox"]) {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-self: stretch;
+}
+
+/* Reversed rows: label, then the "Salvato" badge, then the switch. */
+.desktop-drawer__row:has(> input[type="checkbox"]) > span {
+  order: 2;
+}
+
+.desktop-drawer__row:has(> input[type="checkbox"])::after {
+  order: 1;
+  margin-left: auto;
+}
+
+.desktop-drawer input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--cb-border);
+  border-radius: 999px;
+  background: var(--cb-surface);
+  cursor: pointer;
+  transition: background-color var(--cb-motion-fast) var(--cb-ease-out),
+    border-color var(--cb-motion-fast) var(--cb-ease-out);
+}
+
+.desktop-drawer input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cb-text-muted);
+  transition: transform var(--cb-motion-fast) var(--cb-ease-out);
+}
+
+.desktop-drawer input[type="checkbox"]:checked {
+  border-color: var(--cb-primary);
+  background: var(--cb-primary);
+}
+
+.desktop-drawer input[type="checkbox"]:checked::after {
+  background: var(--cb-on-primary);
+  transform: translateX(16px);
+}
+
+.desktop-drawer input[type="checkbox"]:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--cb-focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-drawer input[type="checkbox"],
+  .desktop-drawer input[type="checkbox"]::after {
+    transition: none;
+  }
+}
+
+.desktop-drawer__group {
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-md);
+  padding: 6px var(--cb-space-2) var(--cb-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-2);
+  margin: 0;
+}
+
+.desktop-drawer__group legend {
+  font-size: var(--cb-font-xs);
+  color: var(--cb-text-muted);
+  padding: 0 var(--cb-space-1);
+}
+
+.desktop-drawer__link {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cb-radius-sm);
+  color: var(--cb-primary);
+  font-family: var(--cb-font-display);
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+  cursor: pointer;
+  padding: var(--cb-space-1) 0;
+  text-decoration: underline;
+}
+
+.desktop-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-2);
+  padding: var(--cb-space-5);
+  font-family: var(--cb-font-body);
+}
+
+.desktop-unlock input {
+  min-height: 32px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-family: var(--cb-font-body);
+  padding: var(--cb-space-1) var(--cb-space-2);
+}
+
+.desktop-unlock button {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 var(--cb-space-4);
+  border-radius: var(--cb-radius-sm);
+  border: 1px solid var(--cb-primary);
+  background: var(--cb-primary);
+  color: var(--cb-on-primary);
+  font-family: var(--cb-font-display);
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+  cursor: pointer;
+  transition: background-color var(--cb-motion-fast) var(--cb-ease);
+}
+
+.desktop-unlock button:hover {
+  background-image: linear-gradient(rgba(var(--cb-text-rgb), 0.12), rgba(var(--cb-text-rgb), 0.12));
+}

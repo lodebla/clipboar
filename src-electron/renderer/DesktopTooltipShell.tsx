@@ -1,0 +1,621 @@
+import { h } from "preact";
+import {
+  IconCheck,
+  IconArrowRight,
+  IconCopy,
+  IconLoader2,
+  IconPin,
+  IconPinFilled,
+  IconSettings,
+  IconX,
+} from "@tabler/icons-preact";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import HistoryPanel from "../../src-bex/history-panel/HistoryPanel";
+import type { HistoryActions } from "../../src-bex/history-panel/actions";
+import type { HistoryViewDensity } from "../../src-bex/tooltip/density";
+import type { HistoryDateDisplay } from "../../src/shared/history-date";
+import { generateTooltipCSS } from "../../src-bex/tooltip/styles";
+import type {
+  DesktopSurfaceSettings,
+  SharedSettings,
+} from "../../src/shared/desktop-settings";
+import type { OverlayState } from "../../src/shared/desktop-overlay";
+import type { PasteResult } from "../../src/shared/paste-contracts";
+import { PASTE_DIAGNOSTIC } from "../paste/paste-diagnostics";
+import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
+import type {
+  ClipboardDesktopApi,
+  CryptoStatusSnapshot,
+} from "../../src/types/electron";
+import { DEFAULT_THEME, motionDurationMs, resolveTheme } from "../../src/themes";
+import { createElectronSurfaceClient } from "./electron-surface-client";
+import { QuickSettingsDrawer } from "./QuickSettingsDrawer";
+import desktopOverlayCss from "./desktop-overlay.css?inline";
+
+/**
+ * Desktop Tooltip shell. Embeds the shared `HistoryPanel` over the Electron
+ * `SurfaceClient` and adds the desktop-only chrome: captured target, lock,
+ * sync, and watcher status, the pin toggle, and the quick-settings drawer.
+ * Paste and copy are runtime-owned: the renderer names the item and Electron
+ * main resolves the payload, stages it, and injects into the captured target.
+ */
+export interface DesktopTooltipShellProps {
+  desktop: ClipboardDesktopApi;
+}
+
+type Feedback = { tone: "info" | "error" | "success"; message: string };
+
+const COPY_ONLY_HIDE_DELAY_MS = 1200;
+const SUCCESS_DELAY_MS = 1500;
+const ERROR_DELAY_MS = 5000;
+
+const SYNC_LABELS: Record<SurfaceSyncStatus, string> = {
+  offline: "Sincronizzazione non disponibile",
+  connecting: "Sincronizzazione in corso",
+  live: "Sincronizzazione attiva",
+  error: "Errore di sincronizzazione",
+};
+
+export function describePasteResult(result: PasteResult): Feedback | null {
+  switch (result.status) {
+    case "confirmed":
+    case "injected-unverified":
+      return null;
+    case "copied-only":
+      if (result.diagnosticCode === PASTE_DIAGNOSTIC.fileUnavailable) {
+        return { tone: "error", message: "File non più disponibile" };
+      }
+      if (result.diagnosticCode === PASTE_DIAGNOSTIC.targetMissing && !result.copied) {
+        return { tone: "error", message: "Nessuna destinazione per incollare." };
+      }
+      return {
+        tone: "info",
+        message: "Copiato negli appunti: premi Ctrl+V nella destinazione.",
+      };
+    case "target-stale":
+      return result.copied
+        ? {
+            tone: "error",
+            message:
+              "La destinazione non è più disponibile: la clip è negli appunti, incolla con Ctrl+V.",
+          }
+        : { tone: "error", message: "Nessuna destinazione per incollare." };
+    case "permission-denied":
+      return {
+        tone: "error",
+        message: result.copied
+          ? "Incolla non consentito: la clip è negli appunti, incolla con Ctrl+V."
+          : "Clip non disponibile: sblocca il profilo e riprova.",
+      };
+    case "unsupported":
+      return {
+        tone: "error",
+        message: result.copied
+          ? "Incolla automatico non disponibile: la clip è negli appunti."
+          : "Impossibile incollare questa clip.",
+      };
+}
+}
+
+export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
+  const client = useMemo(() => createElectronSurfaceClient(desktop), [desktop]);
+  const [shared, setShared] = useState<SharedSettings | null>(null);
+  const [surface, setSurface] = useState<DesktopSurfaceSettings | null>(null);
+  const [crypto, setCrypto] = useState<CryptoStatusSnapshot | null>(null);
+  const [sync, setSync] = useState<SurfaceSyncStatus>("offline");
+  const [overlay, setOverlay] = useState<OverlayState | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedbackLeaving, setFeedbackLeaving] = useState(false);
+  const [pinSaved, setPinSaved] = useState(false);
+  const [session, setSession] = useState(0);
+  const [passphrase, setPassphrase] = useState("");
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const drawerOpenRef = useRef(drawerOpen);
+  drawerOpenRef.current = drawerOpen;
+  const hideTimerRef = useRef<number | undefined>(undefined);
+  const feedbackTimerRef = useRef<number | undefined>(undefined);
+  const drawerTimerRef = useRef<number | undefined>(undefined);
+  const hidePendingRef = useRef(false);
+  const settingsOpeningRef = useRef(false);
+  const pinPendingRef = useRef(false);
+  const feedbackExitTimerRef = useRef<number | undefined>(undefined);
+  const visibleRef = useRef(false);
+  const pinSavedTimerRef = useRef<number | undefined>(undefined);
+
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadShared = useCallback(
+    () =>
+      desktop.getSharedSettings().then(
+        (settings) => {
+          setShared(settings);
+          setLoadFailed(false);
+        },
+        () => setLoadFailed(true),
+      ),
+    [desktop],
+  );
+  const loadSurface = useCallback(
+    () => desktop.getDesktopSettings().then(setSurface, () => {
+      setFeedback({ tone: "error", message: "Impossibile caricare le impostazioni: riprova." });
+    }),
+    [desktop],
+  );
+
+  useEffect(() => {
+    void loadShared();
+    void loadSurface();
+    void desktop.getCryptoStatus().then(setCrypto, () =>
+      setFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." }),
+    );
+    void desktop.getSyncStatus().then(setSync, () => setSync("error"));
+    void desktop.getOverlayState("tooltip").then((state) => {
+      visibleRef.current = state.visible;
+      setOverlay(state);
+    }, () => setFeedback({ tone: "error", message: "Impossibile leggere la finestra: riprova." }));
+    const unsubscribers = [
+      desktop.onSettingsInvalidated((event) => {
+        void (event.namespace === "shared" ? loadShared() : loadSurface());
+      }),
+      desktop.onLockStateChanged((event) => {
+        setCrypto((current) =>
+          current ? { ...current, locked: event.locked } : current,
+        );
+        // Shared settings are repository-owned and unreadable while locked.
+        if (!event.locked) void loadShared();
+      }),
+      desktop.onSyncStatusChanged((event) => setSync(event.status)),
+      desktop.onOverlayStateChanged(({ state }) => {
+        if (state.surface !== "tooltip") return;
+        // A timed copy-only hide belongs to the session that scheduled it.
+        if (state.visible !== visibleRef.current) {
+          window.clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = undefined;
+        }
+        // The next opening needs a fresh session (new query, cleared search,
+        // focused search field). It is prepared when the overlay hides, so
+        // it is already mounted and loaded when shown: keys typed right
+        // after opening are never sent to a session about to be replaced.
+        if (!state.visible && visibleRef.current) {
+          setSession((value) => value + 1);
+          setFeedback(null);
+          window.clearTimeout(feedbackTimerRef.current);
+          window.clearTimeout(feedbackExitTimerRef.current);
+          setFeedbackLeaving(false);
+          window.clearTimeout(pinSavedTimerRef.current);
+          setPinSaved(false);
+          window.clearTimeout(drawerTimerRef.current);
+          setDrawerOpen(false);
+          setDrawerClosing(false);
+        }
+        if (state.visible && !visibleRef.current) {
+          // The profile may have been locked while the overlay was hidden.
+          void desktop.getCryptoStatus().then(setCrypto, () =>
+            setFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." }),
+          );
+        }
+        visibleRef.current = state.visible;
+        setOverlay(state);
+      }),
+    ];
+    return () => {
+      for (const unsubscribe of unsubscribers) unsubscribe();
+      window.clearTimeout(hideTimerRef.current);
+      window.clearTimeout(feedbackTimerRef.current);
+      window.clearTimeout(drawerTimerRef.current);
+      window.clearTimeout(feedbackExitTimerRef.current);
+      window.clearTimeout(pinSavedTimerRef.current);
+    };
+  }, [desktop, loadShared, loadSurface]);
+
+  const showFeedback = useCallback((next: Feedback | null, duration?: number) => {
+    window.clearTimeout(feedbackTimerRef.current);
+    window.clearTimeout(feedbackExitTimerRef.current);
+    setFeedbackLeaving(false);
+    setFeedback(next);
+    if (next && duration !== undefined) {
+      feedbackTimerRef.current = window.setTimeout(() => {
+        feedbackTimerRef.current = undefined;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+          setFeedback(null);
+          return;
+        }
+        setFeedbackLeaving(true);
+        feedbackExitTimerRef.current = window.setTimeout(() => {
+          feedbackExitTimerRef.current = undefined;
+          setFeedback(null);
+          setFeedbackLeaving(false);
+        }, motionDurationMs("fast"));
+      }, duration);
+    }
+  }, []);
+
+  const hide = useCallback(() => {
+    if (hidePendingRef.current) return;
+    hidePendingRef.current = true;
+    void desktop.hideTooltip().catch(() =>
+      showFeedback({ tone: "error", message: "Impossibile chiudere la finestra: riprova." }, ERROR_DELAY_MS),
+    ).finally(() => { hidePendingRef.current = false; });
+  }, [desktop, showFeedback]);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    window.clearTimeout(drawerTimerRef.current);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      setDrawerClosing(false);
+      return;
+    }
+    setDrawerClosing(true);
+    drawerTimerRef.current = window.setTimeout(() => setDrawerClosing(false), motionDurationMs("base"));
+  }, []);
+
+  useLayoutEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (drawerOpenRef.current) closeDrawer();
+      else hide();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hide, closeDrawer]);
+
+  const showResult = useCallback(
+    (result: PasteResult) => {
+      const next = describePasteResult(result);
+      showFeedback(
+        next ?? (visibleRef.current && surface?.tooltipPinned
+          ? { tone: "success", message: "Inserito" }
+          : null),
+        next?.tone === "error" ? ERROR_DELAY_MS : next ? undefined : SUCCESS_DELAY_MS,
+      );
+      window.clearTimeout(hideTimerRef.current);
+      if (result.status === "copied-only") {
+        hideTimerRef.current = window.setTimeout(hide, COPY_ONLY_HIDE_DELAY_MS);
+      }
+    },
+    [hide, showFeedback, surface?.tooltipPinned],
+  );
+
+  // Runtime-owned actions: the renderer names the item, Electron main resolves
+  // the payload. Every outcome is "handled" because the shell reports its own
+  // feedback (and closes the overlay after a copy).
+  const historyActions = useMemo<HistoryActions>(
+    () => ({
+      paste: async (item) => {
+        try {
+          showResult(await desktop.paste({ itemId: item.id, source: "tooltip" }));
+        } catch {
+          showFeedback({ tone: "error", message: "Impossibile incollare questa clip. Riprova." }, ERROR_DELAY_MS);
+        }
+        return "handled";
+      },
+      copy: async (item) => {
+        try {
+          const result = await desktop.copyItem({ itemId: item.id, source: "tooltip" });
+          if (!result.copied) throw new Error(result.diagnosticCode || "COPY_FAILED");
+          if (result.diagnosticCode === PASTE_DIAGNOSTIC.fileUnavailable) {
+            showFeedback({ tone: "error", message: "File non più disponibile" }, ERROR_DELAY_MS);
+            return "handled";
+          }
+          hide();
+        } catch {
+          showFeedback({ tone: "error", message: "Impossibile copiare la clip: riprova." }, ERROR_DELAY_MS);
+        }
+        return "handled";
+      },
+      copyMany: async (items, separator) => {
+        const itemIds = items.map((item) => item.id);
+        if (itemIds.length === 0) return "handled";
+        try {
+          const result = await desktop.copyItems({ itemIds, source: "tooltip", ...(separator ? { separator } : {}) });
+          if (!result.copied) throw new Error(result.diagnosticCode || "COPY_FAILED");
+          hide();
+        } catch {
+          showFeedback({ tone: "error", message: "Impossibile copiare le clip: riprova." }, ERROR_DELAY_MS);
+        }
+        return "handled";
+      },
+      pasteMany: async (items, separator) => {
+        const itemIds = items.map(item => item.id);
+        if (!itemIds.length) return "handled";
+        try {
+          showResult(await desktop.pasteItems({ itemIds, source: "tooltip", ...(separator ? { separator } : {}) }));
+        } catch {
+          showFeedback({ tone: "error", message: "Impossibile incollare le clip. Riprova." }, ERROR_DELAY_MS);
+        }
+        return "handled";
+      },
+      openLink: async (item) => {
+        const result = await desktop.openLink(item.id).catch(() => null);
+        if (!result?.success)
+          showFeedback({ tone: "error", message: "Impossibile aprire il link. Riprova." }, ERROR_DELAY_MS);
+        return "handled";
+      },
+    }),
+    [desktop, hide, showFeedback, showResult],
+  );
+
+  const updateShared = useCallback(
+    async (patch: Partial<SharedSettings>) => {
+      try {
+        setShared(await desktop.updateSharedSettings(patch));
+      } catch {
+        showFeedback({ tone: "error", message: "Impossibile salvare le impostazioni: riprova." }, ERROR_DELAY_MS);
+        throw new Error("SETTINGS_SAVE_FAILED");
+      }
+    },
+    [desktop, showFeedback],
+  );
+  const changeDensity = useCallback(
+    (density: HistoryViewDensity) => {
+      void updateShared({ tooltipDensity: density }).catch(() => undefined);
+    },
+    [updateShared],
+  );
+  const updateSurface = useCallback(
+    async (patch: Partial<DesktopSurfaceSettings>) => {
+      try {
+        setSurface(await desktop.updateDesktopSettings(patch));
+      } catch {
+        showFeedback({ tone: "error", message: "Impossibile salvare le impostazioni: riprova." }, ERROR_DELAY_MS);
+        throw new Error("SETTINGS_SAVE_FAILED");
+      }
+    },
+    [desktop, showFeedback],
+  );
+
+  const unlock = useCallback(
+    async (event: Event) => {
+      event.preventDefault();
+      if (!passphrase) return;
+      let outcome;
+      try {
+        outcome = await desktop.unlockWithPassphrase(passphrase);
+      } catch {
+        showFeedback({ tone: "error", message: "Impossibile sbloccare il profilo: riprova." }, ERROR_DELAY_MS);
+        return;
+      }
+      setPassphrase("");
+      if (outcome?.success) {
+        setUnlockError(null);
+        try {
+          setCrypto(await desktop.getCryptoStatus());
+        } catch {
+          showFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." }, ERROR_DELAY_MS);
+        }
+      } else {
+        setUnlockError("Passphrase non valida.");
+      }
+    },
+    [desktop, passphrase, showFeedback],
+  );
+
+  const dateDisplay = useMemo<HistoryDateDisplay>(
+    () => ({
+      format: shared?.dateFormat ?? "relative",
+      showAbsoluteInDetail: shared?.showAbsoluteDateInDetail ?? true,
+    }),
+    [shared?.dateFormat, shared?.showAbsoluteDateInDetail],
+  );
+  const themeName = resolveTheme(shared?.themeName ?? DEFAULT_THEME).name;
+  const css = useMemo(
+    () => `${generateTooltipCSS(themeName)}\n${desktopOverlayCss}`,
+    [themeName],
+  );
+  const target = overlay?.target ?? null;
+  const targetState = target ? "connected" : overlay?.pasteWarmup ?? "copy-only";
+  const targetLabel = target ? target.label
+    : targetState === "starting" ? "Avvio incolla diretto…"
+    : targetState === "ready-next-open" ? "Incolla diretto pronto" : "Solo copia";
+  const targetExplanation = target ? `Incolla in ${target.label}`
+    : targetState === "starting" ? "Incolla diretto in avvio: per ora Invio copia la clip negli appunti, poi incolla tu con Ctrl+V."
+    : targetState === "ready-next-open" ? "Pronto dalla prossima apertura: questa volta Invio copia negli appunti."
+    : "Nessuna destinazione catturata";
+  const warmingUp = targetState === "starting" || targetState === "ready-next-open";
+  const locked = crypto?.locked === true;
+  const pinned = surface?.tooltipPinned === true;
+  // Rapid clicks toggle from the last requested state, not from settings
+  // that have not been re-read yet.
+  const togglePinned = () => {
+    if (pinPendingRef.current) return;
+    pinPendingRef.current = true;
+    const next = !pinned;
+    void desktop.updateDesktopSettings({ tooltipPinned: next }).then(
+      (settings) => {
+        setSurface(settings);
+        window.clearTimeout(pinSavedTimerRef.current);
+        setPinSaved(true);
+        pinSavedTimerRef.current = window.setTimeout(() => setPinSaved(false), SUCCESS_DELAY_MS);
+      },
+      () => showFeedback({ tone: "error", message: "Impossibile salvare il blocco della finestra: riprova." }, ERROR_DELAY_MS),
+    ).finally(() => {
+      pinPendingRef.current = false;
+    });
+  };
+
+  return (
+    <div id="clipboard-manager-tooltip" class="desktop-tooltip" data-theme={themeName}>
+      <style>{css}</style>
+      <header class="clipboard-tooltip-header desktop-tooltip-header">
+        <div class="desktop-tooltip-title">
+          <span id="clipboard-manager-tooltip-title">Cronologia appunti</span>
+          <span
+            class={`desktop-status desktop-status--target${targetState === "copy-only" ? " is-muted" : ""}`}
+            data-testid="tooltip-target-status"
+            data-state={targetState}
+            role={warmingUp ? undefined : "status"}
+            aria-live={warmingUp ? undefined : "polite"}
+            title={targetExplanation}
+          >
+            {targetState === "starting"
+              ? <IconLoader2 class="desktop-target-spinner" aria-hidden="true" size={14} stroke={1.75} />
+              : targetState === "ready-next-open"
+                ? <IconCheck aria-hidden="true" size={14} stroke={1.75} />
+                : target
+                  ? <IconArrowRight aria-hidden="true" size={14} stroke={1.75} />
+                  : <IconCopy aria-hidden="true" size={14} stroke={1.75} />}
+            <span class="desktop-target-label" aria-hidden="true">{targetLabel}</span>
+            <span class="desktop-sr-only">{targetExplanation}</span>
+          </span>
+        </div>
+        <div class="header-actions desktop-no-drag">
+          <span
+            class={`desktop-status desktop-status--sync is-${sync}`}
+            data-testid="tooltip-sync-status"
+          >
+            {SYNC_LABELS[sync]}
+          </span>
+          {surface && (
+            <span
+              class={`desktop-status desktop-status--watcher${surface.watcherPaused ? " is-paused" : ""}`}
+              data-testid="tooltip-watcher-status"
+            >
+              {surface.watcherPaused ? "Cattura in pausa" : "Cattura attiva"}
+            </span>
+          )}
+          {crypto?.mode === "encrypted" && (
+            <span
+              class={`desktop-status desktop-status--lock${locked ? " is-locked" : ""}`}
+              data-testid="tooltip-lock-status"
+            >
+              {locked ? "Bloccato" : "Sbloccato"}
+            </span>
+          )}
+          <button
+            type="button"
+            class={`desktop-icon-button pin-btn${pinned ? " pinned" : ""}`}
+            aria-label="Mantieni aperto"
+            aria-pressed={pinned}
+            data-saved={pinSaved || undefined}
+            disabled={!surface}
+            title="Mantieni aperto quando perde il focus"
+            onClick={togglePinned}
+          >
+            {pinned
+              ? <IconPinFilled aria-hidden="true" size={16} stroke={1.75} />
+              : <IconPin aria-hidden="true" size={16} stroke={1.75} />}
+          </button>
+          <button
+            type="button"
+            class="desktop-icon-button"
+            aria-label="Impostazioni rapide"
+            aria-expanded={drawerOpen}
+            onClick={() => {
+              if (drawerOpen) closeDrawer();
+              else {
+                window.clearTimeout(drawerTimerRef.current);
+                setDrawerClosing(false);
+                setDrawerOpen(true);
+              }
+            }}
+          >
+            <IconSettings aria-hidden="true" size={16} stroke={1.75} />
+          </button>
+          <button
+            type="button"
+            class="desktop-icon-button close-btn"
+            aria-label="Chiudi"
+            onClick={hide}
+          >
+            <IconX aria-hidden="true" size={16} stroke={1.75} />
+          </button>
+        </div>
+      </header>
+      {warmingUp && (
+        <div class="desktop-paste-warmup-notice" data-testid="tooltip-paste-warmup-notice"
+          data-state={targetState} role="status" aria-live="polite">
+          {targetState === "starting"
+            ? <IconLoader2 class="desktop-target-spinner" aria-hidden="true" size={14} stroke={1.75} />
+            : <IconCheck aria-hidden="true" size={14} stroke={1.75} />}
+          <span>{targetState === "starting"
+            ? "Incolla diretto in avvio: per ora Invio copia la clip, poi incolli tu con Ctrl+V."
+            : "Incolla diretto pronto dalla prossima apertura. Per questa volta Invio copia."}</span>
+        </div>
+      )}
+      {feedback && (
+        <div
+          class={`desktop-feedback is-${feedback.tone}${feedbackLeaving ? " is-leaving" : ""}`}
+          role={feedback.tone === "error" ? "alert" : "status"}
+          data-testid="tooltip-feedback"
+        >
+          {feedback.tone === "success" && (
+            <IconCheck
+              class="desktop-feedback__check"
+              aria-hidden="true"
+              size={16}
+              stroke={1.75}
+            />
+          )}
+          <span class="desktop-feedback__message">{feedback.message}</span>
+        </div>
+      )}
+      <div class="clipboard-tooltip-body">
+        <div class="clipboard-tooltip-content">
+          {locked ? (
+            <form class="desktop-unlock" onSubmit={unlock} aria-label="Sblocca profilo">
+              <p>Il profilo cifrato è bloccato. Inserisci la passphrase per vedere la cronologia.</p>
+              <input
+                type="password"
+                aria-label="Passphrase"
+                placeholder="Passphrase"
+                autoFocus
+                value={passphrase}
+                onInput={(event) => setPassphrase(event.currentTarget.value)}
+              />
+              <button type="submit">Sblocca</button>
+              <button type="button" data-testid="tooltip-forgot-passphrase" style={{ background: "transparent", color: "var(--cb-primary)", border: "none", padding: 0 }} onClick={() => {
+                settingsOpeningRef.current = true;
+                void desktop.openSettings().catch(() =>
+                  showFeedback({ tone: "error", message: "Impossibile aprire le impostazioni: riprova." }, ERROR_DELAY_MS),
+                ).finally(() => { settingsOpeningRef.current = false; });
+              }}>Ho dimenticato la passphrase</button>
+              {unlockError && <p role="alert">{unlockError}</p>}
+            </form>
+          ) : shared && surface ? (
+            <HistoryPanel
+              key={session}
+              client={client}
+              actions={historyActions}
+              density={shared.tooltipDensity}
+              multiPasteSeparator={shared.multiPasteSeparator}
+              dateDisplay={dateDisplay}
+              onDensityChange={changeDensity}
+              categoryRules={shared.categoryRules}
+              colorCategory={shared.colorCategory}
+              linkPreviewsEnabled={shared.linkPreviews}
+              onEnableLinkPreviews={async () => {
+                await updateShared({ linkPreviews: true });
+              }}
+              autoFocusSearch
+            />
+          ) : loadFailed && crypto?.locked === false ? (
+            <div class="empty-state" role="alert">
+              Il profilo non è disponibile. Riprova o apri le impostazioni complete.
+            </div>
+          ) : (
+            <div class="loading">Caricamento…</div>
+          )}
+        </div>
+        {(drawerOpen || drawerClosing) && shared && surface && (
+          <QuickSettingsDrawer
+            closing={drawerClosing}
+            shared={shared}
+            surface={surface}
+            onUpdateShared={updateShared}
+            onUpdateSurface={updateSurface}
+            onOpenSettings={() => {
+              if (settingsOpeningRef.current) return;
+              settingsOpeningRef.current = true;
+              void desktop.openSettings().catch(() =>
+                showFeedback({ tone: "error", message: "Impossibile aprire le impostazioni: riprova." }, ERROR_DELAY_MS),
+              ).finally(() => { settingsOpeningRef.current = false; });
+            }}
+            onClose={closeDrawer}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

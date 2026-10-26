@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta property="og:url" content="" />
+    <meta property="og:title" content="Titolo della pagina fixture" />
+    <meta property="og:site_name" content="Sito fixture" />
+    <meta property="og:image" content="https://link-preview.test/preview.png" />
+    <link rel="icon" href="https://link-preview.test/favicon.png" />
+    <title>Titolo della pagina fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Pagina fixture per le anteprime</h1>
+      <a id="copy-target"></a>
+    </main>
+    <script>
+      const currentUrl = window.location.href;
+      document.querySelector('meta[property="og:url"]').content = currentUrl;
+      const link = document.querySelector("#copy-target");
+      link.href = currentUrl;
+      link.textContent = currentUrl;
+    </script>
+  </body>
+</html>

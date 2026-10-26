@@ -1,0 +1,74 @@
+import { test, expect } from '@playwright/test';
+import { setupExtensionContext, teardownExtensionContext, type ExtensionFixture } from './helpers/test-context';
+import { getPopupUrl } from './helpers/extension-loader';
+let ctx: ExtensionFixture;
+test.beforeAll(async () => { ctx = await setupExtensionContext(); });
+test.afterAll(async () => { await teardownExtensionContext(ctx); });
+test('Space preview edits, saves, restores Undo and assigns a snippet tag', async () => {
+  const page = await ctx.context.newPage();
+  await page.goto(getPopupUrl(ctx.extensionId));
+  await page.evaluate(async () => {
+    await chrome.runtime.sendMessage({ type: 'clipboard:replace-history', data: { items: [{ id: 'preview-e2e', type: 'text', content: 'Testo originale anteprima', timestamp: Date.now(), isPinned: false, source: 'extension' }] } });
+  });
+  await page.reload();
+  const list = page.getByRole('listbox', { name: 'Risultati della cronologia degli appunti' });
+  await expect(page.locator('.clipboard-item')).toContainText('Testo originale anteprima');
+  await list.focus(); await page.keyboard.press('Space');
+  const preview = page.getByRole('dialog', { name: 'Anteprima', exact: true });
+  await expect(preview).toBeVisible();
+  const editor = preview.getByLabel("Contenuto dell'elemento");
+  await expect(editor).toHaveValue('Testo originale anteprima');
+  await editor.fill('Testo modificato anteprima');
+  await editor.press('Control+s');
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByText('Modifiche salvate', { exact: true })).toBeVisible();
+  await expect(page.locator('.clipboard-item')).toContainText('Testo modificato anteprima');
+  await page.locator('.tooltip-toast').getByRole('button', { name: 'Annulla', exact: true }).click();
+  await expect(page.locator('.clipboard-item')).toContainText('Testo originale anteprima');
+  await list.focus(); await page.keyboard.press('Space');
+  await preview.getByLabel('Tag snippet').fill('anteprima-e2e');
+  await preview.getByRole('button', { name: 'Salva tag', exact: true }).click();
+  await expect(preview.getByText('Tag salvato', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(preview).toHaveCount(0); await expect(list).toBeFocused();
+  const tag = await page.evaluate(async () => {
+    const response: unknown = await chrome.runtime.sendMessage({ type: 'clipboard:get-item-by-snippet-tag', data: { tag: 'anteprima-e2e' } });
+    if (typeof response !== 'object' || response === null || !('item' in response)) return null;
+    const item = response.item;
+    return typeof item === 'object' && item !== null && 'snippetTag' in item ? item.snippetTag : null;
+  });
+  expect(tag).toBe('anteprima-e2e');
+  await page.close();
+});
+
+test('resizing creates a new image capture and keeps the original bytes', async () => {
+  const page = await ctx.context.newPage();
+  await page.goto(getPopupUrl(ctx.extensionId));
+  await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(64, 40);
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#0088ff'; context.fillRect(0, 0, 64, 40);
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    const read = Promise.withResolvers<string>();
+    const reader = new FileReader();
+    reader.onload = () => read.resolve(String(reader.result));
+    reader.onerror = () => read.reject(Error('image'));
+    reader.readAsDataURL(blob);
+    await chrome.runtime.sendMessage({ type: 'clipboard:replace-history', data: { items: [{ id: 'original-image', type: 'image', content: await read.promise, timestamp: Date.now(), isPinned: false, source: 'extension' }] } });
+  });
+  await page.reload();
+  const list = page.getByRole('listbox', { name: 'Risultati della cronologia degli appunti' });
+  await expect(page.locator('.clipboard-item')).toHaveCount(1);
+  await list.focus(); await page.keyboard.press('Space');
+  const dialog = page.getByRole('dialog', { name: 'Anteprima', exact: true });
+  await expect(dialog.locator('.clip-preview-image__info')).toContainText('64 × 40 px');
+  await dialog.getByRole('button', { name: '50%', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Ridimensiona', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.clipboard-item')).toHaveCount(2);
+  await expect(page.locator('.clipboard-item.keyboard-selected')).not.toHaveAttribute('data-item-id', 'original-image');
+  await page.keyboard.press('Space');
+  await expect(dialog.locator('.clip-preview-image__info')).toContainText('32 × 20 px');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-item-id=\"original-image\"]')).toHaveCount(1);
+  await page.close();
+});
