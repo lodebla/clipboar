@@ -17,7 +17,7 @@ import {
  * ephemeral X25519 ⨯ recipient key → HKDF-SHA-256 → AES-256-GCM. Only
  * Electron, which derives the recipient private key from the profile's
  * key-store-protected mailbox key, can open a record; the host can write
- * but never read. Node-only (used by Electron main and the bundled host).
+ * but never read. This Node codec serves Electron main; native/host mirrors it.
  */
 
 export const SEALED_MAILBOX_FORMAT = "clipboard-manager-sealed-mailbox";

@@ -20,7 +20,7 @@ import {
 } from "../../../src-electron/sync/mailbox";
 import { createSecretProtector } from "../../../src-electron/sync/desktop-endpoint";
 import { createDesktopSyncService } from "../../../src-electron/sync/desktop-sync-service";
-import { createLocalDesktopRelay } from "../../../native-host/local-desktop-client";
+import { createNativeHostClient } from "../../helpers/native-host-client";
 import { recoverEncryptionMigration } from "../../../src-electron/repository/encryption-migration";
 
 const points = [
@@ -281,7 +281,7 @@ describe("real SIGKILL desktop recovery", () => {
         await assertExactlyOnce(repository, 3);
       } else if (point === "sync-before-ack") {
         const configDir = join(base, "config");
-        const protector = createSecretProtector("linux");
+        const protector = createSecretProtector(process.platform);
         const service = createDesktopSyncService({
           profileRoot: root,
           configDir,
@@ -298,12 +298,9 @@ describe("real SIGKILL desktop recovery", () => {
           },
         });
         await service.start();
-        const relay = await createLocalDesktopRelay({
-          configDir,
-          protector,
-          retryMs: 100,
-        });
+        const relay = await createNativeHostClient(configDir);
         try {
+          await relay.waitFor((message) => message.type === "STATUS" && message.status.desktop === "live", "live recovery link", { timeoutMs: 10_000 });
           const reply = await relay.forward({
             protocolVersion: 1,
             id: "retry-push",
@@ -315,7 +312,7 @@ describe("real SIGKILL desktop recovery", () => {
             ack: { operationIds: ["crash-operation-1"] },
           });
         } finally {
-          relay.close();
+          await relay.close();
           await service.stop();
         }
         await assertExactlyOnce(repository, 1);

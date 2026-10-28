@@ -1,0 +1,233 @@
+[
+  {
+    "value": null,
+    "direction": "to-host",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "id": "vector-0001",
+      "type": "HELLO"
+    },
+    "direction": "to-host",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "protocolVersion": 9,
+      "id": "vector-0001",
+      "type": "HELLO"
+    },
+    "direction": "to-host",
+    "result": "UNSUPPORTED_VERSION"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "bad",
+      "type": "HELLO"
+    },
+    "direction": "to-host",
+    "result": "INVALID_ID"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "READ"
+    },
+    "direction": "to-host",
+    "result": "UNKNOWN_TYPE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "STATUS",
+      "status": {
+        "hostVersion": "test",
+        "desktop": "live",
+        "mailbox": "available",
+        "profile": "plain"
+      }
+    },
+    "direction": "to-host",
+    "result": "UNKNOWN_TYPE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "HELLO",
+      "client": {
+        "kind": "chrome",
+        "actorId": "browser-a"
+      }
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "HELLO",
+      "client": {
+        "kind": "chrome"
+      },
+      "extra": "no"
+    },
+    "direction": "to-host",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "PAIR_REQUEST",
+      "pairing": {
+        "browserIdentityKey": "AAAA",
+        "browserLabel": "Chrome",
+        "pairingCode": "ABC123"
+      }
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "PAIR_RESULT",
+      "result": {
+        "status": "approved"
+      }
+    },
+    "direction": "to-browser",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "OPEN_KEY_SESSION",
+      "session": {
+        "profileId": "profile",
+        "pairingId": "pair-0001",
+        "browserEphemeralKey": "AAAA",
+        "nonce": "BBBB",
+        "browserSignature": "CCCC"
+      }
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "PUSH_OPERATIONS",
+      "operations": []
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "PULL_OPERATIONS",
+      "since": {},
+      "limit": 256
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "PULL_OPERATIONS",
+      "since": {},
+      "limit": 257
+    },
+    "direction": "to-host",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "ACK",
+      "ack": {
+        "actorId": "browser",
+        "vector": {},
+        "operationIds": [
+          "op-1"
+        ]
+      }
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "LOCK",
+      "reason": "revoked"
+    },
+    "direction": "to-browser",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "DIAGNOSTICS"
+    },
+    "direction": "to-host",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "DIAGNOSTICS",
+      "diagnostics": {
+        "clips": "sentinel"
+      }
+    },
+    "direction": "to-host",
+    "result": "INVALID_MESSAGE"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "ERROR",
+      "error": {
+        "code": "MAILBOX_FULL",
+        "message": "free text",
+        "retryable": false
+      }
+    },
+    "direction": "to-browser",
+    "result": "ok"
+  },
+  {
+    "value": {
+      "protocolVersion": 1,
+      "id": "vector-0001",
+      "type": "CHUNK",
+      "chunk": {
+        "transferId": "transfer-1",
+        "index": 0,
+        "count": 2,
+        "data": "e30"
+      }
+    },
+    "direction": "to-host",
+    "result": "ok"
+  }
+]

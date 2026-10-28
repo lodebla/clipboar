@@ -25,8 +25,9 @@ test("the extension completes a versioned HELLO once the native host is register
   test.skip(process.platform !== "linux", "user-data-dir host lookup is Linux-specific");
   workdir = await mkdtemp(join(tmpdir(), "kb-native-relay-"));
   const hostDir = join(workdir, "host");
+  // Keep the ESM build script outside Playwright's CommonJS transform.
   execFileSync(process.execPath, [join(__dirname, "../../scripts/build-native-host.mjs"), "--outdir", hostDir]);
-  const host = join(hostDir, "host.cjs");
+  const host = join(hostDir, `clipboard-manager-host${process.platform === "win32" ? ".exe" : ""}`);
   const userDataDir = join(workdir, "profile");
   // No desktop endpoint for this run, whatever the machine has installed.
   context = await launchWithExtension(userDataDir, { CLIPBOARD_NATIVE_HOST_CONFIG_DIR: join(workdir, "no-desktop") });

@@ -6,8 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SurfaceSyncStatus } from "../../../src/shared/surface-client";
 import { SYNC_RECORD_TYPE_BY_KIND, type SyncOperation } from "../../../src/shared/sync-contracts";
-import { createLocalDesktopRelay } from "../../../native-host/local-desktop-client";
-import type { DesktopRelay } from "../../../native-host/host-runtime";
+import { createNativeHostClient, type NativeHostClient } from "../../helpers/native-host-client";
 import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
 import {
   createSecretProtector,
@@ -28,7 +27,7 @@ afterEach(async () => {
 /** Real I/O under load (fsync, sockets) can outlast vi.waitFor's 1 s default. */
 const waitFor = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 10_000, interval: 50 });
 
-const protector = createSecretProtector("linux");
+const protector = createSecretProtector(process.platform);
 
 function upsert(operationId: string, wallTime: number): SyncOperation {
   const id = `item-${operationId}`;
@@ -77,9 +76,10 @@ async function setup(options: { locked?: () => boolean } = {}) {
   return { base, profileRoot, configDir, repository, service, statuses, applied };
 }
 
-async function relayFor(configDir: string): Promise<DesktopRelay> {
-  const relay = await createLocalDesktopRelay({ configDir, protector, retryMs: 100 });
+async function relayFor(configDir: string): Promise<NativeHostClient> {
+  const relay = await createNativeHostClient(configDir);
   cleanup.push(() => relay.close());
+  await waitFor(() => expect(relay.state()).toBe("live"));
   return relay;
 }
 
@@ -108,7 +108,7 @@ describe("desktop sync service", () => {
     expect(pulled.type).toBe("PUSH_OPERATIONS");
     expect(pulled.operations.map((operation) => operation.operationId)).toContain("op-1");
 
-    relay.close();
+    await relay.close();
     await waitFor(async () => expect(await service.getStatus()).toBe("offline"));
     expect(statuses).toEqual(["live", "offline"]);
   });

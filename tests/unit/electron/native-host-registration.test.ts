@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildNativeHost } from "../../../scripts/build-native-host.mjs";
+import { nativeHostPath } from "../../helpers/native-host-client";
 import {
   NATIVE_HOST_NAME,
   ensureNativeHostRegistration,
@@ -26,9 +26,10 @@ let probePath: string;
 
 beforeAll(async () => {
   workdir = await mkdtemp(join(tmpdir(), "kb-native-registration-"));
-  const host = await buildNativeHost(join(workdir, "host"));
-  hostPath = host.host;
-  probePath = process.platform === "win32" ? host.windowsLauncher : host.host;
+  hostPath = join(workdir, `clipboard-manager-host${process.platform === "win32" ? ".exe" : ""}`);
+  await copyFile(nativeHostPath, hostPath);
+  await chmod(hostPath, 0o755);
+  probePath = hostPath;
 });
 
 afterAll(async () => {
@@ -108,8 +109,10 @@ describe("native host registration", () => {
     if (process.platform !== "win32") {
       await expect(verifyHostPath(script, "linux")).resolves.toMatch(/not executable/);
     }
-    await expect(verifyHostPath(hostPath, "linux")).resolves.toBeNull();
-    await expect(verifyHostPath(hostPath, "win32")).resolves.toMatch(/\.exe/);
+    await expect(verifyHostPath(hostPath, process.platform)).resolves.toBeNull();
+    const noExtension = join(workdir, "host-without-extension");
+    await copyFile(hostPath, noExtension);
+    await expect(verifyHostPath(noExtension, "win32")).resolves.toMatch(/\.exe/);
   });
 
   it("proves the host with a HELLO probe and rejects a host that does not speak the protocol", async () => {

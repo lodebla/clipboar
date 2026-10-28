@@ -87,7 +87,7 @@ Read a JSON array of strings from stdin. Build a `DROPFILES` structure with wide
 
 ### Phase 4 (optional): DPAPI
 
-`CryptProtectData`/`CryptUnprotectData` with entropy `clipboard-manager/desktop-link/v1` and CurrentUser scope, byte-compatible with today's `ProtectedData` output, so existing `desktop-link.secret` files stay readable. The native host (`native-host/`, a plain-Node SEA) also calls the DPAPI runner: it must locate the helper next to itself in the install directory. Do it only if phases 1-3 are stable; otherwise keep PowerShell for this one-shot, non-latency-critical path.
+`CryptProtectData`/`CryptUnprotectData` with entropy `clipboard-manager/desktop-link/v1` and CurrentUser scope must stay byte-compatible with `ProtectedData`, so existing `desktop-link.secret` files remain readable. The native messaging host has now migrated to `native/host` and directly uses reusable `native/dpapi`; the helper should reuse that crate rather than adding another DPAPI implementation or a host-to-helper subprocess.
 
 ### Crate layout
 
@@ -99,7 +99,7 @@ native/win-helper/
   src/paste.rs        # capture/validate/reactivate/paste
   src/clipboard.rs    # sequence/snapshot
   src/write_files.rs  # CF_HDROP writer
-  src/dpapi.rs        # phase 4
+  # DPAPI support reuses ../dpapi rather than defining a second wrapper.
 ```
 
 `windows` crate features (approximate): `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`, `Win32_UI_Input_KeyboardAndMouse`, `Win32_UI_HiDpi`, `Win32_Graphics_Gdi`, `Win32_System_Threading`, `Win32_System_DataExchange`, `Win32_System_Memory`, `Win32_System_Ole`, `Win32_UI_Shell`, `Win32_Storage_FileSystem` (version info), `Win32_Security_Cryptography` (phase 4). Release profile: `opt-level = "z"`, `lto = true`, `panic = "abort"`, `strip = true`. A panic must never print content.
@@ -109,11 +109,11 @@ native/win-helper/
 - `scripts/build-win-helper.mjs`:
   - runs `cargo build --release --target x86_64-pc-windows-msvc` (on Windows), or `cargo xwin build --release --target x86_64-pc-windows-msvc` (cross-compiling from Linux; prefer msvc over gnu for fewer antivirus false positives and no MinGW runtime);
   - copies the result to `dist/win-helper/clipboard-win-helper.exe`.
-- `package.json`: `prebuild:electron` runs it next to `build-native-host.mjs --sea win-x64`.
+- `package.json`: `prebuild:electron` runs it next to `build-native-host.mjs --target win-x64`.
 - `quasar.config.js` `extraResources`: add `{ from: "dist/win-helper/clipboard-win-helper.exe", to: "win-helper/clipboard-win-helper.exe" }`.
 - `scripts/release-preflight.mjs`: require the file. The code signing step (`WIN_CSC_FILE`) must sign it like the app and the native host.
 - Path resolution in main: packaged builds use `path.join(process.resourcesPath, "win-helper", "clipboard-win-helper.exe")`; development uses `dist/win-helper/…` or the env override `CLIPBOARD_WIN_HELPER`. A missing file means readiness `unavailable` (no throw at startup).
-- Toolchain: document rustup + target (and `cargo-xwin` for Linux) in ARCHITECTURE.md and AGENTS.md. CI/Linux unit runs must not need Rust: the TypeScript tests use the fake spawn harness.
+- Toolchain: document rustup + target (and `cargo-xwin` if chosen for this later helper) in ARCHITECTURE.md and AGENTS.md. Full Vitest runs now require Cargo for the Rust native-host binary; Windows helper tests can continue using their fake spawn harness until that helper migrates.
 
 ### TypeScript changes
 

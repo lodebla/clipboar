@@ -79,9 +79,9 @@ export async function verifyHostPath(
     return `Host not found: ${hostPath} (run npm run build:native-host)`;
   }
   if (platform === "win32") {
-    return /\.(exe|cmd|bat)$/i.test(hostPath)
+    return /\.exe$/i.test(hostPath)
       ? null
-      : "Windows host must be an .exe, .cmd, or .bat";
+      : "Windows host must be an .exe";
   }
   try {
     await access(hostPath, fsConstants.X_OK);
@@ -268,18 +268,10 @@ export function probeHost(
   options: { timeoutMs?: number } = {},
 ): Promise<HostStatus> {
   return new Promise((resolve, reject) => {
-    const windowsScript =
-      process.platform === "win32" && /\.(cmd|bat)$/i.test(hostPath);
-    const child = windowsScript
-      ? spawn("cmd.exe", ["/d", "/s", "/c", `"${hostPath}"`], {
-          stdio: ["pipe", "pipe", "ignore"],
-          windowsVerbatimArguments: true,
-          windowsHide: true,
-        })
-      : spawn(hostPath, [], {
-          stdio: ["pipe", "pipe", "ignore"],
-          windowsHide: true,
-        });
+    const child = spawn(hostPath, [], {
+      stdio: ["pipe", "pipe", "ignore"],
+      windowsHide: true,
+    });
     const id = `probe-${Date.now().toString(36)}`;
     let buffer = Buffer.alloc(0);
     let done = false;
@@ -434,7 +426,7 @@ export type PackagedRegistrationCode =
   | "NATIVE_HOST_MISSING";
 
 /**
- * Packaged Windows app, at every start: registers the bundled SEA host for
+ * Packaged Windows app, at every start: registers the bundled Rust host for
  * the configured store extensions (probe-gated, so an upgrade keeps a working
  * registration until the new host answers). Returns a diagnostics code.
  */

@@ -31,11 +31,13 @@ export async function linkBrowser(app: DesktopApp, profileDir = join(app.userDat
   const configDir = join(app.userData, "native-host");
   await expect.poll(() => existsSync(join(configDir, "desktop-endpoint.json"))).toBe(true);
   const hostDir = join(app.userData, "host");
+  // Keep the ESM build script outside Playwright's CommonJS transform.
   execFileSync(process.execPath, [join(REPO_ROOT, "scripts", "build-native-host.mjs"), "--outdir", hostDir]);
+  const executable = join(hostDir, `clipboard-manager-host${process.platform === "win32" ? ".exe" : ""}`);
   const wrapper = join(hostDir, "host-e2e.sh");
   await writeFile(
     wrapper,
-    `#!/bin/sh\nCLIPBOARD_NATIVE_HOST_CONFIG_DIR='${configDir}' exec '${process.execPath}' '${join(hostDir, "host.cjs")}' "$@"\n`,
+    `#!/bin/sh\nCLIPBOARD_NATIVE_HOST_CONFIG_DIR='${configDir}' exec '${executable}' "$@"\n`,
   );
   await chmod(wrapper, 0o755);
 

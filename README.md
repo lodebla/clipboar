@@ -83,7 +83,7 @@ Use `--edge <id>` for Edge.
 
 ## Build from source
 
-Requirements: Node.js `^20.19` or `>=22.12` and npm 10+. To build the Windows installer on Linux you also need Wine (including wine32).
+Requirements: Node.js `^20.19` or `>=22.12`, npm 10+, and stable Rust/Cargo. The Windows native host needs `rustup target add x86_64-pc-windows-gnu` and MinGW-w64 (`x86_64-w64-mingw32-gcc`). Building the Windows installer on Linux also needs Wine (including wine32); the Rust host cross-build itself does not use Wine.
 
 ```bash
 git clone https://github.com/lodebla/clipboar.git
@@ -96,15 +96,20 @@ npm ci
 | Chrome/Edge extension | `npx quasar build -m bex -T chrome` | `dist/bex-chrome/` |
 | Firefox extension | `npx quasar build -m bex -T firefox` | `dist/bex-firefox/` |
 | Windows installer | `npm run build:electron` | `dist/electron/Packaged/` |
+| Development native host | `npm run build:native-host` | `dist/native-host/clipboard-manager-host[.exe]` |
+| Windows native host | `npm run build:native-host:windows` | `dist/native-host/clipboard-manager-host.exe` |
 | Desktop app in dev mode | `npx quasar dev -m electron` | |
 | Extension UI in a normal tab (mocked browser APIs) | `npm run dev` | |
 
-`npm run build:electron` first builds the native host as a Node single-executable application (`scripts/build-native-host.mjs --sea win-x64`). To register the host for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
+`npm run build:electron` first compiles the standalone Rust host (`scripts/build-native-host.mjs --target win-x64`). To register it for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
 
 ## Tests
 
 ```bash
+cargo test --manifest-path native/Cargo.toml
+cargo clippy --manifest-path native/Cargo.toml -- -D warnings
 npx vitest run                         # unit, security, integration (≈2000 tests)
+# Vitest global setup builds the Rust host before binary integration tests.
 npx quasar build -m bex -T chrome && npm run test:e2e   # extension E2E (headed Chromium)
 npx playwright test --config playwright.electron.config.ts  # desktop E2E
 ```
@@ -118,7 +123,7 @@ Windows-only gates (real paste matrix, installer smoke test) are described in [d
 | `src/` | Vue/Quasar UI shared by the popup and the desktop windows; pure shared logic in `src/shared/` |
 | `src-bex/` | Browser extension: manifest, background service worker, content script, Tooltip, Quick Armory |
 | `src-electron/` | Electron main process: clipboard watcher, encrypted repository, paste runtime, sync, shortcuts |
-| `native-host/` | Native messaging relay between the extension and the desktop app |
+| `native/` | Rust workspace: standalone native messaging host and reusable Windows DPAPI crate |
 | `scripts/` | Build, version and native-host install scripts |
 | `tests/` | Vitest and Playwright suites |
 

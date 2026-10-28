@@ -1,14 +1,13 @@
 // @vitest-environment node
-import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildNativeHost } from "../../../scripts/build-native-host.mjs";
+import { createNativeHostClient, type HostMessage } from "../../helpers/native-host-client";
 import type { SyncOperation } from "../../../src/shared/sync-contracts";
 import { MemoryWindowsKeyStore, ProfileCryptoService } from "../../../src-electron/crypto/profile-crypto";
 import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
-import { createSecretProtector, NATIVE_HOST_CONFIG_ENV } from "../../../src-electron/sync/desktop-endpoint";
+import { createSecretProtector, readDesktopEndpoint, writeDesktopEndpoint } from "../../../src-electron/sync/desktop-endpoint";
 import { createDesktopSyncService, type DesktopSyncService } from "../../../src-electron/sync/desktop-sync-service";
 import { listIncomingRecords } from "../../../src-electron/sync/mailbox";
 
@@ -19,7 +18,6 @@ import { listIncomingRecords } from "../../../src-electron/sync/mailbox";
  */
 
 let base: string;
-let hostPath: string;
 let profileRoot: string;
 let configDir: string;
 let repository: FileDesktopHistoryRepository;
@@ -59,83 +57,37 @@ function desktop(): DesktopSyncService {
   });
 }
 
-/** Runs the bundled host like a browser: frames in, frames out. */
+/** Runs the native executable like a browser, keeping replies separate from events. */
 async function host(
-  messages: unknown[],
+  messages: HostMessage[],
   options: {
+    configDir?: string;
     afterFirstHello?: () => Promise<void>;
     requireLiveStatusEvent?: boolean;
   } = {},
-): Promise<{ replies: Array<Record<string, any>>; events: Array<Record<string, any>> }> {
-  const child = spawn(process.execPath, [hostPath], {
-    stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, [NATIVE_HOST_CONFIG_ENV]: configDir },
-  });
-  const received: Array<Record<string, any>> = [];
-  let buffer = Buffer.alloc(0);
-  child.stdout.on("data", (chunk: Buffer) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {
-      const length = buffer.readUInt32LE(0);
-      received.push(JSON.parse(buffer.subarray(4, 4 + length).toString("utf8")));
-      buffer = buffer.subarray(4 + length);
-    }
-  });
-  const waitForMessage = async (
-    condition: (message: Record<string, any>) => boolean,
-    description: string,
-  ): Promise<Record<string, any>> => {
-    const deadline = Date.now() + 10_000;
-    while (Date.now() < deadline) {
-      const match = received.find(condition);
-      if (match) return match;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error(`host did not send ${description}`);
-  };
-  const responses: Array<Record<string, any>> = [];
-  // Requests are sent one at a time; unsolicited link-status events do not
-  // count as replies to a browser request.
-  for (const [index, message] of messages.entries()) {
-    if (typeof message !== "object" || message === null || !("id" in message) || typeof message.id !== "string") {
-      throw new Error("host test messages need a request id");
-    }
-    const body = Buffer.from(JSON.stringify(message));
-    const header = Buffer.alloc(4);
-    header.writeUInt32LE(body.length, 0);
-    child.stdin.write(Buffer.concat([header, body]));
-    responses.push(
-      await waitForMessage(
-        (candidate) => candidate.replyTo === message.id,
-        `a reply to request ${message.id}`,
-      ),
-    );
-    if (index === 0 && (message as { type?: unknown }).type === "HELLO") {
-      await options.afterFirstHello?.();
-      if (
-        options.requireLiveStatusEvent &&
-        responses[0]?.status?.desktop !== "live"
-      ) {
-        await waitForMessage(
-          (candidate) =>
-            candidate.replyTo === undefined &&
-            candidate.type === "STATUS" &&
-            candidate.status?.desktop === "live",
-          "the live STATUS event after HELLO",
-        );
+): Promise<{ replies: HostMessage[]; events: HostMessage[] }> {
+  const client = await createNativeHostClient(options.configDir ?? configDir, { hello: false });
+  const replies: HostMessage[] = [];
+  try {
+    for (const [index, message] of messages.entries()) {
+      replies.push(await client.forward(message));
+      if (index === 0 && message.type === "HELLO") {
+        await options.afterFirstHello?.();
+        if (options.requireLiveStatusEvent && replies[0]?.status?.desktop !== "live") {
+          await client.waitFor(
+            (candidate) => candidate.replyTo === undefined && candidate.type === "STATUS" && candidate.status.desktop === "live",
+            "the live STATUS event after HELLO",
+            { timeoutMs: 10_000 },
+          );
+        }
       }
     }
+  } finally {
+    const exit = await client.close();
+    expect(exit).toEqual({ code: 0, signal: null });
+    expect(Buffer.concat(client.stderr).toString("utf8")).toBe("");
   }
-  const exited = new Promise<void>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", () => resolve());
-  });
-  child.stdin.end();
-  await exited;
-  return {
-    replies: responses,
-    events: received.filter((message) => message.replyTo === undefined),
-  };
+  return { replies, events: client.messages.filter((message) => message.replyTo === undefined) };
 }
 
 async function waitForDesktopStatus(
@@ -168,7 +120,6 @@ const mailbox = {
 
 beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), "kb-offline-sync-"));
-  hostPath = (await buildNativeHost(join(base, "host"))).host;
   profileRoot = join(base, "profile");
   configDir = join(base, "native-host");
   repository = new FileDesktopHistoryRepository({ root: profileRoot, actorId: "desktop-app" });
@@ -236,6 +187,26 @@ describe("native host offline mailbox and live relay", () => {
     } finally {
       await service.stop();
     }
+  });
+
+  it("rejects an offline mailbox write over quota and reports full status without persisting it", async () => {
+    const quotaConfig = join(base, "quota-config");
+    const quotaProfile = join(base, "quota-profile");
+    const descriptor = (await readDesktopEndpoint(configDir))!;
+    await writeDesktopEndpoint(quotaConfig, { ...descriptor, profileRoot: quotaProfile, mailboxQuotaBytes: 1 });
+    const { replies } = await host([
+      hello,
+      push("push-quota", [{ ...operation, operationId: "op-over-quota" }]),
+      { ...hello, id: "hello-quota" },
+      { protocolVersion: 1, id: "diag-quota", type: "DIAGNOSTICS" },
+    ], { configDir: quotaConfig });
+    expect(replies[1]).toMatchObject({
+      type: "ERROR", replyTo: "push-quota",
+      error: { code: "MAILBOX_FULL", message: "The offline mailbox is full", retryable: false },
+    });
+    expect(replies[2]).toMatchObject({ type: "STATUS", status: { desktop: "offline", mailbox: "full", profile: "plain" } });
+    expect(replies[3]).toMatchObject({ type: "DIAGNOSTICS", diagnostics: { mailbox: "full", errors: 1, lastErrorCode: "MAILBOX_FULL" } });
+    expect(await listIncomingRecords(quotaProfile)).toEqual([]);
   });
 });
 

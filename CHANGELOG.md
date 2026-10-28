@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.3] - 2026-10-28
+
+### Changed
+
+- Replaced the JavaScript native messaging host with a standalone Rust executable, preserving browser/desktop protocol and offline mailbox compatibility.
+- Build the Windows host with the GNU Rust target and use raw CurrentUser DPAPI without starting PowerShell in the host.
+
 ## [0.11.2] - 2026-10-26
 
 First public open-source release.

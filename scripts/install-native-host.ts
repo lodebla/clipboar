@@ -89,7 +89,7 @@ async function main(argv: string[]): Promise<void> {
   const platform = process.platform;
   if (!["win32", "linux", "darwin"].includes(platform)) throw new Error(`Unsupported platform: ${platform}`);
   const hostPath =
-    options.host ?? path.join(REPO_ROOT, "dist", "native-host", platform === "win32" ? "host.cmd" : "host.cjs");
+    options.host ?? path.join(REPO_ROOT, "dist", "native-host", `clipboard-manager-host${platform === "win32" ? ".exe" : ""}`);
   const hostError = await verifyHostPath(hostPath, platform);
   if (hostError) throw new Error(hostError);
   const homeDir = os.homedir();

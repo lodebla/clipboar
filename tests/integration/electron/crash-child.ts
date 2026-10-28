@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLocalDesktopRelay } from "../../../native-host/local-desktop-client";
+import { createNativeHostClient } from "../../helpers/native-host-client";
 import {
   ProfileCryptoService,
   MemoryWindowsKeyStore,
@@ -180,12 +180,11 @@ async function main(): Promise<void> {
     throw new Error(`Mailbox did not reach ${point}`);
   }
   if (point === "sync-before-ack") {
-    const protector = createSecretProtector("linux");
+    const protector = createSecretProtector(process.platform);
     const service = createDesktopSyncService({
       profileRoot: root,
       configDir,
-      // Keep the endpoint transport native to this host (named pipe on
-      // Windows); the explicit Linux protector is a no-DPAPI test protector.
+      // Match the real host's native socket transport and secret protection.
       platform: process.platform,
       protector,
       actorId: "desktop-crash",
@@ -200,11 +199,10 @@ async function main(): Promise<void> {
       onPushCommitted: () => crash(point),
     });
     await service.start();
-    const relay = await createLocalDesktopRelay({
-      configDir,
-      protector,
-      retryMs: 100,
-    });
+    // A private stdin pipe closes automatically when this driver is SIGKILLed;
+    // the orphaned native host then observes EOF and exits without a kill hook.
+    const relay = await createNativeHostClient(configDir);
+    await relay.waitFor((message) => message.type === "STATUS" && message.status.desktop === "live", "live crash link", { timeoutMs: 10_000 });
     await relay.forward({
       protocolVersion: 1,
       id: "crash-push",

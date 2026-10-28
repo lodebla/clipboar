@@ -17,11 +17,10 @@ import { createDesktopSyncService } from "../../src-electron/sync/desktop-sync-s
 import { createSecretProtector } from "../../src-electron/sync/desktop-endpoint";
 import type { DesktopSyncService } from "../../src-electron/sync/desktop-sync-service";
 import { createMailboxWriter, drainMailbox, listIncomingRecords } from "../../src-electron/sync/mailbox";
-import { createLocalDesktopRelay } from "../../native-host/local-desktop-client";
-import { createNativeHostRuntime } from "../../native-host/host-runtime";
+import { createNativeHostClient, encodeHostFrame, type NativeHostClient } from "../helpers/native-host-client";
 import { createKeySessionRequest, exportPublicKey, generateIdentityKeyPair, importIdentityPublicKey, openKeySessionReply } from "../../src/shared/key-handoff";
-import type { DesktopRelay } from "../../native-host/host-runtime";
 import type { SyncOperation } from "../../src/shared/sync-contracts";
+import { parseNativeMessage } from "../../src/shared/native-protocol";
 import { ISOLATED_NATIVE_HOST_CONFIG_DIR } from "../setup/isolate-native-host";
 
 const sourceRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -30,11 +29,8 @@ const allowedCalls: Record<string, number> = {
   "src-electron/electron-main.ts:console.error": 2,
   "src-electron/runtime/app-runtime.ts:console.error": 2,
 };
-// The native host's stdout is the native-messaging channel (framed protocol
-// messages, validated plaintext-free for encrypted sessions), not a log.
-const allowedStreams: Record<string, number> = {
-  "native-host/host.ts:process.stdout": 4,
-};
+// Rust logging and protocol privacy are exercised through the real process below.
+const allowedStreams: Record<string, number> = {};
 
 function staticCode(expression: ts.Expression): boolean {
   return ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression) ||
@@ -59,14 +55,6 @@ function operation(content: string, id: string): SyncOperation {
   } as SyncOperation;
 }
 
-function frame(value: unknown): Buffer {
-  const payload = Buffer.from(JSON.stringify(value));
-  const bytes = Buffer.alloc(payload.length + 4);
-  bytes.writeUInt32LE(payload.length);
-  payload.copy(bytes, 4);
-  return bytes;
-}
-
 function assertNoSecrets(output: string[], secrets: string[]): void {
   const text = output.join("\n");
   for (const secret of secrets) {
@@ -77,10 +65,10 @@ function assertNoSecrets(output: string[], secrets: string[]): void {
 }
 
 describe("desktop logging privacy gate", () => {
-  it("logs only approved static codes at every console and stdout/stderr use in desktop and native host sources", async () => {
+  it("logs only approved static codes at every console and stdout/stderr use in desktop TypeScript sources", async () => {
     const callsites: Record<string, number> = {};
     const streams: Record<string, number> = {};
-    for (const directory of ["src-electron", "native-host"]) {
+    for (const directory of ["src-electron"]) {
       for (const file of await sourceFiles(join(sourceRoot, directory))) {
         const source = ts.createSourceFile(file, await readFile(file, "utf8"), ts.ScriptTarget.Latest, true);
         const visit = (node: ts.Node): void => {
@@ -136,7 +124,7 @@ describe("desktop logging privacy gate", () => {
       return true;
     });
     let repository: FileDesktopHistoryRepository | undefined;
-    let relay: DesktopRelay | undefined;
+    let relay: NativeHostClient | undefined;
     let sync: DesktopSyncService | undefined;
     try {
       // Positive control: both sink families are intercepted.
@@ -197,14 +185,18 @@ describe("desktop logging privacy gate", () => {
       expect(await pairing.handleKeySession(handoff.request)).toMatchObject({ ok: false, code: "NOT_PAIRED" });
 
       sync = createDesktopSyncService({ profileRoot, configDir: join(root, "config"), platform: process.platform,
-        protector: createSecretProtector("linux"), actorId: "desktop-a", profileId: () => crypto.profileId,
+        protector: createSecretProtector(process.platform), actorId: "desktop-a", profileId: () => crypto.profileId,
         repository: () => repository!, crypto: () => crypto, isLocked: () => crypto.locked,
         applyRemote: async (operations) => { await repository!.applyOperations(operations); },
         pairing,
         drainIntervalMs: 60_000,
       });
       await sync.start();
-      relay = await createLocalDesktopRelay({ configDir: join(root, "config"), protector: createSecretProtector("linux"), retryMs: 100 });
+      relay = await createNativeHostClient(join(root, "config"), { hello: {
+        protocolVersion: 1, id: "hello-0001", type: "HELLO", client: { kind: "chrome" },
+        profile: { profileId: crypto.profileId, mode: "encrypted" },
+      } });
+      await relay.waitFor((message) => message.type === "STATUS" && message.status.desktop === "live", "live audit link", { timeoutMs: 10_000 });
       expect(relay.state()).toBe("live");
       expect(await relay.forward({ protocolVersion: 1, type: "PULL_OPERATIONS", id: "pull-00001", since: {}, limit: 10 }))
         .toMatchObject({ type: "ERROR", error: { code: "NOT_PAIRED" } });
@@ -219,24 +211,27 @@ describe("desktop logging privacy gate", () => {
       expect(await relay.forward({ protocolVersion: 1, type: "PUSH_OPERATIONS", id: "push-00001", operations: [added.operations[0]!] }))
         .toMatchObject({ type: "ACK" });
       const plaintext = operation(decryptedBody, "plain-0001");
-      const messages: unknown[] = [];
-      let hostId = 0;
-      const host = createNativeHostRuntime({ relay, hostVersion: "test", newId: () => `host-${++hostId}`,
-        write: (bytes) => messages.push(JSON.parse(Buffer.from(bytes).subarray(4).toString("utf8"))),
-      });
-      host.push(frame({ protocolVersion: 1, id: "hello-0001", type: "HELLO", client: { kind: "chrome" }, profile: { profileId: crypto.profileId, mode: "encrypted" } }));
-      host.push(frame({ protocolVersion: 1, id: "push-00002", type: "PUSH_OPERATIONS", operations: [plaintext] }));
-      host.push(frame({ protocolVersion: 1, id: "pull-00002", type: "PULL_OPERATIONS", since: {}, limit: 10 }));
-      host.push(Buffer.from([1, 0, 0, 0, 123])); // malformed JSON frame
-      host.push(frame({ protocolVersion: 1, id: "bad-000001", type: "PUSH_OPERATIONS", operations: [{ ...plaintext, kind: domain }] }));
-      host.push(frame({ unexpected: content, preview, domain }));
-      await Promise.resolve();
-      expect(messages).toEqual(expect.arrayContaining([
+      expect(await relay.forward({ protocolVersion: 1, id: "push-00002", type: "PUSH_OPERATIONS", operations: [plaintext] }))
+        .toMatchObject({ type: "ERROR", error: { code: "PLAINTEXT_IN_ENCRYPTED_PROFILE" } });
+      expect(await relay.forward({ protocolVersion: 1, id: "pull-guard", type: "PULL_OPERATIONS", since: {}, limit: 10 }))
+        .toMatchObject({ type: "PUSH_OPERATIONS" });
+      await relay.write(Buffer.from([1, 0, 0, 0, 123])); // malformed JSON frame
+      await relay.write(encodeHostFrame({ protocolVersion: 1, id: "bad-000001", type: "PUSH_OPERATIONS", operations: [{ ...plaintext, kind: domain }] }));
+      await relay.write(encodeHostFrame({ unexpected: content, preview, domain }));
+      await relay.forward({ protocolVersion: 1, id: "diag-audit", type: "DIAGNOSTICS" });
+      expect(relay.messages).toEqual(expect.arrayContaining([
         expect.objectContaining({ type: "STATUS" }),
         expect.objectContaining({ type: "ERROR", error: expect.objectContaining({ code: "PLAINTEXT_IN_ENCRYPTED_PROFILE" }) }),
+        expect.objectContaining({ type: "ERROR", error: expect.objectContaining({ code: "MALFORMED_JSON" }) }),
       ]));
-      host.close();
-      relay.close(); relay = undefined;
+      expect(await relay.close()).toEqual({ code: 0, signal: null });
+      expect(Buffer.concat(relay.stderr).toString("utf8")).toBe("");
+      for (const message of relay.messages) {
+        expect(parseNativeMessage(message, "to-browser", { requireEncryptedBodies: true })).toMatchObject({ ok: true });
+      }
+      // Include the actual child streams: parent-process spies cannot see them.
+      output.push(Buffer.concat(relay.stdout).toString("utf8"), Buffer.concat(relay.stderr).toString("utf8"));
+      relay = undefined;
       await sync.stop(); sync = undefined;
 
       const offline = createMailboxWriter({ profileRoot, profileId: crypto.profileId, mode: "encrypted",
@@ -279,7 +274,7 @@ describe("desktop logging privacy gate", () => {
         decryptedBody, Buffer.from(masterKey).toString("hex"), Buffer.from(masterKey).toString("base64"),
         Buffer.from(masterKey).toString("base64url")]);
     } finally {
-      relay?.close();
+      await relay?.close();
       await sync?.stop();
       await repository?.close();
       spies.forEach((spy) => spy.mockRestore());

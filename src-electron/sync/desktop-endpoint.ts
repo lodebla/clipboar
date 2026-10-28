@@ -124,9 +124,9 @@ export type PowerShellRunner = (script: string, input: string) => Promise<string
 const DPAPI_ENTROPY = "clipboard-manager/desktop-link/v1";
 
 /**
- * Windows: raw DPAPI (CurrentUser) through PowerShell `ProtectedData`, which
- * both Electron and the plain-Node host can call. Elsewhere (development and
- * tests) the secret file relies on 0600 permissions only.
+ * Electron protects the raw CurrentUser DPAPI blob through PowerShell
+ * `ProtectedData`; the Rust host reads the same bytes through native/dpapi.
+ * Elsewhere (development/tests), the secret relies on 0600 permissions only.
  */
 export function createSecretProtector(
   platform: NodeJS.Platform,

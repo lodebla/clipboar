@@ -15,6 +15,10 @@ export default defineConfig({
     // Repository suites fsync every commit: under a loaded disk the 5 s default
     // times out on I/O, not on logic.
     testTimeout: 20_000,
+    // Bound the fsync/KDF-heavy suites and real host processes on 4-core / 8 GiB dev boxes.
+    // More forks exhaust RAM and can starve worker startup, not just individual tests.
+    maxWorkers: 2,
+    globalSetup: ["tests/setup/build-native-host.ts"],
     setupFiles: ["tests/setup/isolate-native-host.ts"],
     include: [
       "tests/unit/**/*.test.{ts,tsx}",

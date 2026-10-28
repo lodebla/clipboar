@@ -1,388 +1,270 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+// @vitest-environment node
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  createNativeHostRuntime,
-  DesktopRelayError,
-  type DesktopRelay,
-  type RelayedRequest,
-} from "../../../native-host/host-runtime";
-import { buildNativeHost } from "../../../scripts/build-native-host.mjs";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   MAX_NATIVE_MESSAGE_BYTES,
   NativeChunkAssembler,
-  splitNativeMessage,
   type ChunkMessage,
-  type NativeMessage,
+  type HelloMessage,
+  type NativeProfileMode,
 } from "../../../src/shared/native-protocol";
+import {
+  createNativeHostClient,
+  encodeHostFrame,
+} from "../../helpers/native-host-client";
+import { createNativeHostDesktopPeer } from "../../helpers/native-host-desktop-peer";
 
-function encodeFrame(value: unknown): Buffer {
-  const body = Buffer.from(JSON.stringify(value), "utf8");
-  const header = Buffer.alloc(4);
-  header.writeUInt32LE(body.length, 0);
-  return Buffer.concat([header, body]);
-}
-
-function decodeFrames(bytes: Buffer): Array<Record<string, any>> {
-  const messages: Array<Record<string, any>> = [];
-  let offset = 0;
-  while (offset < bytes.length) {
-    const length = bytes.readUInt32LE(offset);
-    messages.push(JSON.parse(bytes.subarray(offset + 4, offset + 4 + length).toString("utf8")));
-    offset += 4 + length;
-  }
-  return messages;
-}
-
-const hello = (id = "hello-0001", profile?: { profileId: string; mode: "plain" | "encrypted" }) => ({
+const hello = (id = "hello-0001", profile?: { profileId: string; mode: "plain" | "encrypted" }): HelloMessage => ({
   protocolVersion: 1,
   id,
   type: "HELLO",
   client: { kind: "chrome" },
   ...(profile ? { profile } : {}),
 });
+const request = (type: string, id: string, body: Record<string, unknown> = {}) => ({
+  protocolVersion: 1, id, type, ...body,
+});
+const cleanup: Array<() => Promise<unknown>> = [];
+let hostVersion: string;
 
-class FakeRelay implements DesktopRelay {
-  link: "live" | "offline" = "live";
-  profile: "plain" | "encrypted" | "unknown" = "plain";
-  forwarded: RelayedRequest[] = [];
-  reply: (request: RelayedRequest) => Promise<unknown> = async () => ({
-    protocolVersion: 1,
-    id: "desk-000001",
-    type: "PUSH_OPERATIONS",
-    replyTo: "ignored-by-host",
-    operations: [],
-  });
-  closed = false;
-  state = () => this.link;
-  mailbox = () => "available" as const;
-  profileMode = () => this.profile;
-  forward = (request: RelayedRequest) => {
-    this.forwarded.push(request);
-    return this.reply(request);
-  };
-  onEvent = (listener: (message: unknown) => void) => {
-    this.listener = listener;
-    return () => {
-      this.listener = null;
-    };
-  };
-  close = () => {
-    this.closed = true;
-  };
-  emit(message: unknown): void {
-    this.listener?.(message);
+beforeAll(async () => {
+  hostVersion = JSON.parse(await readFile(new URL("../../../package.json", import.meta.url), "utf8")).version;
+});
+afterEach(async () => {
+  for (const step of cleanup.splice(0).reverse()) await step();
+});
+
+async function fixture(options: { profileMode?: NativeProfileMode; hello?: HelloMessage | false } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "kb-host-"));
+  cleanup.push(() => rm(root, { recursive: true, force: true }));
+  const peer = await createNativeHostDesktopPeer(root, options);
+  cleanup.push(() => peer.stop());
+  const host = await createNativeHostClient(peer.configDir, { hello: options.hello ?? hello() });
+  cleanup.push(() => host.close());
+  if (options.hello !== false) {
+    await host.waitFor((message) => message.type === "STATUS" && message.status.desktop === "live", "live desktop status");
   }
+  return { host, peer };
 }
 
-function runtime(relay = new FakeRelay()) {
-  const out: Array<Record<string, any>> = [];
-  let ids = 0;
-  const host = createNativeHostRuntime({
-    write: (frame) => out.push(...decodeFrames(Buffer.from(frame))),
-    relay,
-    hostVersion: "0.7.21",
-    newId: () => `host-${String(++ids).padStart(6, "0")}`,
-  });
-  const send = async (...messages: unknown[]) => {
-    for (const message of messages) host.push(encodeFrame(message));
-    await vi.runAllTimersAsync();
-  };
-  return { host, relay, out, send };
-}
-
-describe("native host runtime", () => {
-  beforeAll(() => {
-    vi.useFakeTimers();
-  });
-  afterAll(() => {
-    vi.useRealTimers();
-  });
-
+describe("native host over an authenticated desktop socket", () => {
   it("requires HELLO first and answers it with STATUS", async () => {
-    const { out, send, relay } = runtime();
-    await send({ protocolVersion: 1, id: "pull-00001", type: "PULL_OPERATIONS", since: {}, limit: 5 }, hello());
-    expect(out).toEqual([
-      {
-        protocolVersion: 1,
-        id: "host-000001",
-        type: "ERROR",
-        replyTo: "pull-00001",
-        error: { code: "HANDSHAKE_REQUIRED", message: "Send HELLO before other requests", retryable: true },
-      },
-      {
-        protocolVersion: 1,
-        id: "host-000002",
-        type: "STATUS",
-        replyTo: "hello-0001",
-        status: { hostVersion: "0.7.21", desktop: "live", mailbox: "available", profile: "plain" },
-      },
-    ]);
-    expect(relay.forwarded).toEqual([]);
+    const { host, peer } = await fixture({ hello: false });
+    const gated = await host.forward(request("PULL_OPERATIONS", "pull-00001", { since: {}, limit: 5 }));
+    const ready = await host.forward(hello());
+    expect(gated).toEqual({
+      protocolVersion: 1,
+      id: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+      type: "ERROR",
+      replyTo: "pull-00001",
+      error: { code: "HANDSHAKE_REQUIRED", message: "Send HELLO before other requests", retryable: true },
+    });
+    expect(ready).toEqual({
+      protocolVersion: 1,
+      id: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+      type: "STATUS",
+      replyTo: "hello-0001",
+      status: { hostVersion, desktop: "live", mailbox: "available", profile: "plain" },
+    });
+    expect(peer.forwarded).toEqual([]);
   });
 
   it("relays a request and returns the validated reply linked to it", async () => {
-    const { out, send, relay } = runtime();
-    await send(hello(), { protocolVersion: 1, id: "pull-00001", type: "PULL_OPERATIONS", since: {}, limit: 5 });
-    expect(relay.forwarded.map((request) => request.id)).toEqual(["pull-00001"]);
-    expect(out.at(-1)).toEqual({
-      protocolVersion: 1,
-      id: "desk-000001",
-      type: "PUSH_OPERATIONS",
-      replyTo: "pull-00001",
-      operations: [],
+    const { host, peer } = await fixture();
+    const reply = await host.forward(request("PULL_OPERATIONS", "pull-00001", { since: {}, limit: 5 }));
+    expect(peer.forwarded.map((entry) => entry.id)).toEqual(["pull-00001"]);
+    expect(reply).toEqual({
+      protocolVersion: 1, id: "desk-000001", type: "PUSH_OPERATIONS", replyTo: "pull-00001", operations: [],
     });
   });
 
-  it("turns relay failures, wrong reply types, and silence into structured errors", async () => {
-    const relay = new FakeRelay();
-    const { out, send } = runtime(relay);
-    await send(hello());
-
-    relay.reply = async () => {
-      throw new DesktopRelayError("DESKTOP_UNAVAILABLE", true);
+  it("turns a dropped authenticated relay into a structured error", async () => {
+    const { host, peer } = await fixture();
+    peer.reply = async () => {
+      await peer.stop();
+      return Promise.withResolvers<never>().promise;
     };
-    await send({ protocolVersion: 1, id: "push-00001", type: "PUSH_OPERATIONS", operations: [] });
-    expect(out.at(-1)).toMatchObject({
-      type: "ERROR",
-      replyTo: "push-00001",
-      error: { code: "DESKTOP_UNAVAILABLE", retryable: true },
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-00001", { operations: [] }))).toMatchObject({
+      type: "ERROR", replyTo: "push-00001", error: { code: "DESKTOP_UNAVAILABLE", retryable: true },
     });
+  });
 
-    relay.reply = async () => ({ protocolVersion: 1, id: "desk-000002", type: "STATUS", status: {} });
-    await send({ protocolVersion: 1, id: "push-00002", type: "PUSH_OPERATIONS", operations: [] });
-    expect(out.at(-1)).toMatchObject({ type: "ERROR", replyTo: "push-00002", error: { code: "INTERNAL" } });
+  it("turns malformed and wrong-type desktop replies into structured errors", async () => {
+    const { host, peer } = await fixture();
+    peer.reply = async () => ({ protocolVersion: 1, id: "desk-000002", type: "STATUS", status: {} });
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-00002", { operations: [] }))).toMatchObject({
+      type: "ERROR", replyTo: "push-00002", error: { code: "INTERNAL" },
+    });
+    peer.reply = async () => ({ protocolVersion: 1, id: "desk-000003", type: "PUSH_OPERATIONS", operations: [] });
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-00003", { operations: [] }))).toMatchObject({
+      type: "ERROR", replyTo: "push-00003", error: { code: "INTERNAL" },
+    });
+  });
 
-    relay.reply = () => new Promise(() => undefined);
-    await send({ protocolVersion: 1, id: "push-00003", type: "PUSH_OPERATIONS", operations: [] });
-    expect(out.at(-1)).toMatchObject({ type: "ERROR", replyTo: "push-00003", error: { code: "TIMEOUT" } });
+  it("times out a silent desktop at the production 15-second request timeout", { timeout: 25_000 }, async () => {
+    const { host, peer } = await fixture();
+    const silence = Promise.withResolvers<never>();
+    peer.reply = () => silence.promise;
+    const started = Date.now();
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-silent", { operations: [] }))).toMatchObject({
+      type: "ERROR", replyTo: "push-silent", error: { code: "TIMEOUT", retryable: true },
+    });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(14_900);
+    expect(Date.now() - started).toBeLessThan(20_000);
   });
 
   it("fails operations closed until the profile encryption mode is known", async () => {
-    const relay = new FakeRelay();
-    relay.profile = "unknown";
-    const { out, send } = runtime(relay);
-    await send(hello());
-    expect(out.at(-1)).toMatchObject({ type: "STATUS", status: { profile: "unknown" } });
-    await send({ protocolVersion: 1, id: "push-00001", type: "PUSH_OPERATIONS", operations: [] });
-    expect(out.at(-1)).toMatchObject({ replyTo: "push-00001", error: { code: "PROFILE_UNKNOWN", retryable: true } });
-    expect(relay.forwarded).toEqual([]);
-    // The desktop learns (or reports) the mode: operations flow.
-    relay.profile = "encrypted";
-    await send({ protocolVersion: 1, id: "push-00002", type: "PUSH_OPERATIONS", operations: [] });
-    expect(relay.forwarded.map((request) => request.id)).toEqual(["push-00002"]);
+    const { host, peer } = await fixture({ profileMode: "unknown" });
+    expect(host.messages).toContainEqual(expect.objectContaining({ type: "STATUS", status: expect.objectContaining({ profile: "unknown" }) }));
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-00001", { operations: [] }))).toMatchObject({
+      replyTo: "push-00001", error: { code: "PROFILE_UNKNOWN", retryable: true },
+    });
+    expect(peer.forwarded).toEqual([]);
+    // Live ready is authoritative; reconnect with the newly known mode.
+    await peer.restart("encrypted");
+    await host.waitFor((message) => message.type === "STATUS" && message.status.profile === "encrypted", "encrypted desktop status");
+    await host.forward(request("PUSH_OPERATIONS", "push-00002", { operations: [] }));
+    expect(peer.forwarded.map((entry) => entry.id)).toEqual(["push-00002"]);
   });
 
   it("re-issues desktop status, errors, and events in host-controlled form only", async () => {
-    const relay = new FakeRelay();
-    const { out, send } = runtime(relay);
-    await send(hello());
-    relay.link = "offline";
-    relay.emit({
-      protocolVersion: 1,
-      id: "evt-000001",
-      type: "STATUS",
-      status: { hostVersion: "9.9.9", desktop: "live", mailbox: "full", profile: "plain" },
+    const { host, peer } = await fixture();
+    const before = host.messages.length;
+    peer.emit({
+      protocolVersion: 1, id: "evt-000001", type: "STATUS",
+      status: { hostVersion: "9.9.9", desktop: "offline", mailbox: "full", profile: "encrypted" },
     });
-    expect(out.at(-1)).toMatchObject({
-      type: "STATUS",
-      status: { hostVersion: "0.7.21", desktop: "offline", mailbox: "available" },
-    });
-    const before = out.length;
-    relay.emit({ protocolVersion: 1, id: "evt-000002", type: "DIAGNOSTICS", diagnostics: { clip: "secret text" } });
-    expect(out).toHaveLength(before);
-
-    relay.reply = async () => ({
-      protocolVersion: 1,
-      id: "desk-000009",
-      type: "ERROR",
+    const status = await host.waitFor((message) => message.type === "STATUS", "reissued desktop status", { after: before });
+    expect(status).toMatchObject({ type: "STATUS", status: { hostVersion, desktop: "live", mailbox: "available", profile: "plain" } });
+    expect(status.id).not.toBe("evt-000001");
+    const frameCount = host.frames.length;
+    peer.emit({ protocolVersion: 1, id: "evt-000002", type: "DIAGNOSTICS", diagnostics: { clip: "secret text" } });
+    peer.reply = async () => ({
+      protocolVersion: 1, id: "desk-000009", type: "ERROR",
       error: { code: "MAILBOX_FULL", message: "secret text leaked in a message", retryable: false },
     });
-    await send({ protocolVersion: 1, id: "push-00001", type: "PUSH_OPERATIONS", operations: [] });
-    expect(out.at(-1)).toMatchObject({
-      replyTo: "push-00001",
-      error: { code: "MAILBOX_FULL", message: "The offline mailbox is full", retryable: false },
+    expect(await host.forward(request("PUSH_OPERATIONS", "push-00001", { operations: [] }))).toMatchObject({
+      replyTo: "push-00001", error: { code: "MAILBOX_FULL", message: "The offline mailbox is full", retryable: false },
     });
-    expect(JSON.stringify(out)).not.toContain("secret text");
+    expect(host.frames).toHaveLength(frameCount + 1);
+    expect(JSON.stringify(host.messages)).not.toContain("secret text");
+    const offlineAt = host.messages.length;
+    await peer.stop();
+    expect(await host.waitFor((message) => message.type === "STATUS", "offline desktop status", { after: offlineAt }))
+      .toMatchObject({ status: { hostVersion, desktop: "offline", mailbox: "available", profile: "plain" } });
   });
 
   it("reassembles a chunked request and chunks a large reply", async () => {
-    const relay = new FakeRelay();
-    const { out, send } = runtime(relay);
-    const big = "y".repeat(1_500_000);
+    const { host, peer } = await fixture();
     const operation = {
-      schemaVersion: 1,
-      operationId: "op-big",
-      actorId: "browser-a",
-      clock: { wallTime: 1, counter: 0, actorId: "browser-a" },
-      kind: "clip-upsert",
-      targetId: "clip-1",
-      encryptedBody: { mode: "none", body: { content: big } },
+      schemaVersion: 1, operationId: "op-big", actorId: "browser-a",
+      clock: { wallTime: 1, counter: 0, actorId: "browser-a" }, kind: "clip-upsert", targetId: "clip-1",
+      encryptedBody: { mode: "none", body: { content: "y".repeat(1_500_000) } },
     };
-    const request = {
-      protocolVersion: 1,
-      id: "push-large",
-      type: "PUSH_OPERATIONS",
-      operations: [operation],
-    } as NativeMessage;
-    relay.reply = async () => ({
-      protocolVersion: 1,
-      id: "desk-000010",
-      type: "PUSH_OPERATIONS",
+    peer.reply = async () => ({
+      protocolVersion: 1, id: "desk-000010", type: "PUSH_OPERATIONS",
       operations: [{ ...operation, operationId: "op-big-reply" }],
     });
-    await send(hello(), ...splitNativeMessage(request)!);
-    expect(relay.forwarded).toHaveLength(1);
-    expect(relay.forwarded[0]).toEqual(request);
-    // PUSH_OPERATIONS is answered with ACK, so this reply type is refused.
-    expect(out.at(-1)).toMatchObject({ replyTo: "push-large", error: { code: "INTERNAL" } });
-
-    relay.reply = async () => ({
-      protocolVersion: 1,
-      id: "desk-000011",
-      type: "PUSH_OPERATIONS",
-      operations: [{ ...operation, operationId: "op-big-reply" }],
-    });
-    const before = out.length;
-    await send({ protocolVersion: 1, id: "pull-large", type: "PULL_OPERATIONS", since: {}, limit: 1 });
-    const chunks = out.slice(before) as unknown as ChunkMessage[];
+    const large = request("PUSH_OPERATIONS", "push-large", { operations: [operation] });
+    expect(await host.forward(large)).toMatchObject({ replyTo: "push-large", error: { code: "INTERNAL" } });
+    expect(peer.forwarded).toEqual([large]);
+    const before = host.frames.length;
+    await host.forward(request("PULL_OPERATIONS", "pull-large", { since: {}, limit: 1 }));
+    const chunks = host.frames.slice(before) as ChunkMessage[];
     expect(chunks.length).toBeGreaterThan(2);
+    expect(chunks.every((message) => message.type === "CHUNK")).toBe(true);
     const assembler = new NativeChunkAssembler();
-    const assembled = chunks.map((chunk) => assembler.accept(chunk.chunk)).at(-1);
-    expect(assembled).toMatchObject({
+    expect(chunks.map((chunk) => assembler.accept(chunk.chunk)).at(-1)).toMatchObject({
       status: "complete",
       value: { type: "PUSH_OPERATIONS", replyTo: "pull-large", operations: [{ operationId: "op-big-reply" }] },
     });
   });
 
-  it("answers frames in wire order even when errors are interleaved", async () => {
-    const { host, out } = runtime();
-    const malformed = Buffer.from([1, 0, 0, 0, 0x7b]);
-    host.push(Buffer.concat([encodeFrame(hello()), malformed, encodeFrame({ protocolVersion: 1, id: "diag-00001", type: "DIAGNOSTICS" })]));
-    await vi.runAllTimersAsync();
-    expect(out.map((message) => message.error?.code ?? message.type)).toEqual(["STATUS", "MALFORMED_JSON", "DIAGNOSTICS"]);
-  });
-
   it("never forwards desktop plaintext bodies to an encrypted session", async () => {
-    const relay = new FakeRelay();
-    const { out, send } = runtime(relay);
-    await send(hello("hello-0001", { profileId: "profile-1", mode: "encrypted" }));
-    relay.emit({
-      protocolVersion: 1,
-      id: "evt-000001",
-      type: "PUSH_OPERATIONS",
-      operations: [
-        {
-          schemaVersion: 1,
-          operationId: "op-1",
-          actorId: "desktop",
-          clock: { wallTime: 1, counter: 0, actorId: "desktop" },
-          kind: "clip-upsert",
-          targetId: "clip-1",
-          encryptedBody: { mode: "none", body: { content: "top secret" } },
-        },
-      ],
+    const { host, peer } = await fixture({ hello: hello("hello-0001", { profileId: "profile-1", mode: "encrypted" }) });
+    peer.emit({
+      protocolVersion: 1, id: "evt-000001", type: "PUSH_OPERATIONS",
+      operations: [{
+        schemaVersion: 1, operationId: "op-1", actorId: "desktop",
+        clock: { wallTime: 1, counter: 0, actorId: "desktop" }, kind: "clip-upsert", targetId: "clip-1",
+        encryptedBody: { mode: "none", body: { content: "top secret" } },
+      }],
     });
-    expect(JSON.stringify(out)).not.toContain("top secret");
-    expect(out.at(-1)).toMatchObject({ type: "ERROR", error: { code: "PLAINTEXT_IN_ENCRYPTED_PROFILE" } });
+    expect(await host.waitFor((message) => message.type === "ERROR", "plaintext guard error"))
+      .toMatchObject({ type: "ERROR", error: { code: "PLAINTEXT_IN_ENCRYPTED_PROFILE" } });
+    expect(JSON.stringify(host.messages)).not.toContain("top secret");
   });
 
   it("answers DIAGNOSTICS locally without message content", async () => {
-    const { out, send, relay } = runtime();
-    await send(hello(), { protocolVersion: 1, id: "diag-00001", type: "DIAGNOSTICS" });
-    expect(relay.forwarded).toEqual([]);
-    expect(out.at(-1)).toEqual({
-      protocolVersion: 1,
-      id: "host-000002",
-      type: "DIAGNOSTICS",
-      replyTo: "diag-00001",
+    const { host, peer } = await fixture();
+    const framesOut = host.frames.length;
+    expect(await host.forward(request("DIAGNOSTICS", "diag-00001"))).toEqual({
+      protocolVersion: 1, id: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/), type: "DIAGNOSTICS", replyTo: "diag-00001",
       diagnostics: {
-        hostVersion: "0.7.21",
-        protocolVersion: 1,
-        desktop: "live",
-        mailbox: "available",
-        profile: "plain",
-        framesIn: 2,
-        framesOut: 1,
-        errors: 0,
-        lastErrorCode: "",
+        hostVersion, protocolVersion: 1, desktop: "live", mailbox: "available", profile: "plain",
+        framesIn: 2, framesOut, errors: 0, lastErrorCode: "",
       },
     });
+    expect(peer.forwarded).toEqual([]);
   });
 
-  it("closes the relay once", () => {
-    const { host, relay } = runtime();
-    host.close();
-    host.close();
-    expect(relay.closed).toBe(true);
+  it("closes the authenticated link once when stdin ends, and close is idempotent", async () => {
+    const { host, peer } = await fixture();
+    expect(peer.sessions()).toBe(1);
+    const first = host.close();
+    const second = host.close();
+    expect(first).toBe(second);
+    expect(await first).toEqual({ code: 0, signal: null });
+    await vi.waitFor(() => expect(peer.sessions()).toBe(0), { timeout: 10_000 });
+    expect(Buffer.concat(host.stderr).toString("utf8")).toBe("");
   });
 });
 
-describe("bundled native host process", () => {
-  let outdir: string;
-  let hostPath: string;
-
-  beforeAll(async () => {
-    outdir = await mkdtemp(join(tmpdir(), "kb-native-host-"));
-    hostPath = (await buildNativeHost(outdir)).host;
-  });
-
-  afterAll(async () => {
-    await rm(outdir, { recursive: true, force: true });
-  });
+describe("native host framed process", () => {
+  let root: string;
+  beforeAll(async () => { root = await mkdtemp(join(tmpdir(), "kb-host-frames-")); });
+  afterAll(async () => { await rm(root, { recursive: true, force: true }); });
 
   async function runHost(chunks: readonly Buffer[]) {
-    // An empty config dir: no desktop endpoint, whatever this machine has.
-    const child = spawn(process.execPath, [hostPath], {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, CLIPBOARD_NATIVE_HOST_CONFIG_DIR: join(outdir, "no-desktop") },
-    });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    for (const chunk of chunks) {
-      const written = Promise.withResolvers<void>();
-      child.stdin.write(chunk, (error) => (error ? written.reject(error) : written.resolve()));
-      await written.promise;
-      const turn = Promise.withResolvers<void>();
-      setImmediate(turn.resolve);
-      await turn.promise;
+    const host = await createNativeHostClient(join(root, "no-desktop"), { hello: false });
+    try {
+      for (const chunk of chunks) await host.write(chunk);
+      const { code } = await host.close();
+      return {
+        code,
+        types: host.frames.map((message) => message.error?.code ?? message.type),
+        stderr: Buffer.concat(host.stderr).toString("utf8"),
+      };
+    } finally {
+      await host.close();
     }
-    child.stdin.end();
-    const exit = Promise.withResolvers<number | null>();
-    child.once("error", exit.reject);
-    child.once("close", exit.resolve);
-    const code = await exit.promise;
-    return {
-      code,
-      types: decodeFrames(Buffer.concat(stdout)).map((message) => message.error?.code ?? message.type),
-      stderr: Buffer.concat(stderr).toString("utf8"),
-    };
   }
 
   it("handles split headers and bodies, several frames per chunk, and exits cleanly", async () => {
-    const first = encodeFrame(hello());
-    const second = encodeFrame({ protocolVersion: 1, id: "diag-00001", type: "DIAGNOSTICS" });
-    const result = await runHost([first.subarray(0, 2), first.subarray(2, 9), Buffer.concat([first.subarray(9), second])]);
-    expect(result).toEqual({ code: 0, types: ["STATUS", "DIAGNOSTICS"], stderr: "" });
+    const first = encodeHostFrame(hello());
+    const second = encodeHostFrame(request("DIAGNOSTICS", "diag-00001"));
+    expect(await runHost([first.subarray(0, 2), first.subarray(2, 9), Buffer.concat([first.subarray(9), second])]))
+      .toEqual({ code: 0, types: ["STATUS", "DIAGNOSTICS"], stderr: "" });
+  });
+
+  it("answers frames in wire order even when errors are interleaved", async () => {
+    const malformed = Buffer.from([1, 0, 0, 0, 0x7b]);
+    expect((await runHost([Buffer.concat([
+      encodeHostFrame(hello()), malformed, encodeHostFrame(request("DIAGNOSTICS", "diag-00001")),
+    ])])).types).toEqual(["STATUS", "MALFORMED_JSON", "DIAGNOSTICS"]);
   });
 
   it("reports malformed JSON and oversized frames, then keeps serving", async () => {
-    const malformed = Buffer.from([1, 0, 0, 0, 0x7b]);
     const oversizedHeader = Buffer.alloc(4);
     oversizedHeader.writeUInt32LE(MAX_NATIVE_MESSAGE_BYTES + 1, 0);
     const result = await runHost([
-      malformed,
-      oversizedHeader,
-      Buffer.alloc(MAX_NATIVE_MESSAGE_BYTES + 1),
-      encodeFrame(hello()),
-      encodeFrame({ protocolVersion: 1, id: "push-00001", type: "PUSH_OPERATIONS", operations: [] }),
+      Buffer.from([1, 0, 0, 0, 0x7b]), oversizedHeader, Buffer.alloc(MAX_NATIVE_MESSAGE_BYTES + 1),
+      encodeHostFrame(hello()), encodeHostFrame(request("PUSH_OPERATIONS", "push-00001", { operations: [] })),
     ]);
-    // The offline relay does not know the profile mode yet: operations fail closed.
     expect(result.types).toEqual(["MALFORMED_JSON", "FRAME_TOO_LARGE", "STATUS", "PROFILE_UNKNOWN"]);
     expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
   });
 });

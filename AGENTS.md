@@ -12,13 +12,16 @@ When creating a new build, update the version number using `npm run version:patc
 - **Scope:** Pure shared logic (`src/shared/`), composables (`src/composables/`), Pinia stores (`src/stores/`)
 - **Run:** `npm run test:unit` or `npx vitest run tests/unit`
 - **Security / crash:** `tests/security/` and `tests/integration/electron/` run in the unit command (`npm run test:security` for security alone); `npm run test:release` = `test:debug` + `test:desktop` + `test:security`
-- **Windows installer:** `npm run build:electron` (runs `prebuild:electron`: SEA host `node scripts/build-native-host.mjs --sea win-x64`) → per-user NSIS in `dist/electron/Packaged`; cross-building on Linux needs wine (incl. wine32). On Windows: `npx tsx tests/windows/installer-smoke.ts --installer <setup.exe> [--previous <older setup.exe>]`. Release inputs: `CLIPBOARD_CHROME_EXTENSION_ID`, `CLIPBOARD_EDGE_EXTENSION_ID`, `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`
+- **Windows installer:** `npm run build:electron` runs `prebuild:electron`: Rust host `node scripts/build-native-host.mjs --target win-x64` → per-user NSIS in `dist/electron/Packaged`. Rust cross-building requires the GNU target and MinGW, not Wine; NSIS cross-packaging still needs Wine (incl. wine32). On Windows: `npx tsx tests/windows/installer-smoke.ts --installer <setup.exe> [--previous <older setup.exe>]`. Release inputs: `CLIPBOARD_CHROME_EXTENSION_ID`, `CLIPBOARD_EDGE_EXTENSION_ID`, `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`
 - **First run in dev/E2E:** `CLIPBOARD_DESKTOP_ONBOARDING=1` (installed builds always run it); E2E legacy-migration fixture home: `CLIPBOARD_DESKTOP_E2E_HOME`
 - **Windows paste matrix:** `tests/windows/` — pure logic and a dry run are part of the unit run; on Windows run `npx tsx tests/windows/paste-matrix.ts --adapter window-keystroke --report artifacts/paste-window-keystroke.json` (plan Task 15)
 - **Isolation:** `tests/setup/isolate-native-host.ts` (Vitest setup) points `CLIPBOARD_NATIVE_HOST_CONFIG_DIR` at a per-worker temp dir; tests restore it, never delete it; `~/.clipboard-manager/native-host/` must stay empty
-- **Integration:** `tests/integration/native-host/` (bundled native host + desktop sync over real sockets/files) runs with the unit suite in `npm run test:debug`; run alone with `npx vitest run tests/integration/native-host`
+- **Integration:** `tests/integration/native-host/` (Rust native host + unchanged desktop sync over real sockets/files) runs in the full Vitest suite; run alone with `npx vitest run tests/integration/native-host`. Vitest global setup builds the Rust executable once.
 - **Watch:** `npm run test:watch`
-- **Total:** 2045 tests in a full `npx vitest run` (unit, security, Windows matrix, crash and native-host integration)
+- **Total:** 2048 tests in a full `npx vitest run` (2047 passed, one skipped; unit, security, Windows matrix, crash and native-host integration)
+- **Rust toolchain:** stable rustup/Cargo, `rustup target add x86_64-pc-windows-gnu`, and MinGW-w64 (`x86_64-w64-mingw32-gcc`) for Windows. Add `$HOME/.cargo/bin` to `PATH` and set `CARGO_TARGET_DIR` to the repo's absolute `native/target` path (gitignored). `npm run build:native-host` builds a release development binary; `npm run build:native-host:windows` publishes the Windows GNU executable. Host version is read from `package.json` by `build.rs`.
+- **Rust gates:** `cargo test --manifest-path native/Cargo.toml` (32 Linux tests: 31 host parity/behavior tests and one DPAPI fail-closed test); `cargo clippy --manifest-path native/Cargo.toml -- -D warnings`; `cargo build --release --target x86_64-pc-windows-gnu --manifest-path native/Cargo.toml -p clipboard-manager-host`. Windows DPAPI/named-pipe runtime qualification still requires a real Windows account.
+- **Worker budget:** Vitest caps file workers at two. These suites combine fsync, KDF, crash children, and real native-host processes; unconstrained concurrency exhausts memory and can starve worker startup on 4-core/8 GiB development machines. Do not hide that contention by increasing production request deadlines or test timeouts.
 
 ### E2E Browser Tests (Playwright)
 
@@ -76,7 +79,9 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/unit/bex/quick-paste-commands.test.ts`                   | Exact numbered browser commands, selected payload only, empty slots and missing payload no-op |
 | `tests/unit/shared/native-protocol.test.ts`                     | Native frame parser, versioned message validation, plaintext guard |
 | `tests/unit/bex/native-host-bridge.test.ts`                     | Native bridge handshake, capped backoff, reply correlation         |
-| `tests/unit/native-host/protocol.test.ts`                       | Host runtime relay/errors and bundled host framing                 |
+| `tests/unit/native-host/protocol.test.ts`                       | Rust executable framing/HELLO, relay/reissue privacy, timeouts, chunks and encrypted guards |
+| `native/host/tests/parity.rs`                                  | TypeScript fixture parity: framing/validation, chunks, HMAC, mailbox bytes/names/crypto, quota/locks and JS JSON encoding |
+| `native/dpapi/src/lib.rs`                                      | Unsupported platforms fail closed; Windows-only CurrentUser round trip and entropy binding |
 | `tests/unit/electron/native-host-registration.test.ts`          | Host registration ids, per-browser plan, HELLO probe, probe-gated legacy replacement |
 | `tests/unit/electron/first-run.test.ts`                         | First-run profile creation (encrypted + recovery key, plain), onboarding state |
 | `tests/unit/electron/profile-migration.test.ts`                 | Legacy history import once, timestamped backup, failures keep the file |
@@ -95,7 +100,7 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/security/log-audit.test.ts`                              | No secrets in console/stdout/stderr; reviewed static console call sites |
 | `tests/unit/electron/mailbox.test.ts`                           | Offline mailbox writer (plain/sealed, quota) and clock-ordered drain |
 | `tests/unit/electron/desktop-sync-service.test.ts`              | Authenticated local link, push/pull, deadlines, locked queueing    |
-| `tests/integration/native-host/offline-sync.test.ts`            | Bundled host: offline mailbox, apply-once at startup, live relay   |
+| `tests/integration/native-host/offline-sync.test.ts`            | Rust executable: plain/sealed offline mailbox, apply-once at startup and authenticated live relay |
 | `tests/unit/shared/key-handoff.test.ts`                         | Authenticated ECDH handoff: relay cannot decrypt, replay, tamper, expiry, profile |
 | `tests/unit/electron/pairing-service.test.ts`                   | Desktop pairing codes, approval, revocation, locked profile, restart |
 | `tests/unit/bex/key-session.test.ts`                            | Browser pairing confirmation, session key lifetime, revocation     |

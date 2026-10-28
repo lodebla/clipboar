@@ -89,8 +89,8 @@ export default configure(function (/* ctx */) {
         files: ["**/*", "!ocr/**"],
         // Releases are uploaded by hand after the Windows gates; never publish from a build.
         publish: null,
-        // The SEA native host and the store ids it is registered for
-        // (`node scripts/build-native-host.mjs --sea win-x64`, run by prebuild:electron).
+        // The Rust native host and the store ids it is registered for
+        // (`node scripts/build-native-host.mjs --target win-x64`, run by prebuild:electron).
         extraResources: [
           { from: "dist/native-host/clipboard-manager-host.exe", to: "native-host/clipboard-manager-host.exe" },
           { from: "dist/native-host/extension-ids.json", to: "native-host/extension-ids.json" },

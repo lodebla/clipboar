@@ -3,14 +3,13 @@ node_modules/
 dist/
 .quasar/
 tsconfig.tsbuildinfo
+native/target/
 
 # Test output
 test-results/
 playwright-report/
 artifacts/
-
-# Generated per-machine native-host manifest
-native-host/manifest.json
+.artifacts/
 
 # Local tooling
 .worktrees/

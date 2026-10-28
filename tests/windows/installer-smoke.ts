@@ -334,7 +334,7 @@ async function main(): Promise<void> {
     scenario("clean install", [
       ["installed per user under %LOCALAPPDATA%\\Programs", existsSync(exe)],
       [
-        "bundled SEA host present",
+        "bundled Rust host present",
         existsSync(
           join(
             installDir,
