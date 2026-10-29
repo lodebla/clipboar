@@ -1,3 +1,7 @@
+---
+lastUpdated: 2026-10-28
+---
+
 # Clipboar
 
 Clipboard history for your browser and your Windows desktop. Everything stays on your machine. Encryption is optional, and you can sync history locally between the browser and the desktop app.
@@ -93,15 +97,18 @@ npm ci
 
 | Task | Command | Output |
 | --- | --- | --- |
-| Chrome/Edge extension | `npx quasar build -m bex -T chrome` | `dist/bex-chrome/` |
-| Firefox extension | `npx quasar build -m bex -T firefox` | `dist/bex-firefox/` |
+| Chrome/Edge extension | `npm run build:extension:chrome` | `dist/bex-chrome/` |
+| Firefox extension | `npm run build:extension:firefox` | `dist/bex-firefox/` |
 | Windows installer | `npm run build:electron` | `dist/electron/Packaged/` |
 | Development native host | `npm run build:native-host` | `dist/native-host/clipboard-manager-host[.exe]` |
 | Windows native host | `npm run build:native-host:windows` | `dist/native-host/clipboard-manager-host.exe` |
-| Desktop app in dev mode | `npx quasar dev -m electron` | |
-| Extension UI in a normal tab (mocked browser APIs) | `npm run dev` | |
+| Desktop UI bundle | `npm run build:desktop-ui` | `dist/desktop-ui/` |
+| Run the unpackaged desktop app | `node scripts/build-electron.mjs --skip-pkg && npx electron dist/electron/UnPackaged` | `dist/electron/UnPackaged/` |
+| Extension UI in a normal tab (mocked browser APIs) | `npm run dev` | `http://localhost:9000/` |
 
-`npm run build:electron` first compiles the standalone Rust host (`scripts/build-native-host.mjs --target win-x64`). To register it for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
+`npm run build:electron` first compiles the standalone Rust host (`scripts/build-native-host.mjs --target win-x64`) and Windows helper (`scripts/build-win-helper.mjs`), builds the desktop UI and Electron main/preload bundles, then packages a Windows installer through `electron-builder.yml`. To register the host for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
+
+The production extension entry is `popup.html`, emitted as `www/index.html` in each extension output; only the debug `index.html` installs mocked browser APIs. Desktop UI builds contain separate `tooltip.html`, `armory.html`, `settings.html`, and `first-run.html` surfaces.
 
 ## Tests
 
@@ -110,7 +117,7 @@ cargo test --manifest-path native/Cargo.toml
 cargo clippy --manifest-path native/Cargo.toml -- -D warnings
 npx vitest run                         # unit, security, integration (≈2000 tests)
 # Vitest global setup builds the Rust host before binary integration tests.
-npx quasar build -m bex -T chrome && npm run test:e2e   # extension E2E (headed Chromium)
+npm run build:extension:chrome && npm run test:e2e   # extension E2E (headed Chromium)
 npx playwright test --config playwright.electron.config.ts  # desktop E2E
 ```
 
@@ -120,7 +127,7 @@ Windows-only gates (real paste matrix, installer smoke test) are described in [d
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Vue/Quasar UI shared by the popup and the desktop windows; pure shared logic in `src/shared/` |
+| `src/` | Preact/Vite UI shared by the popup and desktop windows; pure shared logic in `src/shared/` |
 | `src-bex/` | Browser extension: manifest, background service worker, content script, Tooltip, Quick Armory |
 | `src-electron/` | Electron main process: clipboard watcher, encrypted repository, paste runtime, sync, shortcuts |
 | `native/` | Rust workspace: standalone native messaging host and reusable Windows DPAPI crate |

@@ -1,3 +1,7 @@
+---
+lastUpdated: 2026-10-28
+---
+
 # Plan: replace the PowerShell Win32 bridges with a Rust helper
 
 Status: approved direction (option C), not implemented. Implement in a dedicated worktree/branch (for example `feat/rust-win-helper`).
@@ -109,8 +113,8 @@ native/win-helper/
 - `scripts/build-win-helper.mjs`:
   - runs `cargo build --release --target x86_64-pc-windows-msvc` (on Windows), or `cargo xwin build --release --target x86_64-pc-windows-msvc` (cross-compiling from Linux; prefer msvc over gnu for fewer antivirus false positives and no MinGW runtime);
   - copies the result to `dist/win-helper/clipboard-win-helper.exe`.
-- `package.json`: `prebuild:electron` runs it next to `build-native-host.mjs --target win-x64`.
-- `quasar.config.js` `extraResources`: add `{ from: "dist/win-helper/clipboard-win-helper.exe", to: "win-helper/clipboard-win-helper.exe" }`.
+- `package.json`: `prebuild:electron` runs it next to `build-native-host.mjs --target win-x64`; the standalone `scripts/build-electron.mjs` also builds both before packaging.
+- `electron-builder.yml` `extraResources`: add `{ from: "dist/win-helper/clipboard-win-helper.exe", to: "win-helper/clipboard-win-helper.exe" }`.
 - `scripts/release-preflight.mjs`: require the file. The code signing step (`WIN_CSC_FILE`) must sign it like the app and the native host.
 - Path resolution in main: packaged builds use `path.join(process.resourcesPath, "win-helper", "clipboard-win-helper.exe")`; development uses `dist/win-helper/…` or the env override `CLIPBOARD_WIN_HELPER`. A missing file means readiness `unavailable` (no throw at startup).
 - Toolchain: document rustup + target (and `cargo-xwin` if chosen for this later helper) in ARCHITECTURE.md and AGENTS.md. Full Vitest runs now require Cargo for the Rust native-host binary; Windows helper tests can continue using their fake spawn harness until that helper migrates.

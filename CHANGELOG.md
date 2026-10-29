@@ -8,7 +8,11 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - Replaced the Windows paste, clipboard-reader, file-list writer and desktop-link DPAPI bridges with the standalone Rust `clipboard-win-helper`, sharing the native host's CurrentUser DPAPI implementation.
 - Packaged and signed the helper with the Windows app, added fail-closed release/installer checks and a real-Windows ready-latency/RSS benchmark, and retained copy-only behavior when the helper is missing or blocked.
-- Return focus from a dismissed, focused overlay even without a captured target by minimizing before hiding and restoring while hidden; blur dismissal does not steal focus.
+- Replaced Vue, Quasar, and Pinia with Preact pages, shared accessible controls, plain state modules, and explicit Vite entries across the extension and desktop renderer.
+- Added independent Chrome/Firefox extension builds with generated manifests and preserved local OCR assets.
+- Replaced the desktop mode builder with a multi-page Vite renderer, esbuild main/preload bundles, and `electron-builder.yml`, retaining the Rust host/helper build hooks, resources, and signing configuration.
+- Ported component, page, and settings-store tests to Preact DOM tests without removing behavioral cases.
+- Return focus from a dismissed, focused overlay even without a captured target by minimizing before hiding and restoring only on explicit reopen; blur dismissal does not steal focus.
 
 ## [0.11.3] - 2026-10-28
 

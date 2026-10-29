@@ -1,3 +1,7 @@
+---
+lastUpdated: 2026-10-28
+---
+
 # Windows Desktop Clipboard Manager Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -6,7 +10,9 @@
 
 **Architecture:** Keep the browser History v2 repository and Electron repository independent behind shared application contracts. Electron is a tray-first, single-writer process using a transactional file repository; renderers communicate only through typed preload IPC. The native host relays encrypted sync operations live while Electron is running and writes immutable offline mailbox records while it is closed.
 
-**Tech Stack:** TypeScript, Quasar 2, Vue 3, Preact, Pinia in renderers only, Electron 39, WebExtension Manifest v3, `webextension-polyfill`, Web Crypto AES-256-GCM/ECDH, Vitest, Playwright, Windows DPAPI/Credential Manager, Node filesystem APIs.
+**Tech Stack:** TypeScript, Preact, Vite, plain renderer stores and hooks, Electron 39, WebExtension Manifest v3, `webextension-polyfill`, Web Crypto AES-256-GCM/ECDH, Vitest, Playwright, Windows DPAPI/Credential Manager, Node filesystem APIs.
+
+UI paths and build commands below use the current Preact/Vite entries. Dated test totals and artifact measurements remain historical evidence, not verification of the UI migration.
 
 ## Global Constraints
 
@@ -14,7 +20,7 @@
 - Preserve the current browser History v2 architecture: background-owned catalog, per-ID payloads, separate thumbnails, bounded query pages, derived search indexes, tombstone Undo, and lightweight invalidations.
 - Provide behavioral parity with the popup, Tooltip, Settings, and Quick Armory. Do not copy browser-only APIs into shared UI components.
 - The desktop repository must be file-based and transactional. Do not add SQLite or a native database dependency.
-- Electron main must not import Pinia, Vue composables, browser globals, or renderer-owned state.
+- Electron main must not import UI hooks, browser globals, or renderer-owned state.
 - Use `contextIsolation: true`, `nodeIntegration: false`, narrow preload methods, runtime payload validation, and unsubscribe-safe event listeners.
 - Every paste transaction stages the selected payload in the system clipboard before injection. Quick Armory decides through `armoryRetainConfirmedItemInClipboard` whether a successful confirmation leaves that payload as the current clipboard value or safely restores the previous clipboard value.
 - `armoryRetainConfirmedItemInClipboard` applies only after Quick Armory confirmation with Enter/click. Moving the centered card with arrows or numeric keys must never modify the clipboard.
@@ -143,11 +149,10 @@ After each implementation step:
 | 2026-09-27 | Task 8 lease display geometry                              | `PasteTargetLease` gains optional `displayBounds` (physical monitor bounds). Electron display IDs cannot be derived from the Windows `DeviceName` in `displayId`, so main maps `displayBounds` to its DIP display (`screenToDipRect` + `getDisplayMatching`); `displayId` stays the per-monitor key for stored Tooltip geometry. Without bounds the display under the cursor is used. |
 | 2026-09-27 | Task 8 locked profile at startup                           | The repository lifecycle component tolerates `PROFILE_LOCKED` on open. Previously a locked encrypted profile (e.g. Windows key store unavailable) aborted runtime start and quit the app, making the matrix's Tooltip "Locked state" unreachable. The repository opens lazily after passphrase unlock. |
 | 2026-09-27 | Task 8 runtime-owned copy and links                        | Tooltip copy and link opening go through main (`clipboard:copy-item`, `shell:open-link`) by item ID, like paste: the renderer never loads a payload to copy it, copies are suppression-armed, and only http/https links open. |
-| 2026-09-27 | Task 8 production entry/preload and quit fixes             | The first real Electron build (Task 8 Step 0) showed two latent Task 4 defects that mocked unit tests could not see: (1) Quasar app-vite v2 defines `APP_URL` only for the dev server and exposes the preload as `QUASAR_ELECTRON_PRELOAD_FOLDER`/`_EXTENSION` in an ESM main without `__dirname`, so the packaged runtime aborted with `APP_URL is required` and would never have loaded `window.clipboardDesktop`; windows now load the bundled `index.html` (file URL next to the main module) and `preload/electron-preload.cjs`. (2) Electron ignores `app.quit()` after `will-quit` is prevented, leaving a window-less process alive; the handler now calls `app.exit()` once runtime shutdown settled. |
+| 2026-09-27 | Task 8 production entry/preload and quit fixes | Real Electron builds exposed packaged entry/preload resolution and shutdown defects that mocks did not catch. Packaged windows resolve their bundled surface HTML beside the main module and use `preload/electron-preload.cjs` to expose `window.clipboardDesktop`. Electron ignores `app.quit()` after `will-quit` is prevented, so the handler calls `app.exit()` once runtime shutdown settles. |
 | 2026-09-27 | Task 8 live IPC defects found by Electron E2E               | (1) `parseHistoryQueryRequest` returned `expectedRevision: undefined`; Electron's structured clone keeps that key and the main validator rejects explicit `undefined`, so every renderer history query failed in a real app (unit tests called handlers without the preload). Fixed by omission, and `preload-api.test.ts` now asserts sent payloads with `toStrictEqual`. (2) Watcher captures committed without `history-invalidated`, so open overlays never refreshed; the runtime's watcher repository port now announces each capture commit. (3) The Tooltip select mode had no entry control and its tab-change effect exited select mode immediately; a "Seleziona" toggle was added and the effect now reacts only to real tab changes. |
 | 2026-09-27 | Task 8 missing native key store and thumbnails              | Two implementations required by earlier tasks were absent and blocked the Tooltip matrix: (1) `createWindowsKeyStore()` always returned the unavailable store, so DPAPI auto-unlock and encrypted-profile creation could never work on Windows; it now returns `SafeStorageWindowsKeyStore` (Electron `safeStorage` = DPAPI, purpose sealed inside the blob and verified on unwrap) on `win32` and stays fail-closed elsewhere. (2) The desktop repository requires a thumbnail generator for image history, but the runtime passed none, so every desktop image capture failed; `createDesktopThumbnailGenerator()` (nativeImage, 320×240, 128 KiB PNG, never the original bytes) is now injected. The E2E harness uses a fixed-key `MemoryWindowsKeyStore` via `CLIPBOARD_DESKTOP_E2E_KEY`. A profile whose key store is unavailable still cannot open its mailbox key after passphrase unlock; that recovery path belongs to Task 10/16 crypto recovery. |
-| 2026-09-27 | Task 8 overlay entry is a lazy Vue route                   | `src/main.ts` is not the Quasar entry (app-vite generates it), so the plan's "modify `src/main.ts`" step is replaced by a lazy `/tooltip` route (`src/pages/DesktopTooltipPage.vue`) that mounts the Preact shell in a shadow root. Vite 7 (rolldown/oxc) ignores `esbuild.jsxImportSource`, so `quasar.config.js` aliases `react/jsx-runtime` to Preact's runtime. |
-| 2026-09-27 | Task 9 Armory confirmation contract                         | `QuickArmoryApp.onConfirm` receives only the confirmed entry and returns optional feedback; payload retrieval moved out of the shared presentation into the runtime (browser controller via `getPayload`, desktop via Electron main paste). This keeps payload-on-confirm while letting the desktop never load payloads in the renderer. The desktop HUD is a lazy `/armory` route in a transparent window. |
+| 2026-09-27 | Task 9 Armory confirmation contract | `QuickArmoryApp.onConfirm` receives only the confirmed entry and returns optional feedback; payload retrieval moved out of the shared presentation into the runtime (browser controller via `getPayload`, desktop via Electron main paste). This keeps payload-on-confirm while letting the desktop never load payloads in the renderer. The desktop HUD uses `armory.html#/armory` in a transparent window. |
 | 2026-09-27 | Task 9 overlay lease hand-off and copy-only visibility | When the shortcut for one overlay fires while the other overlay owns the foreground, target capture correctly rejects our own process; the opening overlay then inherits the visible overlay's lease (`inheritFrom`) instead of losing the destination. Copy-only transactions no longer hide the source overlay (there is no target to refocus), so the overlay can show the Ctrl+V instruction before closing itself. |
 | 2026-09-27 | Task 10 scope boundaries and tray-first runtime | The desktop app is tray-first: no main window, Settings is an on-demand window, closing it never quits. Settings does not offer "enable encryption" for an existing plain profile (the repository has no plain→encrypted migration; the plan makes encryption an explicit onboarding choice, so creation moves to Task 17), browser pairing/revoke arrives with Task 13, and onboarding replay with Task 17. Shortcut changes are registered before they are persisted so a refused accelerator never becomes the saved configuration. Login-item registration only runs in packaged Windows builds. |
 | 2026-09-27 | Task 11 host language, relay seam, and handoff schemas | The host is TypeScript (`native-host/host.ts`, `host-runtime.ts`) importing the same `src/shared/native-protocol.ts` as the extension, bundled with esbuild (now an explicit devDependency) into `dist/native-host/host.cjs`; a plain-JS `host.js` would have needed a second, divergent validator. Until Task 12 the host uses an offline `DesktopRelay` that answers `DESKTOP_UNAVAILABLE` (retryable); Task 12 supplies the live IPC client and mailbox behind the same port. `PAIR_*` and `OPEN_KEY_SESSION` payload shapes (Base64URL public keys, nonce, wrapped key, signature, expiry) are the Task 11 wire contract that Task 13 fills in; changing them requires a protocol version bump. The legacy snapshot path (`READ`/`WRITE`, BEX `replace(…, "native-sync")` import, unreferenced `src-electron/storage-sync.ts`) is removed, not kept for compatibility (unpublished app). Windows development registrations point at `host.cmd`: Chromium launches Windows hosts through `cmd.exe /d /c`, which the probe mirrors, and Firefox accepts batch hosts; the packaged app registers the SEA `.exe` (Task 17) and real-browser launch on Windows is part of the manual Windows gate. The browser has no profile before Task 13, so its HELLO omits `profile`; operations stay fail-closed (`PROFILE_UNKNOWN`) until the desktop relay (Task 12) reports the mode. |
@@ -163,7 +168,7 @@ After each implementation step:
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 2026-07-24 | Replaced the obsolete 2026-06-30 desktop plan with the current History v2, Quick Armory, encrypted sync, target-capture, and living-plan design.                                                                                                                                                                                                                                                                                                                                                       |
 | 2026-07-25 | Added the Quick Armory clipboard-retention preference, conditional restore flow, race protection, UI controls, and acceptance coverage.                                                                                                                                                                                                                                                                                                                                                                |
-| 2026-07-27 | Post-review corrections: fixed stale test references (keyboard→navigation, performance→search, quick-armory→expanded per-file); corrected quasar.config.ts→.js; added keystroke bridge mechanism, single-instance lock, multi-window routing, derived-index maintenance policy, browser outbox, Playwright Electron config, Firefox host manifest clarification, Conflict Rule 6 rephrase, fingerprint-oracle threat entry, WSL/CI test strategy, and Node SEA packaging strategy.                     |
+| 2026-07-27 | Post-review corrections: fixed stale test references (keyboard→navigation, performance→search, quick-armory→expanded per-file); added keystroke bridge mechanism, single-instance lock, multi-window routing, derived-index maintenance policy, browser outbox, Playwright Electron config, Firefox host manifest clarification, Conflict Rule 6 rephrase, fingerprint-oracle threat entry, WSL/CI test strategy, and Node SEA packaging strategy. |
 | 2026-07-27 | Task 1 executed: frozen shared surface/settings/paste/sync contracts in `src/shared/`; raised the `debug-extension.ts` E2E `execSync` timeout to 300 s because the 46-test Playwright suite exceeds the previous 120 s limit on WSL.                                                                                                                                                                                                                                                                   |
 | 2026-07-28 | Task 1 review corrections: strict Base64URL envelope validation with 12-byte nonce and GCM-tag minimum, operation identity links (actor, target, record type), `parseCategoryRule` with atomic merge rejection, shared 1–20 Armory limit normalizer, and lossless browser-surface split (`shortcuts`, `theme`, and `onboardingVersion`). Fixed stale plan status line and the 42→46 E2E count.                                                                                                         |
 | 2026-07-28 | Task 2 executed: added the transactional desktop profile repository, atomic file/layout primitives, generation validation and predecessor-only recovery, reconstructible indexes/thumbnails, operation export/apply, and focused crash/tamper/convergence tests. Full unit/build gate passed; E2E skipped by direct user instruction.                                                                                                                                                                  |
@@ -178,7 +183,7 @@ After each implementation step:
 | 2026-09-08 | Task 3 lifecycle addendum closed                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Passphrase rotation is repository-owned and atomically persists wrapping metadata before installing it in memory; startup reconstructs validated crypto metadata from the strict manifest parser; locked mailbox writers must match the complete fresh manifest identity before creating files. The focused repository gate, full unit suite, extension build, and all 46 browser E2E tests passed. Task 4 remains unstarted. |
 | 2026-09-09 | Task 4 executed and verified                           | Added the secure Electron composition root, fail-closed typed IPC validators/handlers, narrow preload bridge, repository adapters, and runtime ownership documentation. Frozen Task 4 tests, the Electron suite, and the full build/unit/E2E gate passed. |
 | 2026-09-09 | Task 4 review corrections recorded                  | Corrected response-shape and invalidation edge cases found by independent review, clarified that Task 4 provides secure hash-route windows while overlay rendering remains in Tasks 8/9, and recorded final focused/full-gate plus judge evidence. |
-| 2026-09-10 | Task 5 executed and verified | Replaced the Pinia-based Electron clipboard watcher with typed adaptive polling/capture, HMAC suppression, persistent pause/resume, repository-owned text/image writes, runtime lifecycle composition, and legacy entrypoint removal. Focused Task 5 tests, focused strict TypeScript checking, and the full build/unit/browser-E2E gate passed. |
+| 2026-09-10 | Task 5 executed and verified | Replaced the renderer-coupled Electron clipboard watcher with typed adaptive polling/capture, HMAC suppression, persistent pause/resume, repository-owned text/image writes, runtime lifecycle composition, and legacy entrypoint removal. Focused Task 5 tests, focused strict TypeScript checking, and the full build/unit/browser-E2E gate passed. |
 | 2026-09-22 | Task 6 test-contract correction | Added `src-electron/paste/overlay-lease-coordinator.ts`, `src-electron/paste/paste-runtime-composition.ts` and their focused tests to Task 6. The capture-before-show, source-keyed lease storage, confirmation-routing, and shared-suppression contracts are now proven at those seams with injected ports; app-runtime keeps the real Electron wiring. Task 6 acceptance criteria were restated as observable behavior only, dropping coordinator-invented requirements that prescribed test internals (console-spy enumeration, deep-freeze assertions, Electron-constructor mocking, per-operation zero-delta matrices). Those requirements were the sole cause of five consecutive test-validation rejections and exceeded the plan's declared Task 6 test surface. |
 | 2026-09-26 | Task 7 executed and verified | The Preact Tooltip consumes an injected `SurfaceClient` (context provider) with BEX and Electron adapters, a shared runtime-message invalidation mapper, and desktop Quick Slot conflict parity. Adapter-equivalence, focused Tooltip E2E, and the full build/unit/E2E gate passed. |
 | 2026-09-26 | Task 7 independent review corrections | Two independent reviews (default role and plan role; the harness has no `plan` agent, so the plan role ran on the read-only `reviewer` agent with planner instructions) found a desktop Quick Slot check-then-act race and a rapid double pin regression. Both fixed with regressions that fail before and pass after the fix. Language editing, image-paste by item ID, and target status are Task 8 shell requirements; the Armory session API is Task 9 scope. |
@@ -224,12 +229,11 @@ After each implementation step:
   - direct insertion into the original browser input with copy fallback.
 - Settings already cover themes, Tooltip behavior, category rules, history limits, retention, density, Quick Armory mode/limit/slots, shortcuts, reset, clear, and onboarding.
 
-### Desktop Baseline
+### Desktop Baseline Before Implementation
 
 - `electron-main.ts` still creates a normal window and starts services directly.
 - `electron-preload.ts` does not expose a usable typed API.
-- `clipboard-watcher.ts`, `global-shortcuts.ts`, and `storage-sync.ts` still import Pinia/composables from the main process.
-- `storage-sync.ts` is the sole writer of the unversioned compatibility snapshot: it queues normalized atomic writes, watches the containing directory, suppresses import echoes, and preserves last-good state on malformed external data. The transactional repository remains the Task 4 runtime target.
+- The initial main-process services depended on renderer-owned state and a compatibility snapshot rather than the runtime-owned transactional repository.
 - Desktop shortcuts copy text but do not restore the prior target or inject paste.
 - The native host has regression-covered buffered framing and read-only `READ`; legacy `WRITE` returns `WRITE_DISABLED`. Browser native messaging remains unavailable until Task 11 adds the manifest permission and versioned relay.
 
@@ -290,7 +294,7 @@ Electron main composition root
                          |
               +----------+----------+
               |                     |
-       Preact overlays       Vue Settings window
+       Preact overlays       Preact Settings window
        Tooltip / Armory      diagnostics / setup
 
 Browser background <-> Native host relay <-> live local IPC
@@ -874,7 +878,7 @@ This gate closes the five active defects in ARI order before Task 3 starts. It d
 
 - Baseline focused command (`npx vitest run` over the nine existing blocker-adjacent suites) → 9 files / 80 tests passed.
 - First baseline `npm run test:debug` attempt: build and 58 files / 488 unit tests passed; Playwright could not launch because Chromium v1234 was not installed in the isolated worktree environment. Installed the required browser with `npx playwright install chromium`.
-- Second baseline `npm run test:debug` attempt: build and 58 files / 488 unit tests passed; E2E finished 45/46 because `popup-settings.spec.ts` targeted removed Quasar slider internals. The unchanged focused rerun reproduced the selector failure.
+- Second baseline `npm run test:debug` attempt: build and 58 files / 488 unit tests passed; E2E finished 45/46 because `popup-settings.spec.ts` targeted removed slider implementation details. The unchanged focused rerun reproduced the selector failure.
 - Corrected the E2E harness to use the slider/combobox accessible roles. `npx playwright test tests/e2e/popup-settings.spec.ts` → 4/4 passed. Fresh `npm run test:debug` → build passed, 58 files / 488 unit tests passed, 46/46 E2E passed, Overall ALL PASSED.
 - Native/single-writer RED: `npx vitest run tests/unit/native-host/host.test.ts tests/unit/electron/storage-sync.test.ts` → 2 files failed, 8/11 tests failed for the expected framing, writable-host, atomic-write, import, and disposer gaps.
 - Native/single-writer GREEN: the same focused command → 2 files / 11 tests passed. Fresh `npm run test:debug` → build passed, 60 files / 499 unit tests passed, 46/46 E2E passed, Overall ALL PASSED.
@@ -1181,7 +1185,7 @@ git commit -m "feat: integrate encrypted desktop repository profiles"
 - Create: `src-electron/ipc/validate.ts`
 - Modify: `src-electron/electron-main.ts`
 - Modify: `src-electron/electron-preload.ts`
-- Create: `src/types/electron.d.ts`
+- Create: `src/types/desktop-bridge.d.ts`
 - Test: `tests/unit/electron/ipc-validation.test.ts`
 - Test: `tests/unit/electron/preload-api.test.ts`
 - Test: `tests/unit/electron/app-runtime.test.ts`
@@ -1234,11 +1238,12 @@ activate its main window; a denied second instance calls `app.quit()` without
 starting a runtime. This guarantees a single writer to the transactional
 repository.
 
-Multi-window routing uses the same `file://` origin: the main `APP_URL`
-serves the Vue SPA, while Tooltip and Armory windows load secure hash routes
-(`#/tooltip`, `#/armory`). Task 4 owns the window security and lifecycle
-boundary; the future Task 8/9 overlay implementations mount their Preact
-surfaces without duplicating the build entry point.
+Desktop windows load separate Vite HTML surfaces on the same `file://` origin:
+`settings.html#/desktop-settings`, `tooltip.html#/tooltip`,
+`armory.html#/armory`, and `first-run.html#/first-run`. Settings switches to
+`#/onboarding` for Phase B. The hash fragments retain surface identity for IPC
+authorization; the HTML filenames select the compiled entry points. Shared UI
+stays in Preact components rather than a generated application entry.
 
 - [x] **Step 4: Implement the narrow preload bridge**
 
@@ -1259,14 +1264,14 @@ Expected: PASS.
 - [x] **Step 6: Document runtime ownership and commit**
 
 ```bash
-git add src-electron src/types/electron.d.ts tests/unit/electron ARCHITECTURE.md docs/superpower/plans/Implementation-plan-desktop-app.md
+git add src-electron src/types/desktop-bridge.d.ts tests/unit/electron ARCHITECTURE.md docs/plans/desktop-app-implementation-plan.md
 git commit -m "refactor: establish secure electron runtime"
 ```
 
 **Execution Evidence:**
 
 - Frozen tests commit `a9e0d1a`: `npx vitest run tests/unit/electron/ipc-validation.test.ts tests/unit/electron/preload-api.test.ts tests/unit/electron/app-runtime.test.ts` failed before implementation in all 3 suites with the expected missing runtime/channel modules and absent preload bridge; 59 tests were skipped.
-- Implementation commit `e48a575`: added `src-electron/runtime/app-runtime.ts`, `src-electron/ipc/{channels,register-handlers,validate}.ts`, the secure main/preload wiring, `src/types/electron.d.ts`, repository read-only accessors, and `ARCHITECTURE.md`.
+- Implementation commit `e48a575`: added `src-electron/runtime/app-runtime.ts`, `src-electron/ipc/{channels,register-handlers,validate}.ts`, the secure main/preload wiring, desktop bridge declarations, repository read-only accessors, and `ARCHITECTURE.md`.
 - `npx vitest run tests/unit/electron/ipc-validation.test.ts tests/unit/electron/preload-api.test.ts tests/unit/electron/app-runtime.test.ts` → 3 files / 119 tests passed.
 - `npx vitest run tests/unit/electron` → 12 files / 216 tests passed.
 - Required gate `DISPLAY=:99 npm run test:debug` (with `test-results/.last-run.json` backed up and restored) → build passed; 69 files / 672 unit tests passed; 46/46 E2E tests passed; overall `ALL PASSED`. Browser console gates reported 0 content-script errors, 0 popup errors with 2 existing warnings, and no service-worker errors.
@@ -1563,7 +1568,7 @@ git commit -m "feat: paste into captured windows targets"
 ### Milestone 2 Acceptance Gate
 
 - [x] Electron starts tray-first without a normal window. (`app-runtime.test.ts` "starts tray-first…", Electron E2E `desktop-settings.spec.ts` "starts tray-first…")
-- [x] Main process contains no Pinia/Vue imports. (No `pinia`/`vue`/`src/stores` import in `src-electron` outside the renderer entries; legacy watcher and `storage-sync.ts` removed.)
+- [x] Main process does not import renderer-owned stores or UI hooks. (`src/stores` stays outside the main process; the legacy watcher and storage-sync entrypoints were removed.)
 - [x] IPC rejects malformed and unexpected payloads. (`ipc-validation.test.ts`, `preload-api.test.ts`: every channel rejects invalid requests before the controller and invalid responses before the renderer.)
 - [x] Watcher pause and internal-write suppression survive restart. (`clipboard-runtime-composition.test.ts` AC7 persisted pause and same-payload dedup across sessions; Electron E2E tray test: pause persists across Quit and relaunch.)
 - [ ] Notepad smoke tests prove target capture occurs before overlay focus.
@@ -1583,7 +1588,7 @@ git commit -m "feat: paste into captured windows targets"
 - Create: `src-electron/renderer/electron-surface-client.ts`
 - Modify: `src-bex/tooltip/App.tsx`
 - Modify: `src-bex/tooltip/loadItems.ts`
-- Modify (discovered): `src-bex/tooltip/hooks/useTooltipHistoryQuery.ts` (injected requester), `src-bex/my-content-script.ts` (provides the BEX client), `src/types/electron.d.ts` (`QuickSlotMutationResult` import), `src-electron/runtime/app-runtime.ts` (desktop Quick Slot `conflict`)
+- Modify (discovered): `src-bex/tooltip/hooks/useTooltipHistoryQuery.ts` (injected requester), `src-bex/my-content-script.ts` (provides the BEX client), `src/types/desktop-bridge.d.ts` (`QuickSlotMutationResult` import), `src-electron/runtime/app-runtime.ts` (desktop Quick Slot `conflict`)
 - Test: `tests/unit/bex/tooltip-surface-client.test.tsx`
 - Test: `tests/unit/electron/electron-surface-client.test.ts`
 - Test (updated): `tests/unit/bex/tooltip-quick-slot.test.tsx`, `tests/unit/bex/tooltip-item-list.test.tsx`, `tests/unit/bex/tooltip-history-query-hook.test.tsx`, `tests/unit/electron/app-runtime.test.ts`
@@ -1653,9 +1658,9 @@ git commit -m "refactor: share tooltip surface across runtimes"
 - Step 1: added `tests/unit/bex/tooltip-surface-client.test.tsx`, which renders the real `TooltipApp` and real history hook over one in-memory backend exposed through each runtime's own transport (BEX runtime messages with the background's `occupant` shape vs. a `clipboardDesktop` fake). For both `bex` and `electron` it proves: one `history-invalidated` event causes exactly one active-page requery and unmount leaves zero listeners; `quick-armory-invalidated` does not requery; pin sends an explicit target state; delete returns an Undo token that restore consumes; paste resolves the full payload through the client; a Quick Slot conflict shows the occupant and replaces only after confirmation. Added `tests/unit/electron/electron-surface-client.test.ts` (port narrowing, five-channel event delivery, idempotent unsubscribe, subscription isolation, rejection propagation) and an `app-runtime.test.ts` regression for desktop Quick Slot conflicts.
 - Step 2: `npx vitest run tests/unit/bex/tooltip-surface-client.test.tsx tests/unit/electron/electron-surface-client.test.ts tests/unit/electron/app-runtime.test.ts` → FAIL: both new suites could not resolve the missing adapter/context modules, and the runtime regression failed with `expected undefined to match object { slot: 2, item: { id: 'clip-1' } }` because desktop `assignQuickSlot` never reported `conflict`.
 - Step 3: `App.tsx` reads the injected client through `useSurfaceClient()` and no longer imports `webextension-polyfill`, `chrome.*`, or `CLIPBOARD_MESSAGES`. `loadItems.ts` now only builds the bounded tokenized requester (`createTooltipHistoryRequester`) and payload loader; `useTooltipHistoryQuery` requires the injected requester. Payload cache (concurrency 2), thumbnail client (disposed on client change/unmount), keyboard navigation, virtualization, Quick Slot generation guards, and query tokens are unchanged. Pin now sends `!item.isPinned` explicitly instead of the background-side toggle. The Tooltip has no language-editing control yet, so `updateLanguage` is exposed by both adapters but not called by this UI.
-- Step 4: `src-bex/tooltip/bex-surface-client.ts` maps every port method to the existing typed runtime messages, rejects failed mutations, maps `occupant` → `conflict`, and subscribes through `surfaceInvalidationFromRuntimeMessage()` (`src/shared/surface-events.ts`); `unsubscribeBexTooltipHistory()` replaced the former `loadItems` helper. `src-electron/renderer/electron-surface-client.ts` maps the port onto `window.clipboardDesktop` and combines its five event subscriptions behind one idempotent unsubscribe. The content script provides one BEX client through `SurfaceClientProvider`. Fixed `src/types/electron.d.ts`, which imported `QuickSlotMutationResult` from a module that does not export it. Existing Tooltip tests now render through the provider.
+- Step 4: `src-bex/tooltip/bex-surface-client.ts` maps every port method to the existing typed runtime messages, rejects failed mutations, maps `occupant` → `conflict`, and subscribes through `surfaceInvalidationFromRuntimeMessage()` (`src/shared/surface-events.ts`); `unsubscribeBexTooltipHistory()` replaced the former `loadItems` helper. `src-electron/renderer/electron-surface-client.ts` maps the port onto `window.clipboardDesktop` and combines its five event subscriptions behind one idempotent unsubscribe. The content script provides one BEX client through `SurfaceClientProvider`. Fixed the desktop bridge's `QuickSlotMutationResult` import to use the module that exports it; declarations now live in `src/types/desktop-bridge.d.ts`. Existing Tooltip tests now render through the provider.
 - Step 5: `npx vitest run tests/unit/bex/tooltip-* tests/unit/electron/electron-surface-client.test.ts tests/unit/electron/app-runtime.test.ts` → 12 files, 128 tests passed. `npx playwright test tests/e2e/tooltip-navigation.spec.ts tests/e2e/tooltip-search-performance.spec.ts` → 6 passed. `DISPLAY=:99 npm run test:debug` → Build PASS, Unit Tests PASS, E2E Tests PASS (46 passed), Overall ALL PASSED. `npx vitest run tests/unit` → 80 files, 762 tests passed. Focused strict `tsc --noEmit` over the changed modules and tests reported no errors in changed code; remaining diagnostics are pre-existing (`my-content-script.ts` `clientX`/`clientY` on `Event`, `inputIconManager.ts` NodeList iteration without `DOM.Iterable`, and `tooltip-item-list.test.tsx:381` `act` return type).
-- Step 6: Commit: `9b49982` — `refactor: share tooltip surface across runtimes` (also staged the discovered `my-content-script.ts`, `electron.d.ts`, `app-runtime.ts`, and `AGENTS.md` test-map changes).
+- Step 6: Commit: `9b49982` — `refactor: share tooltip surface across runtimes` (also staged content-script, desktop bridge declaration, runtime, and `AGENTS.md` test-map changes).
 - Review round (2026-09-26): default-role review 7/10 CHANGES REQUIRED, plan-role review 7/10 CHANGES REQUIRED. Findings: (1) `app-runtime.ts` `assignQuickSlot` pre-checked occupancy outside the repository transaction, so a concurrently filled slot returned `success:false` without `conflict`; (2) `App.tsx` pin computed `!item.isPinned` from an unrefreshed summary, so two fast clicks sent `true` twice. Fixes: the transaction is the sole authority and the occupant is resolved after rejection; the Tooltip tracks the pending pin target per item and clears it when the authoritative summary matches. Regressions: `app-runtime.test.ts` "reports the winner as a conflict when two assignments race for one slot" (FAIL before: `expected undefined to match object { slot: 3 … }`; PASS after) and `tooltip-surface-client.test.tsx` "toggles from the pending pin state when clicked again before the refresh" (FAIL before on both adapters; PASS after). `npx vitest run tests/unit/bex/tooltip-* tests/unit/electron/electron-surface-client.test.ts tests/unit/electron/app-runtime.test.ts` → 12 files, 131 tests passed. `DISPLAY=:99 npm run test:debug` → Build PASS, Unit PASS, E2E FAIL: the E2E step hit the script's 300 s `execSync` limit while an unrelated Vitest run loaded the machine; the direct `npx playwright test` rerun reported 3 load-related failures, and `npx playwright test tests/e2e/armory-reactivity.spec.ts tests/e2e/tooltip-paste.spec.ts` in isolation → 6 passed.
 
 ### Task 8: Build the Expandable Desktop Tooltip and Quick-Settings Drawer
@@ -1668,8 +1673,8 @@ git commit -m "refactor: share tooltip surface across runtimes"
 - Create: `src-electron/renderer/QuickSettingsDrawer.tsx`
 - Create: `src-electron/renderer/desktop-overlay.css`
 - Create: `playwright.electron.config.ts`
-- Modify (replaced, see Decision Log): `src/router/routes.ts` + `src/pages/DesktopTooltipPage.vue` (`src/main.ts` is not the Quasar entry)
-- Modify (discovered): `src-bex/tooltip/{App,ItemCard,ItemList}.tsx` (runtime-owned paste/copy, language editing, multi-select entry), `src-bex/tooltip/hooks/useTooltipHistoryQuery.ts`, `src-electron/{electron-main,electron-preload}.ts`, `src-electron/ipc/*`, `src-electron/runtime/app-runtime.ts`, `src-electron/paste/*`, `src-electron/crypto/windows-key-store.ts`, `src-electron/clipboard/thumbnail-generator.ts`, `src-electron/testing/*`, `src/shared/{desktop-overlay,paste-contracts,code-detector}.ts`, `quasar.config.js`
+- Modify: `tooltip.html`, `src/entries/tooltip.tsx`, and `vite.desktop.config.ts` for the dedicated desktop Tooltip surface.
+- Modify (discovered): `src-bex/tooltip/{App,ItemCard,ItemList}.tsx` (runtime-owned paste/copy, language editing, multi-select entry), `src-bex/tooltip/hooks/useTooltipHistoryQuery.ts`, `src-electron/{electron-main,electron-preload}.ts`, `src-electron/ipc/*`, `src-electron/runtime/app-runtime.ts`, `src-electron/paste/*`, `src-electron/crypto/windows-key-store.ts`, `src-electron/clipboard/thumbnail-generator.ts`, `src-electron/testing/*`, `src/shared/{desktop-overlay,paste-contracts,code-detector}.ts`
 - Test (discovered): `tests/unit/electron/{thumbnail-generator,windows-key-store}.test.ts`, strict payload assertions in `preload-api.test.ts`, preload-validating Electron fixture in `tooltip-surface-client.test.tsx`
 - Test: `tests/unit/electron/tooltip-window.test.ts`
 - Test: `tests/e2e-electron/desktop-tooltip.spec.ts`
@@ -1684,11 +1689,10 @@ git commit -m "refactor: share tooltip surface across runtimes"
 Create `playwright.electron.config.ts` with a single project named `electron`:
 `testDir: "./tests/e2e-electron"`, `testMatch: "**/*.spec.ts"`. Use
 `electron.launch()` with `executablePath` pointing to the Electron binary from
-`node_modules` and `args: ["dist/bex-electron/UnPackaged"]` (or the appropriate
-Quasar output path). Set `workers: 1` (Electron tests are not parallel-safe).
-Add a `globalSetup` that builds the Electron app via `quasar build -m electron`
-if a fresh build is not detected. This configuration is shared by all subsequent
-tasks that reference `tests/e2e-electron`.
+`node_modules` and `args: ["dist/electron/UnPackaged"]`. Set `workers: 1`
+(Electron tests are not parallel-safe). The shared `globalSetup` rebuilds the app
+with `node scripts/build-electron.mjs --skip-pkg` when the output is missing or
+stale. Packaging remains a separate installer build through `npm run build:electron`.
 
 - [x] **Step 1: Write failing window placement, pin, bounds, drawer, and target-label tests**
 
@@ -1748,11 +1752,11 @@ git commit -m "feat: add expandable desktop tooltip"
 
 **Execution Evidence:**
 
-- Step 0: `playwright.electron.config.ts` (single `electron` project, `workers: 1`, `globalSetup` rebuilding `dist/electron/UnPackaged` with `quasar build -m electron --skip-pkg` when sources are newer). The E2E harness (`CLIPBOARD_DESKTOP_E2E=1`) isolates userData, fakes the Windows foreground target, and provides a fixed-key key store.
+- Step 0: `playwright.electron.config.ts` uses a single `electron` project and `workers: 1`; its `globalSetup` now rebuilds `dist/electron/UnPackaged` with `node scripts/build-electron.mjs --skip-pkg` when sources are newer. The E2E harness (`CLIPBOARD_DESKTOP_E2E=1`) isolates userData, fakes the Windows foreground target, and provides a fixed-key key store.
 - Step 1–2: `tests/unit/electron/tooltip-window.test.ts` (placement on the lease display, fallback display, stored size, clamped last position, near-caret flip, blur/pin, per-display bounds persistence, singleton recreate/dispose). Before `src-electron/windows/tooltip-window.ts` existed the suite failed at module resolution.
 - Step 3: `createTooltipWindowController()` owns one hidden frameless always-on-top window; positions before show; hides on blur unless `tooltipPinned`; debounced per-display bounds. The lease gains optional physical `displayBounds` mapped with `screenToDipRect`/`getDisplayMatching`. Repeated shortcut toggles the overlay closed.
 - Step 4: `DesktopTooltipShell` (target, sync, watcher, lock status; pin; unlock form; runtime-owned paste/copy by item ID; `shell:open-link`) and `QuickSettingsDrawer` (auto-paste, delay, watcher pause, density, theme, Armory mode/limit/position, retention with explicit Ctrl+V wording, full-Settings link).
-- Step 5: `tests/e2e-electron/desktop-tooltip.spec.ts` (6 tests: target status/drawer/pin/blur/geometry; exact+fuzzy search, tabs, filters, density, text/link/code; image thumbnail lazy load; keyboard paste into the captured target, copy, copy-only without target; pin, language edit, delete/Undo, Quick Slot, multi-select; lock and passphrase unlock). The first real Electron runs exposed and fixed latent defects recorded in the Decision Log (production APP_URL/preload, ignored quit, `expectedRevision: undefined` rejected by IPC, watcher without invalidation, missing thumbnail generator, missing DPAPI adapter, unreachable multi-select, locked-profile startup abort). `ELECTRON_E2E_SKIP_BUILD=1 npx playwright test --config playwright.electron.config.ts` → 6 passed (19.8 s).
+- Step 5: `tests/e2e-electron/desktop-tooltip.spec.ts` (6 tests: target status/drawer/pin/blur/geometry; exact+fuzzy search, tabs, filters, density, text/link/code; image thumbnail lazy load; keyboard paste into the captured target, copy, copy-only without target; pin, language edit, delete/Undo, Quick Slot, multi-select; lock and passphrase unlock). The first real Electron runs exposed and fixed latent defects recorded in the Decision Log (production entry/preload resolution, ignored quit, `expectedRevision: undefined` rejected by IPC, watcher without invalidation, missing thumbnail generator, missing DPAPI adapter, unreachable multi-select, locked-profile startup abort). `ELECTRON_E2E_SKIP_BUILD=1 npx playwright test --config playwright.electron.config.ts` → 6 passed (19.8 s).
 - Step 6: `npx vitest run tests/unit/electron tests/unit/bex/tooltip-*` → 35 files, 433 tests passed. `DISPLAY=:99 npm run test:debug` → Build PASS, Unit Tests PASS (83 files, 796 tests), E2E Tests PASS (46 passed, 2.5 m), Overall ALL PASSED. Renderer `.tsx` strict typecheck (`tsc` with `jsxImportSource: preact` over `src-electron/renderer`, `src-bex/tooltip`) reported no diagnostics in changed code.
 - Review round (2026-09-27): default-role review 6/10 CHANGES REQUIRED, plan-role review (read-only `reviewer` agent in the planner role) 6/10 CHANGES REQUIRED. Fixed: (1) copy-only timed hide survived a reopen → cancelled on every visibility change; (2) two shortcut presses during a pending opening both opened → `createOverlayToggle()` cancels the pending opening (`overlay-toggle.test.ts`); (3) bulk copy wrote renderer-resolved text with `navigator.clipboard`, bypassing suppression → main-owned `clipboard:copy-items` (E2E "bulk copy joins the selection in main without recapturing it"); (4) debounced bounds read at timer time and filed under the opening display → snapshot at move time under the display holding most of the window, flushed before the next show (`tooltip-window.test.ts` cross-monitor and pending-flush cases); (5) open link loaded the payload in the renderer → ID-only `onOpenLinkRequest`; (6) window pin double click → synchronous pin intent; (7) drawer "full Settings" opened the browser SettingsPage (localStorage) → desktop-backed `#/desktop-settings` page created early (Task 10 extends it); (8) no language editing in compact density → language select in the compact overflow menu; (9) E2E gaps → added bulk copy, link opening, theme, compact density, pagination (36 clips), custom category tab, source and language filters, Settings link, pin double click. Found while extending E2E: a fast ArrowDown+Enter from search was misrouted because `useKeyboardNav` read React state before re-render → synchronous `searchFocusedRef` (regression in `tooltip-surface-client.test.tsx`, fails before/passes after on both adapters); sessions are now prepared on hide in a non-throttled window. `ELECTRON_E2E_SKIP_BUILD=1 npx playwright test --config playwright.electron.config.ts` → 10 passed (50 s).
 - Review fixes committed as `45e6a91`; full gate on a clean worktree of that commit: `DISPLAY=:99 npm run test:debug` → Build PASS, Unit Tests PASS (84 files, 804 tests), E2E Tests PASS (46), Overall ALL PASSED; `ELECTRON_E2E_SKIP_BUILD=1 npx playwright test --config playwright.electron.config.ts` → 10 passed (59.7 s).
@@ -1766,8 +1770,8 @@ git commit -m "feat: add expandable desktop tooltip"
 - Create: `src-electron/renderer/electron-armory-client.ts`
 - Modify: `src-bex/quick-armory/App.tsx`
 - Modify: `src-bex/quick-armory/controller.ts`
-- Create (discovered): `src/pages/DesktopArmoryPage.vue` + `/armory` route, `src-electron/renderer/tsconfig.json` (Preact JSX for Vitest), history IPC `history:get-armory-session`
-- Modify (discovered): `src/shared/quick-armory.ts` (shared selection helpers), `src-electron/runtime/app-runtime.ts`, `src-electron/ipc/*`, `src-electron/electron-preload.ts`, `src/types/electron.d.ts`, `src-electron/windows/tooltip-window.ts` (clamp minimum size)
+- Create (discovered): `armory.html` + `src/entries/armory.tsx`, `src-electron/renderer/tsconfig.json` (Preact JSX for Vitest), history IPC `history:get-armory-session`
+- Modify (discovered): `src/shared/quick-armory.ts` (shared selection helpers), `src-electron/runtime/app-runtime.ts`, `src-electron/ipc/*`, `src-electron/electron-preload.ts`, `src/types/desktop-bridge.d.ts`, `src-electron/windows/tooltip-window.ts` (clamp minimum size)
 - Test: `tests/unit/electron/armory-window.test.ts`
 - Test (discovered): `tests/unit/electron/desktop-armory-shell.test.tsx`; updated `tests/unit/bex/quick-armory-carousel.test.tsx`
 - Test: `tests/e2e-electron/desktop-quick-armory.spec.ts`
@@ -1869,12 +1873,12 @@ git commit -m "feat: add desktop quick armory"
 
 - Create: `src-electron/tray/tray-controller.ts`
 - Create: `src-electron/windows/settings-window.ts`
-- Create: `src/pages/DesktopSettingsPage.vue`
+- Create: `src/pages/DesktopSettingsPage.tsx`
 - Create: `src-electron/diagnostics/diagnostics-service.ts`
 - Modify: `src-electron/global-shortcuts.ts`
-- Modify: `src/router/routes.ts`
+- Modify: `src/router/index.ts`
 - Create (discovered): `src-electron/windows/settings-window.ts` (on-demand Settings window, tray-first)
-- Modify (discovered): `src-electron/runtime/app-runtime.ts`, `src-electron/electron-main.ts` (tray-first lifecycle), `src-electron/ipc/*`, `src-electron/electron-preload.ts`, `src/types/electron.d.ts`, `src/router/routes.ts` (`/desktop-settings`, created in Task 8 review)
+- Modify (discovered): `src-electron/runtime/app-runtime.ts`, `src-electron/electron-main.ts` (tray-first lifecycle), `src-electron/ipc/*`, `src-electron/electron-preload.ts`, `src/types/desktop-bridge.d.ts`, `src/router/index.ts` (`#/desktop-settings` inside the Settings surface)
 - Test: `tests/unit/electron/tray-controller.test.ts`
 - Test: `tests/unit/electron/global-shortcuts.test.ts`
 - Test: `tests/unit/electron/diagnostics-service.test.ts`
@@ -1931,16 +1935,13 @@ Expected: PASS.
 
 - [x] **Step 6: Document and commit**
 
-```bash
-git add src-electron/tray src-electron/windows src-electron/diagnostics src/pages/DesktopSettingsPage.vue src/router tests ARCHITECTURE.md docs/superpower/plans/Implementation-plan-desktop-app.md
-git commit -m "feat: add desktop settings and tray controls"
-```
+Document the tray-first lifecycle, Settings controls, diagnostics, and startup behavior in the architecture guide and this plan, then commit the tested change.
 
 **Execution Evidence:**
 
-- Step 1–2: `tests/unit/electron/tray-controller.test.ts` (menu items by state, resume label while paused, Lock only for an unlocked encrypted profile, refresh from latest state, refresh after stop ignored), `tests/unit/electron/global-shortcuts.test.ts` (atomic apply, rollback to the previous set when an accelerator is taken, duplicate detection, malformed accelerator as conflict, unregisterAll), `tests/unit/electron/diagnostics-service.test.ts` (the plan's redaction example, nested/array allowlist redaction, redacted export, 200-event ring buffer, failing source). Before the three modules existed each suite failed at module resolution; the legacy `global-shortcuts.ts` (Pinia import in main, no runtime caller) was replaced.
+- Step 1–2: `tests/unit/electron/tray-controller.test.ts` (menu items by state, resume label while paused, Lock only for an unlocked encrypted profile, refresh from latest state, refresh after stop ignored), `tests/unit/electron/global-shortcuts.test.ts` (atomic apply, rollback to the previous set when an accelerator is taken, duplicate detection, malformed accelerator as conflict, unregisterAll), `tests/unit/electron/diagnostics-service.test.ts` (the plan's redaction example, nested/array allowlist redaction, redacted export, 200-event ring buffer, failing source). Before the three modules existed each suite failed at module resolution; the legacy main-process shortcut module had no runtime caller and was replaced.
 - Step 3: tray-first runtime — no window at startup; `createTrayController()` rebuilds the menu (Tooltip, Armory, pause/resume, sync status, Lock for encrypted profiles, Settings, Quit) and tooltip text on settings and lock changes; `window-all-closed` no longer quits; second instance/activate open Settings (requests before startup completes are remembered). `createGlobalShortcutManager()` applies bindings atomically and the settings service registers new accelerators before persisting them (conflicts are rejected with `SHORTCUT_CONFLICT`). `launchAtLogin` (default on) is applied through `app.setLoginItemSettings` at startup and on change in packaged Windows builds; an explicit opt-out persists in the settings file.
-- Step 4: `DesktopSettingsPage.vue` covers shared and desktop-local settings, category rules, Quick Slot management (assign from recent clips, free), Armory retention, startup, shortcuts with conflict display, security (lock, passphrase or recovery-key unlock, passphrase rotation; reachable while locked), sync status, diagnostics (watcher and last paste status, redacted export), and data (history export/import, clear with Undo token, settings reset). New IPC: `crypto:unlock-recovery`, `crypto:rotate-passphrase`, `settings:reset`, `history:clear|export|import`, `diagnostics:get|export`. Paste/copy outcomes feed diagnostics as codes only.
+- Step 4: `DesktopSettingsPage.tsx` covers shared and desktop-local settings, category rules, Quick Slot management (assign from recent clips, free), Armory retention, startup, shortcuts with conflict display, security (lock, passphrase or recovery-key unlock, passphrase rotation; reachable while locked), sync status, diagnostics (watcher and last paste status, redacted export), and data (history export/import, clear with Undo token, settings reset). New IPC: `crypto:unlock-recovery`, `crypto:rotate-passphrase`, `settings:reset`, `history:clear|export|import`, `diagnostics:get|export`. Paste/copy outcomes feed diagnostics as codes only.
 - Step 5: `ELECTRON_E2E_SKIP_BUILD=1 npx playwright test --config playwright.electron.config.ts tests/e2e-electron/desktop-settings.spec.ts` → 4 passed (tray-first start and Settings→Tooltip theme; conflicting shortcut rejected and startup opt-out persisted; Quick Slot assign/free, redacted diagnostics without clip text, clear history; lock and passphrase unlock from Settings). `npx vitest run tests/unit` → 89 files, 853 tests passed.
 - Deviations (Decision Log): encryption setup for an existing plain profile, browser pairing/revoke, and onboarding replay are not in this Settings page; they belong to Task 17 onboarding (encryption chosen at profile creation) and Task 13 pairing.
 - Review corrections (default 6/10, plan 6/10): (1) a failed settings write after a shortcut change re-applies the saved bindings (live shortcuts always match the durable file; `clipboard-runtime-composition.test.ts` fails before the fix); (2) the `shortcuts` component starts before `ipc`, so no Settings request can persist an ungated shortcut; (3) a failed shortcut rollback no longer claims the previous set is active — lost bindings are reported and nothing stays half-registered (`global-shortcuts.test.ts`); (4) clear history deletes with `{ type: "delete", all: true }`, enumerated inside the serialized transaction, so a capture committed after the click is cleared too, and Settings surfaces the returned Undo token as an "Annulla" action (`desktop-history-repository.test.ts`, `desktop-settings.spec.ts`); (5) export and import share `MAX_HISTORY_TRANSFER_CHARS`: export refuses (`HISTORY_EXPORT_TOO_LARGE`) instead of producing a file the app cannot import back; (6) the Quick Slot picker searches the whole history (bounded 30-result pages per query) instead of offering only the 30 newest clips.
@@ -2132,7 +2133,7 @@ git commit -m "feat: sync through live ipc and offline mailbox"
 - Test: `tests/unit/shared/key-handoff.test.ts`
 - Test: `tests/unit/electron/pairing-service.test.ts`
 - Test: `tests/unit/bex/key-session.test.ts`
-- Create (discovered): `src/shared/pairing-contracts.ts`, `src/components/DesktopPairingCard.vue` (popup "App desktop"), pairing IPC (`pairing:*`, `pairing:changed`) and the "Browser associati" section in `src/pages/DesktopSettingsPage.vue`
+- Create (discovered): `src/shared/pairing-contracts.ts`, `src/components/DesktopPairingCard.tsx` (popup "App desktop"), pairing IPC (`pairing:*`, `pairing:changed`) and the "Browser associati" section in `src/pages/DesktopSettingsPage.tsx`
 - Test (added): `tests/unit/components/desktop-pairing-card.test.ts`, `tests/unit/pages/desktop-settings-pairing.test.ts`, pairing E2E in `tests/e2e-electron/browser-desktop-link.spec.ts`
 
 **Interfaces:**
@@ -2512,7 +2513,7 @@ apply each operation zero or one logical time, never more than once.
   "test:security": "vitest run tests/security",
   "test:windows-paste": "tsx tests/windows/paste-matrix.ts",
   "test:release": "npm run test:debug && npm run test:desktop && npm run test:security",
-  "build:electron": "quasar build -m electron"
+  "build:electron": "node scripts/build-electron.mjs"
 }
 ```
 
@@ -2541,12 +2542,12 @@ git commit -m "test: gate desktop performance and security"
 
 **Files:**
 
-- Modify: `quasar.config.js`
+- Modify: `electron-builder.yml` and `scripts/build-electron.mjs`
 - Modify: `package.json`
 - Create: `src-electron/install/native-host-registration.ts`
 - Create: `src-electron/install/profile-migration.ts`
-- Modify: `src/components/OnboardingTour.vue` (deviation: not modified — it is the browser extension tour; the desktop onboarding is `src/pages/FirstRunPage.vue` (Phase A) and `src/pages/DesktopOnboardingPage.vue` (Phase B))
-- Create (discovered): `src-electron/install/first-run.ts`, `src-electron/install/profile-setup-window.ts`, `src/components/DesktopBrowserPairing.vue` (pairing shared by Settings and onboarding), `build/installer.nsh`, `scripts/install-native-host.ts`
+- Modify: `src/components/OnboardingTour.tsx` (deviation: not modified — it is the browser extension tour; desktop onboarding uses `src/pages/FirstRunPage.tsx` (Phase A) and `src/pages/DesktopOnboardingPage.tsx` (Phase B))
+- Create (discovered): `src-electron/install/first-run.ts`, `src-electron/install/profile-setup-window.ts`, `src/components/DesktopBrowserPairing.tsx` (pairing shared by Settings and onboarding), `build/installer.nsh`, `scripts/install-native-host.ts`
 - Test: `tests/unit/electron/native-host-registration.test.ts`
 - Test: `tests/e2e-electron/onboarding.spec.ts`
 - Test: `tests/windows/installer-smoke.ts`
@@ -2580,9 +2581,9 @@ Expected: FAIL.
 
 - [x] **Step 3: Configure a Windows installer**
 
-Add `electron-builder` to devDependencies, switch `quasar.config.js` bundler from
-`"packager"` to `"builder"`, and configure a per-user NSIS installer with the
-shared `appId`. The installer must:
+Use `electron-builder` with `electron-builder.yml` for a per-user NSIS installer
+with the shared `appId`. `scripts/build-electron.mjs` bundles the Electron
+main/preload and Vite desktop surfaces before packaging. The installer must:
 
 - Produce a signed-capable per-user installer, packaged native host executable,
   generated manifests, and HKCU registrations.
@@ -2590,8 +2591,8 @@ shared `appId`. The installer must:
 - Uninstall removes app binaries, startup registration, native-host registrations,
   and host binary; it preserves the encrypted user profile unless the user already
   cleared it in Settings.
-- The `build:electron` script (added in Task 16) runs `quasar build -m electron`
-  and must produce the installer artifact.
+- The `build:electron` npm script runs `node scripts/build-electron.mjs` and
+  produces the installer in `dist/electron/Packaged/`.
 
 - [x] **Step 4: Implement upgrade and migration**
 
@@ -2615,21 +2616,18 @@ Run: `npm run test:release`
 
 Expected: PASS.
 
-```bash
-git add quasar.config.js package.json src-electron/install src/components/OnboardingTour.vue tests ARCHITECTURE.md docs/superpower/plans/Implementation-plan-desktop-app.md
-git commit -m "feat: package windows desktop release"
-```
+Commit the installer configuration, native-host registration, onboarding, migration, and their tests with the updated architecture guide and this plan.
 
 **Execution Evidence:**
 
 - Design: `local://task17-design.md` (registration module, SEA host, per-user NSIS, two-phase onboarding, legacy migration).
 - Registration: `src-electron/install/native-host-registration.ts` replaces `scripts/install-native-host.js` as the single source (the development installer is now `scripts/install-native-host.ts`, `npm run install:native-host`). `ensureNativeHostRegistration` does nothing when manifests and HKCU values already match, otherwise requires the new host to answer a `HELLO` probe before writing manifests and then the registry values that point at them — a legacy registration (the pre-desktop Chrome key pointing at `host.js`) is replaced only after a successful probe and reported as replaced. `tests/unit/electron/native-host-registration.test.ts` (6, replacing `tests/unit/native-host/installer.test.ts`): id validation, Windows/Linux plans, host path checks, real HELLO probe vs an impostor, and the probe-gated upgrade (failed probe changes nothing, success replaces the legacy key, second run is a no-op, a tampered manifest is repaired).
 - Test isolation fix found on the way: `~/.clipboard-manager/native-host/` held sockets, an endpoint, and a link secret from test runs (a runtime starting in the background after an `afterEach` deleted the override). `tests/setup/isolate-native-host.ts` now gives every Vitest worker its own directory and tests restore it instead of deleting it; the real directory stays empty after the full run.
-- Packaged native host: `node scripts/build-native-host.mjs --sea win-x64` (run by `prebuild:electron`) turns the bundle into a Node single executable application — a portable SEA blob (no code cache or snapshot) injected with postject into the official `node.exe` of the build's Node version, downloaded once and checked against the release SHASUMS256 — plus `extension-ids.json` (Chrome/Edge store ids from `CLIPBOARD_CHROME_EXTENSION_ID`/`CLIPBOARD_EDGE_EXTENSION_ID`, Firefox from the manifest). Verified here: the `linux-x64` SEA answers the real `HELLO` probe; the `win-x64` executable (93.7 MB) is produced but can only be run on Windows. At every start (in `electron-main`, before first run) the packaged Windows app runs `registerPackagedNativeHost` (probe-gated; diagnostics `NATIVE_HOST_REGISTERED`/`UNCHANGED`/`PROBE_FAILED`/`IDS_MISSING`/`MISSING`); covered by `native-host-registration.test.ts` (7).
-- Installer config: electron-builder (devDependency), `quasar.config.js` bundler `builder`, one-click per-user NSIS (`oneClick: true`, `perMachine: false`, no elevation — the assisted installer offered an "all users" choice, contrary to the plan), `publish: null` (electron-builder otherwise publishes implicitly under CI detection), Start menu shortcut, the SEA host and ids as `extraResources`, code-signing placeholder `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`, `deleteAppDataOnUninstall: false`, and `build/installer.nsh` `customUnInstall` removing the three NativeMessagingHosts keys, the login Run value, and the host manifests (never the profile).
+- Packaged native host: `node scripts/build-native-host.mjs --sea win-x64` (invoked directly by `scripts/build-electron.mjs` before packaging) turns the bundle into a Node single executable application — a portable SEA blob (no code cache or snapshot) injected with postject into the official `node.exe` of the build's Node version, downloaded once and checked against the release SHASUMS256 — plus `extension-ids.json` (Chrome/Edge store ids from `CLIPBOARD_CHROME_EXTENSION_ID`/`CLIPBOARD_EDGE_EXTENSION_ID`, Firefox from the manifest). Verified here: the `linux-x64` SEA answers the real `HELLO` probe; the `win-x64` executable (93.7 MB) is produced but can only be run on Windows. At every start (in `electron-main`, before first run) the packaged Windows app runs `registerPackagedNativeHost` (probe-gated; diagnostics `NATIVE_HOST_REGISTERED`/`UNCHANGED`/`PROBE_FAILED`/`IDS_MISSING`/`MISSING`); covered by `native-host-registration.test.ts` (7).
+- Installer config: `electron-builder.yml`, one-click per-user NSIS (`oneClick: true`, `perMachine: false`, no elevation — the assisted installer offered an "all users" choice, contrary to the plan), `publish: null` plus explicit `publish: "never"` in the build script, Start menu shortcut, the SEA host and ids as `extraResources`, code-signing inputs `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`, `deleteAppDataOnUninstall: false`, and `build/installer.nsh` `customUnInstall` removing the three NativeMessagingHosts keys, the login Run value, and the host manifests (never the profile).
 - First run: Phase A (`electron-main` before the runtime starts, installed builds or `CLIPBOARD_DESKTOP_ONBOARDING=1`) opens `#/first-run` with only two setup channels answered to that window: an explicit encrypted/plain choice (no preselection), a passphrase (≥ 8, repeated), and for encrypted profiles a 200-bit recovery key generated and compared in the main process (the user types it back; case and dashes ignored). The profile is created by `createInitialProfile` (manifest written, `onboarding.json` started); closing the window first quits without a profile. Phase B (`#/onboarding` in Settings, entered automatically while `onboarding.json` is incomplete, replayable from Settings): launch at login explained and enabled by default, browser pairing (the shared pairing component) or an explicit "Rimanda" that records `browserPairing: "postponed"` and shows "Configurazione incompleta" in Settings, shortcut registration and conflicts, the paste capability probe (the target adapter captures the foreground once; copy-only otherwise), and the watcher pause explanation. New IPC `onboarding:get-state`/`onboarding:complete` are Settings-only. Profiles that predate onboarding have no `onboarding.json` and are never interrupted.
 - Migration: installed builds import the pre-desktop app's `~/.clipboard-manager/history.json` once after start (skipped while an encrypted profile is locked) through the Settings import path (`importClips`: content ids, one transaction per clip), require every clip committed, then rename the file to `history.json.migrated-<timestamp>`; failures leave it for the next start and record a diagnostics code. Old host registrations are replaced by the probe-gated registration above.
-- Build evidence (Linux cross-build, wine 8 incl. wine32 for the NSIS stub): `npm run build:electron -- -T win32` → `dist/electron/Packaged/ClipBoard Manager Setup 0.7.21.exe` (122 MB, exit 0). Extracting it (7-Zip) shows the app, `resources/native-host/clipboard-manager-host.exe`, `extension-ids.json` (Firefox id only in this build: no store ids were provided), and `Uninstall ClipBoard Manager.exe`. Running the installer under wine was not conclusive: electron-builder's "app is running" check (PowerShell `Get-CimInstance`, then `tasklist | findstr`) is answered by wine stubs as "running", so the silent install aborts with code 2 — a wine artifact, not reproduced on Windows by design of the check; clean install, upgrade, repair, and uninstall stay for `tests/windows/installer-smoke.ts` on Windows (Step 5).
+- Historical build evidence (Linux cross-build, wine 8 incl. wine32 for the NSIS stub): `dist/electron/Packaged/ClipBoard Manager Setup 0.7.21.exe` (122 MB, build exit 0). Extracting it (7-Zip) shows the app, `resources/native-host/clipboard-manager-host.exe`, `extension-ids.json` (Firefox id only in this build: no store ids were provided), and `Uninstall ClipBoard Manager.exe`. Running the installer under wine was not conclusive: electron-builder's "app is running" check (PowerShell `Get-CimInstance`, then `tasklist | findstr`) is answered by wine stubs as "running", so the silent install aborts with code 2 — a wine artifact, not reproduced on Windows by design of the check; clean install, upgrade, repair, and uninstall stay for `tests/windows/installer-smoke.ts` on Windows (Step 5).
 - Review corrections (default 5/10, plan 5/10): `onboarding.json` is written before the profile manifest, so an interrupted first run lands in Phase A again or in Phase B, never in neither; profile creation is single-flight and closing the setup window waits for a creation in progress; legacy migration retires the file only for a lossless clip array (root must be an array and every entry a valid clip, else `LEGACY_INVALID`), reports read and backup failures, and a migration skipped because the encrypted profile was locked runs after the next successful unlock (single-flight); the paste step reports the installed adapter's capability instead of capturing the app's own Settings window; `onboarding:complete` refuses `paired` without a paired browser, and a browser paired later from Settings turns a postponed pairing into `paired` (persisted; the banner clears live); native-host registration moved from the runtime to `electron-main` and starts before first run, so a clean install registers the host even before a profile exists; the login item uses a fixed Run value name (`ClipBoard Manager`) that the uninstaller removes; `installer-smoke.ts` repairs a registration that actually exists (Firefox-only builds no longer abort), checks the profile/offline-mailbox ACL after the operator completes first run. Tests: `profile-migration.test.ts` (+3 invalid shapes), `desktop-settings-pairing.test.ts` (banner clears after pairing), `app-runtime.test.ts` ("paired" needs a paired browser; "postponed" completes).
 - Tests: `first-run.test.ts` (3: recovery key format and loose comparison; encrypted profile opens with passphrase and recovery key; plain profile; refuses overwrite and short passphrases), `profile-migration.test.ts` (3), `desktop-settings-pairing.test.ts` (+1: onboarding redirect and incomplete banner), `tests/e2e-electron/onboarding.spec.ts` (2: full first run with a refused wrong recovery key, postponed pairing, incomplete banner, encrypted profile, legacy import and backup, restart straight to the tray; closing the setup window quits without a profile). The E2E harness reads a fixture home (`CLIPBOARD_DESKTOP_E2E_HOME`), never the real one.
 ### Task 18: Final Release Verification and Versioned Build

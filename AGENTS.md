@@ -1,7 +1,20 @@
 # AGENTS.md
 
 When changing the code in fundamental ways, update the file ARCHITECTURE.md with the updated information. This file is a map of the of the entire project, it need to contain tha main flow of data, the core choise of design, the stack tech used in the project (libraries dependecies...), and the main phases of implementation, and any ohter information that you think is important enogh to be here.
-When creating a new build, update the version number using `npm run version:patch` (or `version:minor` / `version:major`). This bumps `package.json` (single source of truth) and syncs it to `src-bex/manifest.json` and `src/shared/version.ts`. The `prebuild` script runs `version:sync` automatically before every build.
+When creating a new build, update the version number using `npm run version:patch` (or `version:minor` / `version:major`). This bumps `package.json` (single source of truth) and syncs it to `src-bex/manifest.json` and `src/shared/version.ts`. The `prebuild` hook syncs versions for `npm run build`; the explicit extension and Electron builders preserve the same version synchronization.
+
+## UI and Build Commands
+
+The UI uses Preact TSX, namespaced CSS, shared controls in `src-bex/ui/`, `--cb-*` theme tokens, Tabler icons at stroke 1.75, and local system font stacks. `src/App.tsx` switches popup/debug views through `navigate` / `useHashView` in `src/router/index.ts`; no framework router or store plugin is installed. `src/stores/clipboard.ts` exposes plain `ClipboardStore`, `createClipboardStore`, singleton `clipboardStore`, and the subscribing `useClipboardStore` hook for settings and bounded Settings slot-picker summaries, not history filtering/rendering.
+
+- **Debug UI:** `npm run dev` starts plain Vite on port 9000. `index.html` loads `src/main.ts`, which installs `src/mock/browser-api.ts` before static app imports; production `popup.html` / `src/entries/popup.tsx` has no mock.
+- **Chrome extension:** `npm run build` / `npm run build:extension` / `npm run build:extension:chrome` invokes `node scripts/build-extension.mjs chrome`; output is `dist/bex-chrome/`, with the popup at `www/index.html`.
+- **Firefox extension:** `npm run build:extension:firefox`; output is `dist/bex-firefox/`, with the popup at `www/index.html`. The builder accepts `chrome`, `firefox`, `all`, or `--target <target>`.
+- **Extension script contract:** background uses direct runtime messages/ports; content builds as one IIFE with `assets/content.css`. OCR and native messaging retain their existing entry/asset paths.
+- **Desktop UI only:** `npm run build:desktop-ui` builds `tooltip.html`, `armory.html`, `settings.html`, and `first-run.html` into `dist/desktop-ui/`. Settings owns the `#/onboarding` view. Desktop URLs retain their identifying fragments on the matching surface filename.
+- **Unpackaged Electron:** `node scripts/build-electron.mjs --skip-pkg` bundles main/preload with esbuild and copies the desktop UI into `dist/electron/UnPackaged/`. `npm run build:electron` also packages NSIS using `electron-builder.yml`.
+- **Desktop renderer seam:** Desktop UI modules use only `window.clipboardDesktop`, declared in `src/types/desktop-bridge.d.ts`. Electron main/preload retain IPC, repository, native clipboard, crypto and sync authority; renderers never import Electron/filesystem/process access.
+- **Type checking:** `npm run typecheck` (`tsc --noEmit -p .`).
 
 ## Testing System
 
@@ -9,10 +22,10 @@ When creating a new build, update the version number using `npm run version:patc
 
 - **Config:** `vitest.config.ts`
 - **Location:** `tests/unit/`
-- **Scope:** Pure shared logic (`src/shared/`), composables (`src/composables/`), Pinia stores (`src/stores/`)
+- **Scope:** Pure shared logic (`src/shared/`), Preact pages/components/hooks, plain settings and slot-summary stores (`src/stores/`), BEX helpers, themes, and Electron logic. UI suites retain their existing `.test.ts` filenames and use `tests/unit/preact-dom.ts`; existing `.test.tsx` suites keep their names.
 - **Run:** `npm run test:unit` or `npx vitest run tests/unit`
-- **Security / crash:** `tests/security/` and `tests/integration/electron/` run in the unit command (`npm run test:security` for security alone); `npm run test:release` = `test:debug` + `test:desktop` + `test:security`
-- **Windows installer:** `npm run build:electron` runs `prebuild:electron`: Rust host `node scripts/build-native-host.mjs --target win-x64` plus `node scripts/build-win-helper.mjs`, then per-user NSIS in `dist/electron/Packaged`. Rust GNU cross-building requires the target and MinGW, not Wine; NSIS cross-packaging still needs Wine (incl. wine32). On Windows: `npx tsx tests/windows/installer-smoke.ts --installer <setup.exe> [--previous <older setup.exe>]` verifies the installed helper signature and removal. Release inputs: `CLIPBOARD_CHROME_EXTENSION_ID`, `CLIPBOARD_EDGE_EXTENSION_ID`, `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`; signature preflight needs Windows SDK `signtool.exe` and OpenSSL on PATH.
+- **Full Vitest / security / crash:** `npm test` or `npx vitest run` includes `tests/security/`, `tests/windows/`, and `tests/integration/electron/` as well as unit/native-host integration tests. `test:unit` selects only `tests/unit/`; `npm run test:security` selects security alone. `npm run test:release` = `test:debug` + `test:desktop` + `test:security`.
+- **Windows installer:** `npm run build:electron` runs `prebuild:electron`: Rust host `node scripts/build-native-host.mjs --target win-x64` plus `node scripts/build-win-helper.mjs`, then `scripts/build-electron.mjs` packages per-user NSIS through `electron-builder.yml` into `dist/electron/Packaged`. The standalone build script also builds both native executables before packaging. Rust GNU cross-building requires the target and MinGW, not Wine; NSIS cross-packaging still needs Wine (incl. wine32). On Windows: `npx tsx tests/windows/installer-smoke.ts --installer <setup.exe> [--previous <older setup.exe>]` verifies the installed helper signature and removal. Release inputs: `CLIPBOARD_CHROME_EXTENSION_ID`, `CLIPBOARD_EDGE_EXTENSION_ID`, `WIN_CSC_FILE`/`WIN_CSC_KEY_PASSWORD`; signature preflight needs Windows SDK `signtool.exe` and OpenSSL on PATH.
 - **First run in dev/E2E:** `CLIPBOARD_DESKTOP_ONBOARDING=1` (installed builds always run it); E2E legacy-migration fixture home: `CLIPBOARD_DESKTOP_E2E_HOME`
 - **Windows paste matrix:** `tests/windows/` — pure logic and a dry run are part of the unit run; on Windows run `npx tsx tests/windows/paste-matrix.ts --adapter window-keystroke --report artifacts/paste-window-keystroke.json` (plan Task 15)
 - **Windows helper startup:** `npx tsx tests/windows/helper-startup-bench.ts --iterations 30 [--helper <exe>] [--mode paste|clipboard|both]` reports p50/p95 ready latency and post-ready working-set RSS (tasklist, KiB precision, not peak). Run in a real Windows account; compare cold-login and warm reports separately. `CLIPBOARD_WIN_HELPER` overrides the dev `dist/win-helper/` or packaged `resources/win-helper/` path; a missing helper is unavailable/copy-only, never a startup exception.
@@ -29,7 +42,7 @@ When creating a new build, update the version number using `npm run version:patc
 - **Config:** `playwright.config.ts`
 - **Location:** `tests/e2e/`
 - **Scope:** Extension popup UI, content script injection, tooltip behavior, console error scanning
-- **Requires:** Built extension in `dist/bex-chrome/` (run `quasar build -m bex -T chrome` first)
+- **Requires:** Built extension in `dist/bex-chrome/` (run `npm run build:extension:chrome` first).
 - **Run:** `npm run test:e2e` or `npx playwright test`
 - **Visible debug:** `npm run test:e2e:headed` or `npx playwright test --headed`
 - **Note:** Extension tests require headed Chrome in this Chromium setup, but the default launcher starts it minimized/off-screen so it should not steal focus. Use `--headed` for a visible browser window. Experimental headless can be tried with `PLAYWRIGHT_HEADLESS=1`, but extension service workers may not start.
@@ -40,7 +53,7 @@ When creating a new build, update the version number using `npm run version:patc
 - **Config:** `playwright.electron.config.ts`
 - **Location:** `tests/e2e-electron/`
 - **Scope:** Built Electron app (`dist/electron/UnPackaged`) with the E2E harness (`CLIPBOARD_DESKTOP_E2E=1`, isolated userData, fake Windows paste target)
-- **Run:** `npx playwright test --config playwright.electron.config.ts` (global setup rebuilds with `quasar build -m electron --skip-pkg` when sources are newer; `ELECTRON_E2E_SKIP_BUILD=1` reuses the build)
+- **Run:** `npx playwright test --config playwright.electron.config.ts` (global setup rebuilds stale or incomplete output with `node scripts/build-electron.mjs --skip-pkg`; `ELECTRON_E2E_SKIP_BUILD=1` reuses an existing build).
 - **Total:** 50 tests
 - **Note:** long suites: run detached with output to a log file instead of blocking on the shell timeout.
 
@@ -50,6 +63,8 @@ When creating a new build, update the version number using `npm run version:patc
 - **Run:** `npm run test:debug` or `npx tsx scripts/debug-extension.ts`
 
 ### Test File Map
+
+Page/component suites below exercise Preact TSX without renaming their `.test.ts` files. `tests/unit/preact-dom.ts` supplies DOM rendering, event and settling helpers; stores use isolated `createClipboardStore()` instances.
 
 | Test File                                                       | Tests                                                              |
 | --------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -103,6 +118,8 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/unit/components/desktop-security.test.ts`                | Settings security: two-step enable, forgotten passphrase reset, rotation, error mapping |
 | `tests/unit/components/setup-controls.test.ts`                  | Setup stepper semantics and accelerator keycap labels |
 | `tests/e2e-electron/desktop-coverage.spec.ts`                   | Settings round trips: category rules, density, Armory placement, recovery unlock, date filter |
+| `tests/unit/pages/desktop-theme.test.ts`                       | Desktop Preact theme loading and settings invalidation across Settings, onboarding and first run |
+| `tests/unit/pages/desktop-settings-loading.test.ts`            | Primary controls independent of crypto/sync/diagnostics and thumbnails; stale load/search and lock guards |
 | `tests/unit/electron/desktop-armory-coverage.test.tsx`          | Desktop Armory app-icon client wiring, badges, visible-card and validated image-file thumbnails/availability, sync failure feedback |
 | `tests/unit/pages/desktop-settings-slots.test.ts`               | Settings slot picker previews per type, no raw image data |
 | `tests/security/log-audit.test.ts`                              | No secrets in console/stdout/stderr; reviewed static console call sites |
@@ -160,9 +177,10 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/unit/electron/link-preview-service.test.ts`              | Desktop link previews: saved-first, persist and reuse, opt-in gate, DNS check, PNG/JPEG only, purge on opt-out/lock |
 | `tests/unit/electron/link-preview-ipc.test.ts`                  | `history:get-link-preview` validation and per-surface allow-list   |
 | `tests/unit/pages/desktop-settings-shared-preferences.test.ts`  | Desktop Settings date format, detail date, Armory size, link previews and shared OCR toggle persistence |
+| `tests/unit/components/theme-picker.test.ts`                   | Controlled palette radios, keyboard navigation, disabled state and focus restoration after pending saves |
 | `tests/unit/pages/settings-page-quick-armory.test.ts`           | Browser Settings slots, shared OCR toggle persistence/local copy, snippet triggers and Armory controls |
 | `tests/unit/components/category-rule-editor.test.ts`            | Category rule editor copy and validation                           |
-| `tests/unit/components/settings-select.test.ts`                 | Settings select menu: keyboard, search, descriptions, selection    |
+| `tests/unit/components/settings-select.test.ts`                 | Settings select keyboard/search/descriptions/selection, portaled-menu modal focus, and nonmodal introductory focus |
 | `tests/unit/components/settings-segmented.test.ts`              | Settings segmented control: radio semantics, arrow keys, helper line |
 | `tests/unit/electron/electron-surface-client.test.ts`           | Electron SurfaceClient narrowing and subscription cleanup          |
 | `tests/unit/electron/app-icon-service.test.ts`                  | Desktop source-app icons: history-referenced executables, Windows path fallback, bounded raster, LRU cache cleared on lock |
@@ -188,7 +206,7 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/unit/components/desktop-shortcut-controls.test.ts`     | Collapsed quick-paste rows, defaults, isolated unavailable-row copy, recorder focus/save/disabled behavior |
 | `tests/unit/pages/desktop-settings-shortcuts.test.ts`          | Core and quick shortcut persistence, reload, conflict reporting and pending-save behavior |
 | `tests/unit/electron/diagnostics-service.test.ts`               | Allowlist redaction including source-app outcome counts, redacted export, event ring |
-| `tests/unit/stores/clipboard.test.ts`                           | Clipboard store CRUD, filtering, dedup                             |
+| `tests/unit/stores/clipboard.test.ts`                           | Plain ClipboardStore settings persistence/rollback, bounded Settings summaries, Quick Slot mutations and stale-response guards |
 | `tests/unit/themes/theme.test.ts`                               | Theme definitions and application                                  |
 | `tests/unit/themes/contrast.test.ts`                            | WCAG contrast guard per theme (text, muted, on-primary/danger, focus ring), motion-token helper |
 | `tests/e2e/popup-structure.spec.ts`                             | Popup loads, tabs, search bar, custom tabs                         |
