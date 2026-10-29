@@ -39,6 +39,7 @@ export class ClipboardStore {
   private currentSettings = createDefaultUserSettings();
   private currentQuickSlots: QuickSlotView[] = [];
   private persistedSettings = createDefaultUserSettings();
+  private localSettingsKeys = new Set<keyof UserSettings>();
   private historySnapshotToken = 0;
   private quickSlotToken = 0;
   private revision = 0;
@@ -65,6 +66,11 @@ export class ClipboardStore {
   }
 
   updateSettings(patch: Partial<UserSettings>) {
+    for (const key of Object.keys(patch) as Array<keyof UserSettings>) {
+      if (JSON.stringify(patch[key]) !== JSON.stringify(this.persistedSettings[key])) {
+        this.localSettingsKeys.add(key);
+      }
+    }
     this.settings = { ...this.settings, ...patch };
   }
 
@@ -181,6 +187,7 @@ export class ClipboardStore {
         }
       }
       console.error("Store: Failed to save settings:", err);
+      this.localSettingsKeys.clear();
       this.settings = copyUserSettings(this.persistedSettings);
       applyTheme(this.settings.themeName);
       return false;
@@ -201,8 +208,18 @@ export class ClipboardStore {
         if (chrome.storage.onChanged && !this.settingsListener) {
           this.settingsListener = (changes, areaName) => {
             if (areaName === "sync" && changes.settings) {
-              this.settings = normalizeUserSettings(changes.settings.newValue, this.settings);
-              this.persistedSettings = copyUserSettings(this.settings);
+              const incoming = normalizeUserSettings(changes.settings.newValue, this.persistedSettings);
+              const localPatch: Partial<UserSettings> = {};
+              // An earlier write can be acknowledged after the next keyboard/drag edit.
+              for (const key of this.localSettingsKeys) {
+                if (JSON.stringify(this.settings[key]) === JSON.stringify(incoming[key])) {
+                  this.localSettingsKeys.delete(key);
+                } else {
+                  Object.assign(localPatch, { [key]: this.settings[key] });
+                }
+              }
+              this.persistedSettings = copyUserSettings(incoming);
+              this.settings = { ...incoming, ...localPatch };
               applyTheme(this.settings.themeName);
             }
           };

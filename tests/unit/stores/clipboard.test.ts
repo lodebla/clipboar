@@ -449,6 +449,29 @@ describe("useClipboardStore", () => {
       logError.mockRestore();
     });
 
+    it("keeps newer local edits when an older save is acknowledged", async () => {
+      mockSyncGet.mockResolvedValue({ settings: { armoryHistoryLimit: 20 } });
+      mockSyncSet.mockResolvedValue(undefined);
+      await store.loadSettings();
+      const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0]?.[0];
+      expect(listener).toBeDefined();
+
+      store.updateSettings({ armoryHistoryLimit: 19 });
+      await store.saveSettings();
+      store.updateSettings({ armoryHistoryLimit: 18 });
+      listener?.(
+        { settings: { newValue: { armoryHistoryLimit: 19, themeName: "light" } } },
+        "sync",
+      );
+      expect(store.settings).toMatchObject({ armoryHistoryLimit: 18, themeName: "light" });
+
+      await store.saveSettings();
+      listener?.({ settings: { newValue: { armoryHistoryLimit: 18 } } }, "sync");
+      store.updateSettings({ armoryHistoryLimit: 18 });
+      listener?.({ settings: { newValue: { armoryHistoryLimit: 7 } } }, "sync");
+      expect(store.settings.armoryHistoryLimit).toBe(7);
+    });
+
   });
 
   describe("loadSettings", () => {

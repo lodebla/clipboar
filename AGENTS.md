@@ -206,7 +206,7 @@ Page/component suites below exercise Preact TSX without renaming their `.test.ts
 | `tests/unit/components/desktop-shortcut-controls.test.ts`     | Collapsed quick-paste rows, defaults, isolated unavailable-row copy, recorder focus/save/disabled behavior |
 | `tests/unit/pages/desktop-settings-shortcuts.test.ts`          | Core and quick shortcut persistence, reload, conflict reporting and pending-save behavior |
 | `tests/unit/electron/diagnostics-service.test.ts`               | Allowlist redaction including source-app outcome counts, redacted export, event ring |
-| `tests/unit/stores/clipboard.test.ts`                           | Plain ClipboardStore settings persistence/rollback, bounded Settings summaries, Quick Slot mutations and stale-response guards |
+| `tests/unit/stores/clipboard.test.ts`                           | Plain ClipboardStore settings persistence/rollback, stale settings acknowledgments, bounded Settings summaries, Quick Slot mutations and stale-response guards |
 | `tests/unit/themes/theme.test.ts`                               | Theme definitions and application                                  |
 | `tests/unit/themes/contrast.test.ts`                            | WCAG contrast guard per theme (text, muted, on-primary/danger, focus ring), motion-token helper |
 | `tests/e2e/popup-structure.spec.ts`                             | Popup loads, tabs, search bar, custom tabs                         |

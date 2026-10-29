@@ -121,6 +121,8 @@ The popup, Settings and onboarding are Preact TSX. `App.tsx` uses the tiny `navi
 
 `ClipboardStore` is a plain subscribable class, not a history UI model. `createClipboardStore()` creates isolated instances, `clipboardStore` is the application singleton, and `useClipboardStore(store?)` subscribes through Preact's `useSyncExternalStore`. `updateSettings` or replacing a store property publishes a revision; history surfaces keep query/filter/selection state in their own hooks. Settings alone loads a bounded summary page and Quick Slot views for its picker. `SurfaceRoot.tsx` installs the shared CSS and `FeedbackHost`; `useFeedback` uses that shared deduplicated notification channel.
 
+Local settings edits stay authoritative until storage acknowledges the matching field values. Incoming synchronized settings still update untouched fields, but an earlier save acknowledgment cannot reset a newer slider/keyboard edit. Settings reset uses the same `updateSettings` path.
+
 ### SPA Debug Mode
 
 `npm run dev` starts the plain Vite server on port 9000. The debug `index.html` loads `src/main.ts`, whose first side-effect import installs `src/mock/browser-api.ts` before static app imports evaluate. The mock supplies storage/runtime/tabs/commands APIs and seeds demo data in `localStorage`. Its history-panel ports and query/payload/thumbnail handlers use the same `HistoryQueryService` and `ThumbnailService` as the extension over a local debug repository; `ClipboardStore` retains only settings and bounded Settings slot-picker snapshots. The production `popup.html` / `src/entries/popup.tsx` entry imports no mock. Debug mode does not validate real extension permissions, service-worker behavior, content-script injection, or native messaging.

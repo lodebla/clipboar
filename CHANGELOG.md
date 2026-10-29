@@ -26,6 +26,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 - Bound Windows native-host pipe writes to 15 seconds, canceling stalled I/O before dropping the desktop connection so relay reconnect and offline mailbox work can resume.
 - Reject excessive JSON nesting with a protocol validation error instead of overflowing the native-host stack, for both direct frames and reassembled transfers.
 
+### Fixed
+
+- Kept newer local Settings edits when browser storage acknowledges an earlier save, preserving continuous slider and keyboard adjustments.
+
 ## [0.11.2] - 2026-10-26
 
 First public open-source release.
