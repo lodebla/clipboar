@@ -1,0 +1,52 @@
+.desktop-ignored-apps > p {
+  margin: 0;
+}
+
+.desktop-ignored-apps .settings-help {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+  line-height: 1.5;
+}
+
+.desktop-ignored-apps .settings-error {
+  color: var(--cb-danger);
+}
+
+.desktop-ignored-apps .ignored-apps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.desktop-ignored-apps .ignored-apps li {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
+  padding: var(--cb-space-2) 0;
+}
+
+.desktop-ignored-apps .ignored-apps li > img,
+.desktop-ignored-apps .ignored-apps li > svg {
+  flex: 0 0 auto;
+}
+
+.desktop-ignored-apps .ignored-app-label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.desktop-ignored-apps .ignored-app-label span {
+  overflow-wrap: anywhere;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+}
+
+.desktop-ignored-apps .ignored-app-remove {
+  flex: 0 0 auto;
+  width: 36px;
+  min-height: 36px;
+  padding: var(--cb-space-2);
+  border-radius: 50%;
+}

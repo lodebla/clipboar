@@ -215,8 +215,8 @@ import { MailboxBusyError } from "../sync/mailbox";
  *
  * The repository is the stack's first lifecycle component, so startup runs
  * that order exactly and one reverse-order shutdown loop awaits the
- * repository close/flush last. The main process never imports Pinia, Vue
- * composables, renderer stores, or browser globals.
+ * repository close/flush last. The main process never imports UI hooks,
+ * renderer stores, or browser globals.
  */
 
 const ACTOR_ID = "desktop-app";
@@ -1859,21 +1859,25 @@ function mainModuleDir(): string {
 }
 
 /**
- * Renderer entry URL. Quasar defines `APP_URL` only for the dev server; a
- * production build loads the bundled `index.html` next to the main script.
+ * Default renderer document. APP_URL may name a development server directory
+ * or an HTML entry; installed builds load Settings beside the bundled main.
  */
 export function resolveAppUrl(): string {
   const configured = process.env.APP_URL;
   if (configured) {
-    return configured.endsWith("/") ? configured.slice(0, -1) : configured;
+    const base = new URL(configured);
+    if (!base.pathname.endsWith("/") && !base.pathname.endsWith(".html")) {
+      base.pathname += "/";
+    }
+    return new URL("settings.html", base).href;
   }
-  return pathToFileURL(path.resolve(mainModuleDir(), "index.html")).href;
+  return pathToFileURL(path.resolve(mainModuleDir(), "settings.html")).href;
 }
 
-/** Quasar app-vite v2 preload location (`preload/electron-preload.cjs` in builds). */
+/** The bundled CommonJS preload lives separately from the ESM main script. */
 function resolvePreloadPath(): string | undefined {
-  const folder = process.env.QUASAR_ELECTRON_PRELOAD_FOLDER;
-  const extension = process.env.QUASAR_ELECTRON_PRELOAD_EXTENSION;
+  const folder = process.env.DESKTOP_PRELOAD_FOLDER;
+  const extension = process.env.DESKTOP_PRELOAD_EXTENSION;
   if (!folder || !extension) return undefined;
   return path.resolve(mainModuleDir(), folder, `electron-preload${extension}`);
 }
@@ -1943,7 +1947,7 @@ function defaultOverlaysComponent(services: RuntimeServices): RuntimeComponent {
       services.settingsWindow = createSettingsWindowController({
         createWindow: () =>
           createWindow(
-            `${appUrl}#/desktop-settings`,
+            new URL("settings.html#/desktop-settings", appUrl).href,
             {
               width: 900,
               height: 760,
@@ -1968,13 +1972,13 @@ function defaultOverlaysComponent(services: RuntimeServices): RuntimeComponent {
           ),
       });
 
-      // Overlays reuse the single SPA entry point through hash routes. The
-      // Tooltip is a hidden singleton positioned from the captured lease.
+      // Each overlay loads its own renderer entry. Existing route fragments
+      // continue to identify the surfaces to the desktop E2E harness.
       const settings = services.ensureSettings();
       services.tooltipWindow = createTooltipWindowController({
         createWindow: () =>
           createWindow(
-            `${appUrl}#/tooltip`,
+            new URL("tooltip.html#/tooltip", appUrl).href,
             {
               width: DEFAULT_TOOLTIP_SIZE.width,
               height: DEFAULT_TOOLTIP_SIZE.height,
@@ -2018,7 +2022,7 @@ function defaultOverlaysComponent(services: RuntimeServices): RuntimeComponent {
       services.armoryWindow = createArmoryWindowController({
         createWindow: () =>
           createWindow(
-            `${appUrl}#/armory`,
+            new URL("armory.html#/armory", appUrl).href,
             {
               width: ARMORY_WINDOW_SIZES.standard.width,
               height: ARMORY_WINDOW_SIZES.standard.height,
@@ -2551,7 +2555,8 @@ function defaultIpcComponent(services: RuntimeServices): RuntimeComponent {
           // Defense in depth behind the navigation lock: the sender still shows the app document.
           if (
             surface === null ||
-            appDocument(sender.getURL()) !== appDocument(resolveAppUrl())
+            appDocument(sender.getURL()) !==
+              appDocument(new URL(`${surface}.html`, resolveAppUrl()).href)
           )
             return false;
           return surfaceMayInvoke(surface, channel, payload);

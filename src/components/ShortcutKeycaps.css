@@ -1,0 +1,16 @@
+.keycaps {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--cb-text-muted);
+}
+
+.keycaps kbd {
+  padding: 4px 7px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font: 12px var(--cb-font-mono);
+}

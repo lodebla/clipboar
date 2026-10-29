@@ -41,7 +41,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx quasar build -m bex -T ${{ matrix.target }}
+      - run: node scripts/build-extension.mjs ${{ matrix.target }}
       - name: Zip
         run: |
           out="$PWD/Clipboar-${{ needs.version.outputs.version }}-${{ matrix.target }}.zip"

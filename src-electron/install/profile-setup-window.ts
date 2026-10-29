@@ -36,7 +36,7 @@ export function runProfileSetup(options: {
     // One creation at a time; closing the window waits for it to settle.
     let creating: Promise<{ success: boolean; error?: string }> | null = null;
     const window = options.createWindow(
-      `${options.appUrl}#/first-run`,
+      new URL("first-run.html#/first-run", options.appUrl).href,
       () => undefined,
     );
     const owned = (event: IpcMainInvokeEvent) =>

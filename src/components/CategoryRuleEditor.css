@@ -1,0 +1,296 @@
+.category-rule-editor,
+.category-rule-editor__dialog {
+  color: var(--cb-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.category-rule-editor {
+  padding: 0;
+}
+
+.category-rule-editor .editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.category-rule-editor .section-title {
+  font-size: var(--cb-font-sm);
+  font-weight: 600;
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+}
+
+.category-rule-editor .rule-count {
+  padding: 2px 8px;
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-elevated);
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+  font-weight: 600;
+}
+
+.category-rule-editor .cta-button,
+.category-rule-editor .add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  border-radius: var(--cb-radius-sm);
+  font-size: var(--cb-font-sm);
+}
+
+.category-rule-editor .cta-button {
+  padding: 8px 20px;
+  font-weight: 600;
+}
+
+.category-rule-editor .add-button {
+  padding: 4px 12px;
+  color: var(--cb-primary);
+  font-weight: 500;
+}
+
+.category-rule-editor .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 24px;
+  text-align: center;
+}
+
+.category-rule-editor .category-rule-editor__empty-icon {
+  color: var(--cb-text-muted);
+  opacity: 0.4;
+}
+
+.category-rule-editor .empty-title {
+  margin: 12px 0 4px;
+  font-size: var(--cb-font-md);
+  font-weight: 600;
+}
+
+.category-rule-editor .empty-hint {
+  max-width: 300px;
+  margin: 0;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+  line-height: 1.5;
+}
+
+.category-rule-editor .rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.category-rule-editor .rule-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-elevated);
+  transition: background var(--cb-motion-base) var(--cb-ease), border-color var(--cb-motion-base) var(--cb-ease), transform var(--cb-motion-fast) var(--cb-ease);
+}
+
+.category-rule-editor .rule-card:hover {
+  transform: translateX(2px);
+  border-color: var(--cb-border);
+  background: var(--cb-surface);
+}
+
+.category-rule-editor .rule-priority {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-surface);
+}
+
+.category-rule-editor .priority-num {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.category-rule-editor .rule-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.category-rule-editor .rule-name {
+  overflow: hidden;
+  font-size: var(--cb-font-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.category-rule-editor .rule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.category-rule-editor .regex-code {
+  overflow: hidden;
+  max-width: 220px;
+  padding: 2px 7px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-surface);
+  font-family: var(--cb-font-mono);
+  font-size: var(--cb-font-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.category-rule-editor .regex-flags,
+.category-rule-editor .rule-arrow {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+}
+
+.category-rule-editor .regex-flags {
+  font-weight: 500;
+}
+
+.category-rule-editor .rule-arrow {
+  opacity: 0.5;
+}
+
+.category-rule-editor .target-label,
+.category-rule-editor .exclusive-badge {
+  padding: 2px 6px;
+  border-radius: var(--cb-radius-sm);
+  font-size: var(--cb-font-xs);
+  font-weight: 600;
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+}
+
+.category-rule-editor .target-label {
+  background: rgba(var(--cb-primary-rgb), 0.12);
+  color: var(--cb-primary);
+}
+
+.category-rule-editor .target-custom {
+  background: rgba(var(--cb-accent-rgb), 0.12);
+  color: var(--cb-accent);
+}
+
+.category-rule-editor .exclusive-badge {
+  background: var(--cb-danger);
+  color: var(--cb-on-danger);
+  font-weight: 700;
+}
+
+.category-rule-editor .rule-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--cb-motion-fast) var(--cb-ease);
+}
+
+.category-rule-editor .rule-card:hover .rule-actions,
+.category-rule-editor .rule-card:focus-within .rule-actions {
+  opacity: 1;
+}
+
+.category-rule-editor .category-rule-editor__icon-button,
+.category-rule-editor__dialog .category-rule-editor__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  color: var(--cb-text-muted);
+}
+
+.category-rule-editor .category-rule-editor__delete-button {
+  color: var(--cb-danger);
+}
+
+.cb-dialog.category-rule-editor__modal {
+  position: relative;
+}
+
+.category-rule-editor__modal > .cb-dialog__title {
+  padding-right: 36px;
+}
+
+.category-rule-editor__dialog {
+  overflow: hidden;
+  width: min(448px, calc(100vw - 48px));
+  max-width: 100%;
+  margin: 0;
+  background: var(--cb-surface);
+}
+
+.category-rule-editor__dialog .dialog-header {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.category-rule-editor__dialog .dialog-body {
+  padding: 0 0 16px;
+}
+
+.category-rule-editor__dialog .form-field {
+  margin-bottom: 16px;
+}
+
+.category-rule-editor__dialog .form-field:last-child {
+  margin-bottom: 0;
+}
+
+.category-rule-editor__dialog .form-field-toggle {
+  padding-top: 4px;
+}
+
+.category-rule-editor__dialog .dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cb-border);
+}
+
+.category-rule-editor__dialog .category-rule-editor__error {
+  margin: 4px 0 0;
+  color: var(--cb-danger);
+  font-size: var(--cb-font-xs);
+}
+
+@media (hover: none) {
+  .category-rule-editor .rule-actions {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .category-rule-editor .rule-card {
+    flex-wrap: wrap;
+  }
+
+  .category-rule-editor .rule-actions {
+    margin-left: auto;
+  }
+}

@@ -8,7 +8,7 @@ import type {
   DesktopOverlayStateEvent,
   DesktopSyncStatusInvalidation,
   DesktopPairingInvalidation,
-} from '../src/types/electron';
+} from '../src/types/desktop-bridge';
 import {
   parseAssignQuickSlotRequest,
   parseClipIdRequest,

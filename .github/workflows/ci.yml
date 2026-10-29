@@ -38,6 +38,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx quasar build -m bex -T ${{ matrix.target }}
+      - run: node scripts/build-extension.mjs ${{ matrix.target }}
       - name: Check the built manifest
         run: node -e "const m=require('./dist/bex-${{ matrix.target }}/manifest.json'); if(m.version!==require('./package.json').version) process.exit(1)"

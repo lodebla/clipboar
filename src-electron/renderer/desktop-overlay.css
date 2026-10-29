@@ -1,7 +1,7 @@
 /*
  * Desktop overlay chrome layered on top of the shared Tooltip CSS
  * (`generateTooltipCSS`). Rendered inside the overlay's shadow root, so the
- * Quasar global styles of the SPA entry never reach it.
+ * global styles of the application entry never reach it.
  */
 :host {
   display: block;

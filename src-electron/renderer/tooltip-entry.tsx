@@ -3,7 +3,7 @@ import { DesktopTooltipShell } from "./DesktopTooltipShell";
 
 /**
  * Desktop Tooltip renderer entry (`#/tooltip`). The shared Preact Tooltip is
- * mounted in a shadow root so the SPA's global Quasar styles never leak into
+ * mounted in a shadow root so the application's global styles never leak into
  * it, exactly like the browser content script hosts it on web pages.
  */
 export function mountDesktopTooltip(container: HTMLElement): () => void {

@@ -25,6 +25,8 @@ export interface HistoryCatalogEntry {
   hasPayload: boolean;
   thumbnailState: HistoryThumbnailState;
   thumbnailRetryAt?: number;
+  /** Optional per-item media generation on summary adapters. */
+  mediaRevision?: number;
 }
 
 export interface HistoryCatalogSnapshot {

@@ -2,7 +2,7 @@
   "compilerOptions": {
     "module": "Preserve",
     "strict": true,
-    "lib": ["es2022", "dom"],
+    "lib": ["es2023", "dom", "dom.iterable"],
     "baseUrl": ".",
     "paths": {
       "src/*": ["src/*"],
@@ -17,7 +17,9 @@
     "moduleResolution": "bundler",
     "target": "ESNext",
     "useDefineForClassFields": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["vite/client", "node", "vitest/globals"],
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "isolatedModules": true,
@@ -27,10 +29,14 @@
     "src/**/*.ts",
     "src/**/*.d.ts",
     "src/**/*.tsx",
-    "src/**/*.vue",
     "src-bex/**/*.ts",
+    "src-bex/**/*.tsx",
     "src-electron/**/*.ts",
-    "tests/**/*.ts"
+    "src-electron/**/*.tsx",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "vite*.config.ts",
+    "vitest.config.ts"
   ],
-  "exclude": ["dist", ".quasar", "node_modules"]
+  "exclude": ["dist", "node_modules"]
 }

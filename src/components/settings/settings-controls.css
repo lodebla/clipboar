@@ -1,0 +1,7 @@
+.settings-control { display: flex; min-width: 0; flex-direction: column; gap: var(--cb-space-2); color: var(--cb-text); }
+.settings-control__label { color: var(--cb-text-muted); font-family: var(--cb-font-display); font-size: var(--cb-font-sm); font-weight: 600; line-height: 1.35; }
+.settings-control__helper { margin: 0; color: var(--cb-text-muted); font-size: var(--cb-font-xs); line-height: 1.4; }
+.settings-select > .cb-select { display: flex; width: 100%; max-width: none; }
+.settings-select .cb-select__trigger { min-height: 42px; background: var(--cb-elevated); }
+.settings-segmented .cb-segmented { min-height: 42px; }
+.settings-segmented__helper { min-height: 2.8em; }

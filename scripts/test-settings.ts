@@ -5,18 +5,18 @@ async function test() {
   const page = await browser.newPage({ viewport: { width: 500, height: 700 } });
   page.on('pageerror', err => console.log('PAGE ERROR:', err.message));
 
-  await page.goto('http://127.0.0.1:9005/#/settings');
+  await page.goto('http://127.0.0.1:9000/#/settings');
   await page.waitForTimeout(2000);
 
-  await page.locator('text=CATEGORIZATION RULES').scrollIntoViewIfNeeded();
+  await page.getByText('Categorie personalizzate', { exact: true }).scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
 
-  const createBtn = page.locator('.rule-editor button').filter({ hasText: /Create your first rule|Add rule/ });
+  const createBtn = page.getByRole('button', { name: /Crea la tua prima regola|Aggiungi regola/ });
   await createBtn.click();
   await page.waitForTimeout(800);
   await page.locator('.dialog-card input').first().fill('Test Rule');
   await page.locator('.dialog-card input').nth(1).fill('test');
-  await page.locator('text=Save rule').click();
+  await page.getByRole('button', { name: 'Salva regola', exact: true }).click();
   await page.waitForTimeout(500);
 
   const cards = page.locator('.rule-card');
@@ -27,7 +27,7 @@ async function test() {
     await page.waitForTimeout(1000);
 
     // Ispeziona l'elemento toggle completo
-    const toggleFull = await page.locator('.form-field-toggle .q-toggle').first().evaluate(el => {
+    const toggleFull = await page.locator('.form-field-toggle .cb-toggle').first().evaluate(el => {
       const s = window.getComputedStyle(el);
       const children = Array.from(el.querySelectorAll('*')).map(c => ({
         tag: c.tagName,
@@ -49,10 +49,10 @@ async function test() {
     console.log('Toggle structure (OFF):', JSON.stringify(toggleFull, null, 2));
 
     // Click to turn on
-    await page.locator('.form-field-toggle .q-toggle__inner--falsy').first().click();
+    await page.getByRole('checkbox', { name: /^Esclusiva:/ }).check();
     await page.waitForTimeout(300);
 
-    const toggleFullOn = await page.locator('.form-field-toggle .q-toggle').first().evaluate(el => {
+    const toggleFullOn = await page.locator('.form-field-toggle .cb-toggle').first().evaluate(el => {
       const s = window.getComputedStyle(el);
       const children = Array.from(el.querySelectorAll('*')).map(c => ({
         tag: c.tagName,

@@ -2,7 +2,7 @@ import {
   SNIPPET_TAG_CONFLICT_ERROR,
   type SurfaceClient,
 } from "../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
 
 /**
  * Electron wraps main-process errors ("Error invoking remote method ...");

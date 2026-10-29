@@ -56,7 +56,7 @@ async function main() {
   // Step 1: Build
   if (!skipBuild) {
     const buildResult = run(
-      "npx quasar build -m bex -T chrome",
+      "npm run build:extension:chrome",
       "BUILDING EXTENSION",
     );
     results.push({ step: "Build", ...buildResult });

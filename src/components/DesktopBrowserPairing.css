@@ -1,0 +1,58 @@
+.desktop-browser-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-3);
+  min-width: 0;
+}
+
+.desktop-browser-pairing p {
+  margin: 0;
+}
+
+.desktop-browser-pairing .pairing-fingerprint,
+.desktop-browser-pairing .pairing-code {
+  font-family: var(--cb-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  overflow-wrap: anywhere;
+}
+
+.desktop-browser-pairing .pairing-code {
+  font-size: calc(var(--cb-font-lg) * 2.25);
+  line-height: 1.2;
+  font-weight: 400;
+}
+
+.desktop-browser-pairing .pairing-heading {
+  margin: var(--cb-space-2) 0 0;
+  font-family: var(--cb-font-display, system-ui, sans-serif);
+  font-size: var(--cb-font-md);
+  font-weight: 600;
+  letter-spacing: var(--cb-label-tracking);
+  text-transform: var(--cb-label-transform);
+}
+
+.desktop-browser-pairing .pairing-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-3);
+}
+
+.desktop-browser-pairing .pairing-entry {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.desktop-browser-pairing .pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cb-space-2);
+}
+
+.desktop-browser-pairing > button {
+  align-self: flex-start;
+}
+
+.desktop-browser-pairing .pairing-entry > p,
+.desktop-browser-pairing .pairing-entry > button,
+.desktop-browser-pairing .pairing-actions {
+  margin-top: var(--cb-space-2);
+}

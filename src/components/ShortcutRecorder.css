@@ -1,0 +1,101 @@
+.shortcut-recorder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-2, 8px);
+  color: var(--cb-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.shortcut-recorder .shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cb-space-2, 8px);
+  padding: var(--cb-space-1, 4px) 0;
+}
+
+.shortcut-recorder .shortcut-row:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--cb-focus-ring);
+}
+
+.shortcut-recorder .shortcut-caption {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+}
+
+.shortcut-recorder .shortcut-unavailable {
+  color: var(--cb-danger);
+  font-size: var(--cb-font-xs);
+}
+
+.shortcut-recorder .shortcut-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-1, 4px);
+  margin-left: auto;
+}
+
+.shortcut-recorder .shortcut-key,
+.shortcut-recorder .shortcut-input {
+  padding: 2px var(--cb-space-2, 8px);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font-family: var(--cb-font-mono);
+  font-size: var(--cb-font-sm);
+}
+
+.shortcut-recorder .shortcut-input {
+  box-sizing: border-box;
+  width: 140px;
+  border-color: var(--cb-primary);
+  box-shadow: var(--cb-glow);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.shortcut-recorder .shortcut-input:focus-visible {
+  box-shadow: var(--cb-focus-ring);
+}
+
+.shortcut-recorder .shortcut-input.recording::placeholder {
+  color: var(--cb-primary);
+  font-style: italic;
+}
+
+.shortcut-recorder .edit-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity var(--cb-motion-fast) var(--cb-ease);
+}
+
+.shortcut-recorder .edit-btn:hover,
+.shortcut-recorder .edit-btn:focus-visible {
+  opacity: 1;
+}
+
+.shortcut-recorder .edit-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.shortcut-recorder .shortcut-error {
+  padding: var(--cb-space-1, 4px) 0;
+  color: var(--cb-danger);
+  font-size: var(--cb-font-xs);
+}
+
+.shortcut-recorder .shortcut-info {
+  padding: var(--cb-space-2, 8px) 0;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+  font-style: italic;
+}

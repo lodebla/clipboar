@@ -1,7 +1,7 @@
 import type { QuickArmorySession } from "../../src/shared/quick-armory";
 import type { PasteResult } from "../../src/shared/paste-contracts";
 import type { OverlayState } from "../../src/shared/desktop-overlay";
-import type { ClipboardDesktopApi } from "../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
 import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
 import type { SharedSettings } from "../../src/shared/desktop-settings";
 import type { LinkPreview } from "../../src/shared/link-preview";

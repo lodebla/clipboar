@@ -13,7 +13,7 @@ import type { SharedSettings } from "../../src/shared/desktop-settings";
 import type { PasteResult } from "../../src/shared/paste-contracts";
 import type { OverlayState, OverlayTargetSummary } from "../../src/shared/desktop-overlay";
 import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
 import { DEFAULT_THEME, resolveTheme, themeVariablesRule } from "../../src/themes";
 import { PASTE_DIAGNOSTIC } from "../paste/paste-diagnostics";
 import {

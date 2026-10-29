@@ -1,0 +1,41 @@
+.cb-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 34px; padding: 7px 11px; border: 1px solid transparent;
+  border-radius: var(--cb-radius-sm); background: transparent; color: var(--cb-text);
+  font: inherit; font-family: var(--cb-font-display); font-size: var(--cb-font-sm);
+  line-height: 1.3; cursor: pointer;
+  transition: background var(--cb-motion-fast) var(--cb-ease), color var(--cb-motion-fast) var(--cb-ease);
+}
+.cb-button:hover:not(:disabled) { background: var(--cb-elevated); }
+.cb-button--primary { background: var(--cb-primary); color: var(--cb-on-primary); }
+.cb-button--primary:hover:not(:disabled) { background: var(--cb-primary); filter: brightness(.95); }
+.cb-button--danger { background: var(--cb-danger); color: var(--cb-on-danger); }
+.cb-button--danger:hover:not(:disabled) { background: var(--cb-danger); filter: brightness(.95); }
+.cb-button--outline { border-color: var(--cb-border); }
+.cb-button:disabled { opacity: .55; cursor: not-allowed; }
+.cb-button:focus-visible, .cb-text-field input:focus-visible, .cb-slider:focus-visible {
+  outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--cb-focus-ring);
+}
+.cb-button__spinner { width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cb-spin .7s linear infinite; }
+@keyframes cb-spin { to { transform: rotate(360deg); } }
+.cb-dialog-backdrop { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0,0,0,.5); }
+.cb-dialog { width: min(480px, 100%); min-width: 0; max-height: calc(100dvh - 24px); overflow: auto; padding: 20px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); box-shadow: var(--cb-shadow-lg); background: var(--cb-surface); color: var(--cb-text); font: inherit; }
+.cb-dialog__title { margin: 0 0 16px; font-size: var(--cb-font-lg); font-family: var(--cb-font-display); }
+.cb-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.cb-text-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--cb-text); font-size: var(--cb-font-sm); }
+.cb-text-field__label { color: var(--cb-text-muted); font-weight: 600; }
+.cb-text-field input { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-elevated); color: var(--cb-text); font: inherit; }
+.cb-text-field input:disabled { opacity: .55; }
+.cb-toggle { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: var(--cb-font-sm); cursor: pointer; }
+.cb-toggle input { position: absolute; left: 0; width: 36px; height: 24px; margin: 0; opacity: 0; cursor: inherit; }
+.cb-toggle__track { display: inline-flex; flex: 0 0 36px; align-items: center; width: 36px; height: 22px; padding: 2px; border: 1px solid var(--cb-border); border-radius: 12px; background: var(--cb-elevated); transition: background var(--cb-motion-fast) var(--cb-ease); pointer-events: none; }
+.cb-toggle__thumb { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--cb-toggle-thumb); box-shadow: var(--cb-shadow-sm); transition: transform var(--cb-motion-fast) var(--cb-ease); }
+.cb-toggle input:checked + .cb-toggle__track { background: var(--cb-primary); border-color: var(--cb-primary); }
+.cb-toggle input:checked + .cb-toggle__track .cb-toggle__thumb { transform: translateX(14px); }
+.cb-toggle input:focus-visible + .cb-toggle__track { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--cb-focus-ring); }
+.cb-toggle:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.cb-toggle__label { color: var(--cb-text); }
+.cb-slider { display: block; width: 100%; min-height: 28px; margin: 8px 0; accent-color: var(--cb-primary); cursor: pointer; }
+.cb-tooltip-anchor { position: relative; display: inline-flex; }
+.cb-tooltip { position: absolute; bottom: calc(100% + 5px); left: 50%; z-index: 10001; transform: translateX(-50%); width: max-content; max-width: 240px; padding: 5px 8px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-elevated); color: var(--cb-text); box-shadow: var(--cb-shadow-sm); font-size: var(--cb-font-xs); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cb-button__spinner { animation: none; } }

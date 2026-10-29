@@ -70,24 +70,22 @@
   opacity: 0.5;
   cursor: default;
 }
-.setup-flow .step-enter-active,
-.setup-flow .step-leave-active {
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+.setup-flow .step-content {
+  animation: setup-flow-step-in 0.18s ease;
 }
-.setup-flow .step-enter-from {
-  opacity: 0;
-  transform: translateX(16px);
-}
-.setup-flow .step-leave-to {
-  opacity: 0;
-  transform: translateX(-16px);
+@keyframes setup-flow-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .setup-flow .step-enter-active,
-  .setup-flow .step-leave-active {
-    transition: none;
+  .setup-flow .step-content {
+    animation: none;
   }
 }
 @media (max-width: 480px) {

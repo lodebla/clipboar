@@ -36,7 +36,8 @@ declare const chrome: {
   runtime: {
     lastError?: { message?: string };
     onMessage: ChromeRuntimeMessagePort;
-    sendMessage(message: any, callback?: (response: any) => void): void;
+    sendMessage<T = unknown>(message: unknown): Promise<T>;
+    sendMessage<T = unknown>(message: unknown, callback: (response: T) => void): void;
   };
   storage: {
     local: ChromeStorageArea;
@@ -48,16 +49,21 @@ declare const chrome: {
           areaName: string,
         ) => void,
       ): void;
+      removeListener(
+        listener: (
+          changes: Record<string, ChromeStorageChange>,
+          areaName: string,
+        ) => void,
+      ): void;
     };
   };
-  tabs?: {
-    create(options: { url?: string }, callback?: (tab: any) => void): void;
-    query(queryInfo: any, callback?: (tabs: any[]) => void): void;
-    sendMessage(
-      tabId: number,
-      message: any,
-      callback?: (response: any) => void,
-    ): void;
+  tabs: {
+    create(options: { url?: string }): Promise<{ id?: number; url?: string }>;
+    create(options: { url?: string }, callback: (tab: { id?: number; url?: string }) => void): void;
+    query(queryInfo: unknown): Promise<Array<{ id?: number; url?: string }>>;
+    query(queryInfo: unknown, callback: (tabs: Array<{ id?: number; url?: string }>) => void): void;
+    sendMessage<T = unknown>(tabId: number, message: unknown): Promise<T>;
+    sendMessage<T = unknown>(tabId: number, message: unknown, callback: (response: T) => void): void;
   };
   commands?: {
     getAll(): Promise<

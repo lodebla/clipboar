@@ -1,0 +1,61 @@
+.passphrase-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.passphrase-fields label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+  color: var(--cb-text);
+}
+
+.passphrase-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font: inherit;
+}
+
+.passphrase-fields input:focus {
+  outline: 2px solid var(--cb-primary);
+  outline-offset: 2px;
+}
+
+.passphrase-fields .secret-row {
+  display: flex;
+  gap: 8px;
+}
+
+.passphrase-fields .secret-row > button {
+  border: 0;
+  background: transparent;
+  color: var(--cb-primary);
+  font: inherit;
+  cursor: pointer;
+  padding: 8px;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.passphrase-fields .secret-row > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.passphrase-fields p {
+  margin: 0;
+  color: var(--cb-danger);
+  background: var(--cb-elevated);
+  padding: 8px 10px;
+  border-radius: var(--cb-radius-sm);
+  font-size: 13px;
+}

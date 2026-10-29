@@ -1,0 +1,19 @@
+.desktop-shortcut-controls__quick {
+  margin-top: var(--cb-space-4);
+}
+
+.desktop-shortcut-controls__quick > summary {
+  cursor: pointer;
+}
+
+.desktop-shortcut-controls__quick > summary:focus-visible {
+  outline: 2px solid var(--cb-primary);
+  outline-offset: 3px;
+}
+
+.desktop-shortcut-controls__help {
+  margin: var(--cb-space-2) 0;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+  line-height: 1.5;
+}

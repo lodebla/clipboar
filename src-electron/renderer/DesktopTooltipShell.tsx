@@ -26,7 +26,7 @@ import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
 import type {
   ClipboardDesktopApi,
   CryptoStatusSnapshot,
-} from "../../src/types/electron";
+} from "../../src/types/desktop-bridge";
 import { DEFAULT_THEME, motionDurationMs, resolveTheme } from "../../src/themes";
 import { createElectronSurfaceClient } from "./electron-surface-client";
 import { QuickSettingsDrawer } from "./QuickSettingsDrawer";

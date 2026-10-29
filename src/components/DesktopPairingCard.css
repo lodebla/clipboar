@@ -1,0 +1,89 @@
+.desktop-pairing-card,
+.desktop-pairing-card__dialog {
+  color: var(--cb-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: var(--cb-font-sm);
+  line-height: 1.5;
+}
+
+.desktop-pairing-card .section-label {
+  margin-bottom: 8px;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+  font-weight: 600;
+  text-transform: var(--cb-label-transform);
+  letter-spacing: var(--cb-label-tracking);
+}
+
+.desktop-pairing-card .settings-card {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  background: var(--cb-surface);
+  box-shadow: var(--cb-shadow-md);
+}
+
+.desktop-pairing-card .settings-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cb-primary), transparent 70%);
+  opacity: var(--cb-hud-accent);
+  content: "";
+  pointer-events: none;
+}
+
+.desktop-pairing-card p,
+.desktop-pairing-card__confirmation p {
+  margin: 0 0 12px;
+}
+
+.desktop-pairing-card .pairing-caption,
+.desktop-pairing-card__confirmation .pairing-caption {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+}
+
+.desktop-pairing-card .pairing-code-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 12rem;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-family: var(--cb-font-mono);
+  font-size: var(--cb-font-sm);
+  letter-spacing: 0.1em;
+}
+
+.desktop-pairing-card .pairing-code-input:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--cb-focus-ring);
+}
+
+.desktop-pairing-card .pairing-fingerprint {
+  overflow-wrap: anywhere;
+  font-family: var(--cb-font-mono);
+  letter-spacing: 0.04em;
+}
+
+.desktop-pairing-card .pairing-actions,
+.desktop-pairing-card__confirmation .pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.desktop-pairing-card .pairing-error {
+  margin: 8px 0 0;
+  color: var(--cb-danger);
+}

@@ -1,0 +1,82 @@
+.first-run .step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.first-run .choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.first-run .choices button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 16px 20px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  background: var(--cb-surface);
+  color: var(--cb-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.first-run .choices button.selected {
+  border-color: var(--cb-primary);
+  background: var(--cb-elevated);
+  outline: 1px solid var(--cb-primary);
+}
+
+.first-run .choice-title {
+  color: var(--cb-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.first-run .recovery-card pre {
+  margin: 0;
+  padding: 20px;
+  background: var(--cb-elevated);
+  border-radius: var(--cb-radius-md);
+  font-family: var(--cb-font-mono);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+.first-run .recovery-card label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.first-run .recovery-card input {
+  min-width: 0;
+  padding: 13px;
+  border-radius: var(--cb-radius-md);
+  border: 1px solid var(--cb-border);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font: inherit;
+}
+
+.first-run .choices button:focus-visible,
+.first-run .recovery-card input:focus-visible {
+  outline: 2px solid var(--cb-primary);
+  outline-offset: 2px;
+}
+
+.first-run .error {
+  color: var(--cb-danger);
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .first-run .choices {
+    grid-template-columns: 1fr;
+  }
+}

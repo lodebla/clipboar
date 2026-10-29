@@ -20,7 +20,11 @@ export interface SelectOption<Value extends string = string> {
 
 export interface SelectProps<Value extends string = string> {
   "aria-label": string;
-  value: Value;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  listboxLabel?: string;
+  role?: "combobox";
+  value: Value | null;
   options: readonly SelectOption<Value>[];
   onChange: (value: Value, control: HTMLButtonElement) => void;
   className?: string;
@@ -29,6 +33,11 @@ export interface SelectProps<Value extends string = string> {
   "data-testid"?: string;
   /** Stops row actions when a Select is embedded in a clickable item card. */
   stopPropagation?: boolean;
+  placeholder?: string;
+  searchable?: boolean;
+  searchLabel?: string;
+  onSearch?: (query: string) => void;
+  instantClose?: boolean;
 }
 
 let nextSelectId = 0;
@@ -72,7 +81,9 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const closeTimerRef = useRef<number | undefined>(undefined);
   const focusOnOpenRef = useRef(false);
   const typeaheadRef = useRef({ text: "", time: 0 });
@@ -104,7 +115,7 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
 
   const positionPopover = useCallback(() => {
     const trigger = triggerRef.current;
-    const menu = listboxRef.current;
+    const menu = popoverRef.current;
     const portal = portalRef.current;
     if (!trigger || !menu || !portal) return;
     copyThemeVariables(trigger, portal);
@@ -135,6 +146,7 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
       : rect.bottom + POPOVER_GAP;
 
     menu.dataset.placement = placeAbove ? "top" : "bottom";
+    if (listboxRef.current) listboxRef.current.dataset.placement = menu.dataset.placement;
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     menu.style.width = `${width}px`;
@@ -147,7 +159,7 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
       closeTimerRef.current = undefined;
     }
     if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
-    if (immediate || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    if (immediate || props.instantClose || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
       setOpen(false);
       setClosing(false);
       return;
@@ -158,13 +170,13 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
       setClosing(false);
       closeTimerRef.current = undefined;
     }, 90);
-  }, []);
+  }, [props.instantClose]);
 
   const openMenu = useCallback(() => {
     if (
       props.disabled ||
       triggerRef.current?.getAttribute("aria-disabled") === "true" ||
-      props.options.length === 0
+      (!props.searchable && props.options.length === 0)
     )
       return;
     if (closeTimerRef.current !== undefined) {
@@ -176,16 +188,16 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
     setActiveIndex(selectedIndex);
     setClosing(false);
     setOpen(true);
-  }, [ensurePortal, props.disabled, props.options.length, selectedIndex]);
+  }, [ensurePortal, props.disabled, props.options.length, props.searchable, selectedIndex]);
 
   useLayoutEffect(() => {
     if (!open || !portalNode) return;
     positionPopover();
     if (focusOnOpenRef.current) {
-      listboxRef.current?.focus({ preventScroll: true });
+      (props.searchable ? searchInputRef.current : listboxRef.current)?.focus({ preventScroll: true });
       focusOnOpenRef.current = false;
     }
-  }, [activeIndex, open, portalNode, positionPopover]);
+  }, [activeIndex, open, portalNode, positionPopover, props.searchable]);
 
   useEffect(() => {
     if (!open || !portalNode) return;
@@ -196,7 +208,7 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
       if (
         (triggerRef.current && path.includes(triggerRef.current)) ||
         (wrapperRef.current && path.includes(wrapperRef.current)) ||
-        (listboxRef.current && path.includes(listboxRef.current))
+        (popoverRef.current && path.includes(popoverRef.current))
       )
         return;
       closeMenu(false);
@@ -242,9 +254,11 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
 
   const onTriggerKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLButtonElement>) => {
     if (props.stopPropagation && (event.key !== "Escape" || expanded)) event.stopPropagation();
-    if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) {
+    if (["Enter", " ", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
       openMenu();
+      if (event.key === "Home") setActiveIndex(0);
+      else if (event.key === "End") setActiveIndex(props.options.length - 1);
     }
   };
 
@@ -313,17 +327,31 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
   const listbox = open && portalNode
     ? createPortal(
         <div
-          ref={listboxRef}
-          id={`${idRef.current}-listbox`}
+          ref={popoverRef}
           class={`cb-select__listbox${closing ? " is-closing" : ""}`}
-          role="listbox"
-          aria-label={props["aria-label"]}
-          aria-activedescendant={expanded ? optionId(activeIndex) : undefined}
-          tabIndex={-1}
-          data-cb-select-listbox="true"
           data-state={closing ? "closing" : "open"}
-          onKeyDown={onListboxKeyDown}
         >
+          {props.searchable && <label class="cb-select__search">
+            <span class="cb-select__search-label">{props.searchLabel ?? "Cerca opzioni"}</span>
+            <input ref={searchInputRef} type="search" aria-label={props.searchLabel ?? "Cerca opzioni"} placeholder={props.searchLabel ?? "Cerca opzioni"} onInput={event => { setActiveIndex(0); props.onSearch?.(event.currentTarget.value); }} onKeyDown={event => {
+              event.stopPropagation();
+              if (event.key === "ArrowDown") { event.preventDefault(); setActiveIndex(0); listboxRef.current?.focus(); }
+              else if (event.key === "Escape") { event.preventDefault(); closeMenu(true); }
+              else if (event.key === "Tab") closeMenu(false);
+            }} />
+          </label>}
+          {props.options.length === 0 && <p role="status" class="cb-select__empty">Nessuna opzione disponibile</p>}
+          <div
+            ref={listboxRef}
+            id={`${idRef.current}-listbox`}
+            class="cb-select__options"
+            role="listbox"
+            aria-label={props.listboxLabel ?? props["aria-label"]}
+            aria-activedescendant={expanded && props.options.length > 0 ? optionId(activeIndex) : undefined}
+            tabIndex={-1}
+            data-cb-select-listbox="true"
+            onKeyDown={onListboxKeyDown}
+          >
           {props.options.map((option, index) => (
             <div
               id={optionId(index)}
@@ -358,10 +386,11 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
                 )}
               </span>
               {option.value === props.value && (
-                <IconCheck class="cb-select__check" aria-hidden="true" size={16} stroke={2} />
+                <IconCheck class="cb-select__check" aria-hidden="true" size={16} stroke={1.75} />
               )}
             </div>
           ))}
+          </div>
         </div>,
         portalNode,
       )
@@ -377,7 +406,10 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
         ref={triggerRef}
         type="button"
         class="cb-select__trigger"
-        aria-label={props["aria-label"]}
+        role={props.role}
+        aria-label={props["aria-labelledby"] ? undefined : props["aria-label"]}
+        aria-labelledby={props["aria-labelledby"]}
+        aria-describedby={props["aria-describedby"]}
         aria-haspopup="listbox"
         aria-expanded={expanded}
         aria-controls={`${idRef.current}-listbox`}
@@ -400,8 +432,8 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
         ) : selectedOption?.icon ? (
           <span class="cb-select__trigger-icon" aria-hidden="true">{selectedOption.icon}</span>
         ) : null}
-        <span class="cb-select__value">{selectedOption?.label ?? props.value}</span>
-        <IconChevronDown class={`cb-select__chevron${expanded ? " is-open" : ""}`} aria-hidden="true" size={15} stroke={1.8} />
+        <span class="cb-select__value">{selectedOption?.label ?? props.value ?? props.placeholder ?? "Seleziona un'opzione"}</span>
+        <IconChevronDown class={`cb-select__chevron${expanded ? " is-open" : ""}`} aria-hidden="true" size={15} stroke={1.75} />
       </button>
       {listbox}
     </div>
@@ -533,7 +565,13 @@ export const SELECT_CSS = `
   .cb-select__option-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
   .cb-select__option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cb-select__option-description { color: var(--cb-text-muted); font-size: var(--cb-font-xs); line-height: 1.2; }
+  .cb-select__options { display: flex; flex-direction: column; min-width: 0; }
+  .cb-select__options:focus-visible { outline: 2px solid transparent; outline-offset: -2px; box-shadow: var(--cb-focus-ring); }
   .cb-select__check { flex: 0 0 auto; color: var(--cb-primary); }
+  .cb-select__search { position: sticky; top: -5px; z-index: 1; display: block; background: var(--cb-elevated); padding: 4px 0 8px; }
+  .cb-select__search input { width: 100%; padding: 8px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); color: var(--cb-text); background: var(--cb-surface); font: inherit; font-size: var(--cb-font-sm); }
+  .cb-select__search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cb-select__empty { padding: 8px; color: var(--cb-text-muted); font-size: var(--cb-font-sm); }
   @keyframes cb-select-open {
     from { opacity: 0; transform: translateY(4px) scale(0.985); }
     to { opacity: 1; transform: translateY(0) scale(1); }

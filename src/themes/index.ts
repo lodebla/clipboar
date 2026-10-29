@@ -65,7 +65,7 @@ export interface Theme extends ThemeStyle {
 }
 
 const SYSTEM_FONT =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Ubuntu, Cantarell, sans-serif";
 const TECH_FONT = `Bahnschrift, 'DIN Alternate', 'Segoe UI Semibold', ${SYSTEM_FONT}`;
 const MONO_FONT = "'Cascadia Mono', Consolas, 'SFMono-Regular', ui-monospace, monospace";
 
@@ -342,16 +342,6 @@ ${declarations({ ...theme, ...THEME_SCALE, ...extra }, "  ")}
 }`;
 }
 
-/** Quasar brand colors follow the palette so `color="primary"` etc. match. */
-const QUASAR_BRAND = {
-  "--q-primary": "var(--cb-primary)",
-  "--q-secondary": "var(--cb-secondary)",
-  "--q-accent": "var(--cb-accent)",
-  "--q-negative": "var(--cb-danger)",
-  "--q-positive": "var(--cb-success)",
-  "--q-dark": "var(--cb-surface)",
-  "--q-dark-page": "var(--cb-bg)",
-};
 
 const THEME_STYLE_ID = "clipboard-theme-variables";
 
@@ -365,7 +355,7 @@ export function applyTheme(name: unknown): void {
     style.id = THEME_STYLE_ID;
     document.head.appendChild(style);
   }
-  style.textContent = themeVariablesRule(":root", theme.name, QUASAR_BRAND);
+  style.textContent = themeVariablesRule(":root", theme.name);
 
   const root = document.documentElement;
   root.classList.remove(...THEME_NAMES.map((themeName) => `theme-${themeName}`));
