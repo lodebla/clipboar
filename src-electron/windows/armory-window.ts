@@ -111,6 +111,7 @@ export interface ArmoryWindowHandle {
   hide(): void;
   minimize(): void;
   restore(): void;
+  isMinimized(): boolean;
   isVisible(): boolean;
   isFocused(): boolean;
   isDestroyed(): boolean;
@@ -133,7 +134,6 @@ export interface ArmoryWindowController {
   show(lease: PasteTargetLease | null): Promise<ArmoryPlacementResult>;
   hide(): void;
   minimize(): void;
-  restore(): void;
   isVisible(): boolean;
   /** True while the HUD owns keyboard focus (a dismissal hands it back). */
   isFocused(): boolean;
@@ -181,10 +181,13 @@ export function createArmoryWindowController(
     },
     async show(lease) {
       const settings = await options.getSettings();
+      const current = ensureWindow();
+      // Windows restore() also shows the window, so wait until settings are
+      // ready and keep restoration, placement and showing synchronous.
+      if (current.isMinimized()) current.restore();
       const { displays, fallbackDisplayId } = options.getDisplays(lease);
       const display = selectLeaseDisplay(lease, displays, fallbackDisplayId);
       const placement = resolveArmoryPlacement(settings, lease, display);
-      const current = ensureWindow();
       current.setBounds(placement.bounds);
       current.setOpacity(1);
       current.show();
@@ -193,7 +196,6 @@ export function createArmoryWindowController(
     },
     hide,
     minimize: () => live()?.minimize(),
-    restore: () => live()?.restore(),
     isVisible: () => Boolean(live()?.isVisible()),
     isFocused: () => Boolean(live()?.isFocused()),
     dispose() {

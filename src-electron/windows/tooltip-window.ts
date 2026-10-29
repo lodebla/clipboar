@@ -126,6 +126,7 @@ export interface TooltipWindowHandle {
   hide(): void;
   minimize(): void;
   restore(): void;
+  isMinimized(): boolean;
   isVisible(): boolean;
   isFocused(): boolean;
   isDestroyed(): boolean;
@@ -159,7 +160,6 @@ export interface TooltipWindowController {
   setPreviewOpen(open: boolean): Promise<void>;
   hide(): void;
   minimize(): void;
-  restore(): void;
   isVisible(): boolean;
   /** True while the Tooltip owns keyboard focus (a dismissal hands it back). */
   isFocused(): boolean;
@@ -276,6 +276,10 @@ export function createTooltipWindowController(
     async show(lease) {
       flushBoundsSave();
       const settings = await options.getSettings();
+      const current = ensureWindow();
+      // Windows restore() also shows the window, so wait until settings are
+      // ready and keep restoration, placement and showing synchronous.
+      if (current.isMinimized()) current.restore();
       const { displays, fallbackDisplayId } = options.getDisplays(lease);
       const bounds = resolveTooltipBounds(
         lease,
@@ -283,7 +287,6 @@ export function createTooltipWindowController(
         displays,
         fallbackDisplayId,
       );
-      const current = ensureWindow();
       activeLease = lease;
       appliedBounds = bounds;
       current.setBounds(bounds);
@@ -328,7 +331,6 @@ export function createTooltipWindowController(
     },
     hide,
     minimize: () => live()?.minimize(),
-    restore: () => live()?.restore(),
     isVisible: () => Boolean(live()?.isVisible()),
     isFocused: () => Boolean(live()?.isFocused()),
     dispose() {

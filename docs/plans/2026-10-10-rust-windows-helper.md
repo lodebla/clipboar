@@ -131,7 +131,7 @@ native/win-helper/
 
 Today `dismissOverlay` (`app-runtime.ts`) restores focus only through the lease (`paste-runtime-composition.ts` `restoreFocus`). With no lease (opened while the helper was starting, or the helper unavailable), focus stays on nothing after Esc.
 
-Fallback: when the overlay had focus and there is no lease, call `window.minimize()` before `hide()` (then `restore()` while hidden so the next `show()` is normal). Windows then activates the next window in Z-order, usually the previous app. Verify on Windows that:
+Fallback: when the overlay had focus and there is no lease, call `window.minimize()` before `hide()` and leave it minimized and hidden. Restore only on the next explicit open, after settings are ready and before computing placement and showing; Windows `restore()` shows/reactivates even a hidden window. Windows then activates the next window in Z-order on dismissal, usually the previous app. Verify on Windows that:
 - it never flashes the taskbar or animates (`skipTaskbar` windows);
 - it does nothing when the user dismissed by clicking another window (the blur path must not use it).
 

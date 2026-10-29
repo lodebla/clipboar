@@ -121,6 +121,7 @@ class FakeWindow implements TooltipWindowHandle {
   visible = false;
   focused = false;
   destroyed = false;
+  minimized = false;
   readonly listeners = new Map<string, Array<() => void>>();
   setBounds = vi.fn((bounds: DesktopRectangle) => {
     this.bounds = { ...bounds };
@@ -136,8 +137,16 @@ class FakeWindow implements TooltipWindowHandle {
     this.visible = false;
     this.focused = false;
   });
-  minimize = vi.fn();
-  restore = vi.fn();
+  minimize = vi.fn(() => {
+    this.minimized = true;
+    this.focused = false;
+  });
+  restore = vi.fn(() => {
+    this.minimized = false;
+    this.visible = true;
+    this.focused = true;
+  });
+  isMinimized = () => this.minimized;
   isVisible = () => this.visible;
   isFocused = () => this.focused;
   isDestroyed = () => this.destroyed;
@@ -215,6 +224,39 @@ describe("tooltip window controller", () => {
 
     await controller.show(lease);
     expect(createWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores a hidden minimized window only when ready to position and show it", async () => {
+    const window = new FakeWindow();
+    window.minimize();
+    const controller = createTooltipWindowController({
+      createWindow: () => window,
+      getDisplays: () => {
+        expect(window.isMinimized()).toBe(false);
+        return { displays };
+      },
+      getSettings: async () => settings(),
+      saveBounds: async () => undefined,
+    });
+    const showing = controller.show(lease);
+
+    expect(window.isVisible()).toBe(false);
+    expect(window.isMinimized()).toBe(true);
+    expect(window.restore).not.toHaveBeenCalled();
+    await showing;
+
+    expect(window.restore).toHaveBeenCalledOnce();
+    expect(window.restore.mock.invocationCallOrder[0]).toBeLessThan(
+      window.setBounds.mock.invocationCallOrder[0]!,
+    );
+    expect(window.setBounds.mock.invocationCallOrder[0]).toBeLessThan(
+      window.show.mock.invocationCallOrder[0]!,
+    );
+    expect(window.isVisible()).toBe(true);
+    expect(window.isMinimized()).toBe(false);
+
+    await controller.show(lease);
+    expect(window.restore).toHaveBeenCalledOnce();
   });
 
   it("keeps the drag source visible through an external blur", async () => {

@@ -1668,11 +1668,11 @@ function createRuntimeServices(): RuntimeServices {
     const hadFocus = window.isFocused();
     const handBackWithoutLease =
       hadFocus && !services.pasteRuntime?.coordinator.leaseFor(surface);
+    // Keep the fallback minimized and hidden: restore() would show it again.
     if (handBackWithoutLease) window.minimize();
     window.hide();
-    // Clear the minimized state while hidden so the next show is normal.
-    if (handBackWithoutLease) window.restore();
-    else if (hadFocus) await services.pasteRuntime?.restoreFocus(surface);
+    if (hadFocus && !handBackWithoutLease)
+      await services.pasteRuntime?.restoreFocus(surface);
   };
   services.overlayController = {
     hideTooltip: () => dismissOverlay("tooltip"),

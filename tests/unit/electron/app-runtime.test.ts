@@ -756,6 +756,11 @@ describe.each([
     window.restore.mockImplementation(() => {
       order.push(visible ? "restore-visible" : "restore-hidden");
       minimized = false;
+      visible = true;
+      focused = true;
+    });
+    window.setBounds.mockImplementation(() => {
+      order.push("position");
     });
     const open = () =>
       surface === "tooltip" ? runtime.openTooltip() : runtime.openArmory();
@@ -786,20 +791,23 @@ describe.each([
   }
 
   it.each(["renderer", "shortcut"] as const)(
-    "returns focus without a lease on %s dismissal and resets the hidden window",
+    "returns focus without a lease on %s dismissal and restores only on explicit reopen",
     async (entry) => {
       const overlay = await startOverlay(false);
       try {
         if (entry === "renderer") await overlay.dismiss();
         else await overlay.runtime.toggleOverlay(surface);
 
-        expect(overlay.order).toEqual(["minimize", "hide", "restore-hidden"]);
+        expect(overlay.order).toEqual(["minimize", "hide"]);
         expect(overlay.window.isVisible()).toBe(false);
-        expect(overlay.window.isMinimized()).toBe(false);
+        expect(overlay.window.isMinimized()).toBe(true);
         expect(overlay.adapter.reactivate).not.toHaveBeenCalled();
+        expect(overlay.window.restore).not.toHaveBeenCalled();
 
         await overlay.open();
-        expect(overlay.order).toEqual(["minimize", "hide", "restore-hidden", "show-normal"]);
+        expect(overlay.order).toEqual(["minimize", "hide", "restore-hidden", "position", "show-normal"]);
+        expect(overlay.window.isVisible()).toBe(true);
+        expect(overlay.window.isMinimized()).toBe(false);
       } finally {
         await overlay.runtime.stop();
       }

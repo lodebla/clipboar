@@ -114,6 +114,7 @@ class FakeWindow implements ArmoryWindowHandle {
   visible = false;
   focused = false;
   destroyed = false;
+  minimized = false;
   bounds: DesktopRectangle | undefined;
   opacity = 1;
   private blurListener: (() => void) | undefined;
@@ -132,8 +133,16 @@ class FakeWindow implements ArmoryWindowHandle {
   hide = vi.fn(() => {
     this.visible = false;
   });
-  minimize = vi.fn();
-  restore = vi.fn();
+  minimize = vi.fn(() => {
+    this.minimized = true;
+    this.focused = false;
+  });
+  restore = vi.fn(() => {
+    this.minimized = false;
+    this.visible = true;
+    this.focused = true;
+  });
+  isMinimized = () => this.minimized;
   isVisible = () => this.visible;
   isFocused = () => this.focused;
   isDestroyed = () => this.destroyed;
@@ -169,6 +178,38 @@ describe("armory window controller", () => {
     window.blur();
     expect(controller.isVisible()).toBe(false);
     expect(onHidden).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores a hidden minimized window only when ready to position and show it", async () => {
+    const window = new FakeWindow();
+    window.minimize();
+    const controller = createArmoryWindowController({
+      createWindow: () => window,
+      getDisplays: () => {
+        expect(window.isMinimized()).toBe(false);
+        return { displays: [display] };
+      },
+      getSettings: async () => bottom,
+    });
+    const showing = controller.show(lease);
+
+    expect(window.isVisible()).toBe(false);
+    expect(window.isMinimized()).toBe(true);
+    expect(window.restore).not.toHaveBeenCalled();
+    await showing;
+
+    expect(window.restore).toHaveBeenCalledOnce();
+    expect(window.restore.mock.invocationCallOrder[0]).toBeLessThan(
+      window.setBounds.mock.invocationCallOrder[0]!,
+    );
+    expect(window.setBounds.mock.invocationCallOrder[0]).toBeLessThan(
+      window.show.mock.invocationCallOrder[0]!,
+    );
+    expect(window.isVisible()).toBe(true);
+    expect(window.isMinimized()).toBe(false);
+
+    await controller.show(lease);
+    expect(window.restore).toHaveBeenCalledOnce();
   });
 
   it("hides fully transparent and reopens opaque before showing", async () => {

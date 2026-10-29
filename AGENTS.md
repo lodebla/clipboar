@@ -89,7 +89,7 @@ When creating a new build, update the version number using `npm run version:patc
 | `tests/windows/helper-startup-bench.test.ts`                    | Startup benchmark percentiles and localized tasklist working-set parsing |
 | `tests/unit/electron/win-helper-path.test.ts`                   | Environment override, dev/packaged resolution, missing/non-file helper |
 | `tests/unit/electron/desktop-endpoint.test.ts`                  | DPAPI helper mode/base64 I/O, missing/blocked/broken-pipe failures and non-Windows secret copies |
-| `tests/unit/electron/app-runtime.test.ts`                       | Runtime lifecycle/IPC plus focused dismissal with/without a lease, hidden restore and no blur hand-back |
+| `tests/unit/electron/app-runtime.test.ts`                       | Runtime lifecycle/IPC plus focused dismissal with/without a lease, restore on explicit reopen and no blur hand-back |
 | `tests/unit/electron/native-host-registration.test.ts`          | Host registration ids, per-browser plan, HELLO probe, probe-gated legacy replacement |
 | `tests/unit/electron/first-run.test.ts`                         | First-run profile creation (encrypted + recovery key, plain), onboarding state |
 | `tests/unit/electron/profile-migration.test.ts`                 | Legacy history import once, timestamped backup, failures keep the file |
