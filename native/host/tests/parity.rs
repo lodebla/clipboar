@@ -502,6 +502,61 @@ fn valid_json_beyond_serde_default_nesting_limit_remains_valid() {
     assert_eq!(json::bytes(&parsed), wire.as_bytes());
 }
 #[test]
+fn json_at_the_nesting_limit_can_be_normalized_serialized_and_dropped() {
+    let wire = format!("{}0.0{}", "[".repeat(512), "]".repeat(512));
+    let parsed = json::parse(wire.as_bytes()).unwrap();
+    let expected = format!("{}0{}", "[".repeat(512), "]".repeat(512));
+    assert_eq!(json::bytes(&parsed), expected.as_bytes());
+}
+
+#[test]
+fn excessive_json_nesting_is_rejected_before_recursive_value_operations() {
+    let wire = format!("{}0{}", "[".repeat(513), "]".repeat(513));
+    let mut frame = (wire.len() as u32).to_le_bytes().to_vec();
+    frame.extend_from_slice(wire.as_bytes());
+    frame.extend(from_hex(fixtures()["helloFrameHex"].as_str().unwrap()));
+    let mut reader = FrameReader::new(Cursor::new(frame), MAX_FRAME);
+    assert_eq!(reader.next_frame().unwrap(), Some(Err("INVALID_MESSAGE")));
+    assert_eq!(
+        reader.next_frame().unwrap().unwrap().unwrap()["type"],
+        "HELLO"
+    );
+}
+
+#[test]
+fn excessive_object_nesting_and_deep_invalid_utf8_are_rejected_safely() {
+    let object = format!("{}0{}", r#"{"a":"#.repeat(513), "}".repeat(513));
+    assert_eq!(
+        json::parse(object.as_bytes()),
+        Err(json::ParseError::NestingTooDeep)
+    );
+    let mut invalid_utf8 = "[".repeat(513).into_bytes();
+    invalid_utf8.extend_from_slice(b"\"\xFF\"");
+    invalid_utf8.extend_from_slice("]".repeat(513).as_bytes());
+    assert_eq!(
+        json::parse(&invalid_utf8),
+        Err(json::ParseError::MalformedJson)
+    );
+}
+
+#[test]
+fn json_depth_scan_ignores_brackets_and_escaped_quotes_inside_strings() {
+    let literal = format!("{}{}", r#"\"["#.repeat(600), r#"\\{}"#.repeat(600));
+    let wire = format!(r#"["{literal}"]"#);
+    let parsed = json::parse(wire.as_bytes()).unwrap();
+    assert_eq!(json::bytes(&parsed), wire.as_bytes());
+}
+
+#[test]
+fn malformed_deep_json_still_reports_malformed_json() {
+    let wire = "[".repeat(200_000);
+    let mut frame = (wire.len() as u32).to_le_bytes().to_vec();
+    frame.extend_from_slice(wire.as_bytes());
+    let mut reader = FrameReader::new(Cursor::new(frame), MAX_FRAME);
+    assert_eq!(reader.next_frame().unwrap(), Some(Err("MALFORMED_JSON")));
+}
+
+#[test]
 fn live_pid_keeps_an_old_admission_lock_and_times_out_without_stealing() {
     let temp = Temp::new();
     fs::create_dir(temp.0.join("mailbox")).unwrap();

@@ -267,4 +267,43 @@ describe("native host framed process", () => {
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
   });
+
+  it.each(["frame", "chunked transfer"])("rejects deeply nested JSON in a %s and keeps serving", async (encoding) => {
+    const host = await createNativeHostClient(join(root, "no-desktop"), { hello: false });
+    try {
+      const depth = 200_000;
+      const body = Buffer.from(`${"[".repeat(depth)}${"]".repeat(depth)}`);
+      let frames: Buffer[];
+      if (encoding === "frame") {
+        const header = Buffer.alloc(4);
+        header.writeUInt32LE(body.length, 0);
+        frames = [Buffer.concat([header, body])];
+      } else {
+        const middle = Math.floor(body.length / 2);
+        frames = [body.subarray(0, middle), body.subarray(middle)].map((part, index) => encodeHostFrame({
+          protocolVersion: 1,
+          id: `chunk-deep-${index}`,
+          type: "CHUNK",
+          chunk: { transferId: "transfer-deep", index, count: 2, data: part.toString("base64url") },
+        }));
+      }
+      const reply = host.waitFor(
+        (message) => message.type === "ERROR" && message.error?.code === "INVALID_MESSAGE",
+        "deeply nested invalid-message error",
+      );
+      await host.write(Buffer.concat(frames));
+      expect(await reply).toEqual({
+        protocolVersion: 1,
+        id: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+        type: "ERROR",
+        error: { code: "INVALID_MESSAGE", message: "Malformed message", retryable: false },
+      });
+      expect(await host.forward(hello("hello-0002"))).toMatchObject({
+        type: "STATUS",
+        replyTo: "hello-0002",
+      });
+    } finally {
+      await host.close();
+    }
+  });
 });

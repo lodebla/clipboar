@@ -4,6 +4,45 @@
 //! actual U+FDD0 is doubled. This encoding never crosses a wire/disk boundary.
 use serde_json::Value;
 const MARKER: char = '\u{FDD0}';
+// Bound every materialized Value: normalization, serialization, and Value::drop
+// recurse even though serde_stacker makes deserialization itself stack-safe.
+const MAX_NESTING_DEPTH: usize = 512;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ParseError {
+    MalformedJson,
+    NestingTooDeep,
+}
+
+fn exceeds_nesting_limit(bytes: &[u8]) -> bool {
+    let mut depth = 0_usize;
+    let mut string = false;
+    let mut escaped = false;
+    for byte in bytes {
+        if string {
+            if escaped {
+                escaped = false;
+            } else if *byte == b'\\' {
+                escaped = true;
+            } else if *byte == b'"' {
+                string = false;
+            }
+        } else {
+            match byte {
+                b'"' => string = true,
+                b'[' | b'{' => {
+                    depth += 1;
+                    if depth > MAX_NESTING_DEPTH {
+                        return true;
+                    }
+                }
+                b']' | b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    false
+}
 
 /// ECMAScript trim differs from Rust's Unicode White_Space (notably FEFF and 0085).
 pub fn nonempty(value: &str) -> bool {
@@ -267,24 +306,33 @@ fn protect_surrogates(bytes: &[u8]) -> Vec<u8> {
 }
 fn decode(bytes: &[u8]) -> serde_json::Result<Value> {
     use serde::Deserialize;
-    // Match JSON.parse's nesting support without exhausting the native thread stack.
+    // Support ordinary JSON beyond serde's default 128-level recursion limit.
     let mut decoder = serde_json::Deserializer::from_slice(bytes);
     decoder.disable_recursion_limit();
     let value = Value::deserialize(serde_stacker::Deserializer::new(&mut decoder))?;
     decoder.end()?;
     Ok(value)
 }
-pub fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
+pub fn parse(bytes: &[u8]) -> Result<Value, ParseError> {
+    if exceeds_nesting_limit(bytes) {
+        // IgnoredAny validates using serde_json's iterative skip parser without
+        // constructing a deep Value. Keep malformed JSON distinct from valid
+        // JSON that is rejected at the message-validation boundary.
+        let text = std::str::from_utf8(bytes).map_err(|_| ParseError::MalformedJson)?;
+        serde_json::from_str::<serde::de::IgnoredAny>(text)
+            .map_err(|_| ParseError::MalformedJson)?;
+        return Err(ParseError::NestingTooDeep);
+    }
     let protect =
         bytes.windows(2).any(|b| b == b"\\u") || bytes.windows(3).any(|b| b == b"\xEF\xB7\x90");
     let mut value = if protect {
-        decode(&protect_surrogates(bytes))?
+        decode(&protect_surrogates(bytes)).map_err(|_| ParseError::MalformedJson)?
     } else {
-        decode(bytes)?
+        decode(bytes).map_err(|_| ParseError::MalformedJson)?
     };
     normalize_numbers(&mut value);
     Ok(value)
 }
-pub fn parse_frame(bytes: &[u8]) -> serde_json::Result<Value> {
+pub fn parse_frame(bytes: &[u8]) -> Result<Value, ParseError> {
     parse(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes))
 }

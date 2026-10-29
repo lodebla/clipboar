@@ -198,7 +198,12 @@ impl Runtime {
         if kind == "CHUNK" {
             let transfer = message["chunk"]["transferId"].as_str().unwrap_or("");
             match self.assembler.accept(&message["chunk"]) {
-                Err(_) => self.error("TRANSFER_INVALID", false, Some(transfer)),
+                Err(protocol::ChunkError::InvalidTransfer) => {
+                    self.error("TRANSFER_INVALID", false, Some(transfer))
+                }
+                Err(protocol::ChunkError::InvalidMessage) => {
+                    self.error("INVALID_MESSAGE", false, None)
+                }
                 Ok(Some(value)) if value["type"] == "CHUNK" => {
                     self.error("TRANSFER_INVALID", false, Some(transfer))
                 }

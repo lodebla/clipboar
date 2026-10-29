@@ -8,9 +8,11 @@ use hmac::{Hmac, Mac};
 use rand::{RngCore, rngs::OsRng};
 use serde_json::{Value, json};
 use sha2::Sha256;
+#[cfg(unix)]
+use std::io::{Read, Write};
 use std::{
     collections::HashMap,
-    io::{self, Read, Write},
+    io,
     path::PathBuf,
     sync::{
         Arc, Mutex,
@@ -164,25 +166,87 @@ impl Socket {
     }
 }
 #[cfg(windows)]
-struct Socket(std::fs::File);
+struct Socket {
+    pipe: std::fs::File,
+    event: std::os::windows::io::OwnedHandle,
+}
 #[cfg(windows)]
 impl Socket {
     fn connect(endpoint: &str) -> io::Result<Self> {
-        use std::os::windows::ffi::OsStringExt;
+        use std::os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::FromRawHandle};
+        use windows_sys::Win32::{
+            Storage::FileSystem::FILE_FLAG_OVERLAPPED, System::Threading::CreateEventW,
+        };
         let path = std::ffi::OsString::from_wide(&crate::json::utf16(endpoint).collect::<Vec<_>>());
-        Ok(Self(
-            std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(path)?,
-        ))
+        let pipe = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(FILE_FLAG_OVERLAPPED)
+            .open(path)?;
+        let event = unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) };
+        if event.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self {
+            pipe,
+            event: unsafe { std::os::windows::io::OwnedHandle::from_raw_handle(event) },
+        })
+    }
+    fn complete_io(
+        &self,
+        timeout: Duration,
+        start: impl FnOnce(
+            windows_sys::Win32::Foundation::HANDLE,
+            *mut windows_sys::Win32::System::IO::OVERLAPPED,
+        ) -> windows_sys::Win32::Foundation::BOOL,
+    ) -> io::Result<usize> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::{
+            Foundation::{ERROR_IO_PENDING, WAIT_TIMEOUT},
+            System::{
+                IO::{CancelIoEx, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED},
+                Threading::ResetEvent,
+            },
+        };
+        let pipe = self.pipe.as_raw_handle();
+        let event = self.event.as_raw_handle();
+        if unsafe { ResetEvent(event) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut overlapped: OVERLAPPED = unsafe { std::mem::zeroed() };
+        overlapped.hEvent = event;
+        if start(pipe, &mut overlapped) == 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(ERROR_IO_PENDING as i32) {
+                return Err(error);
+            }
+        }
+        let mut transferred = 0;
+        let milliseconds = timeout.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32;
+        if unsafe { GetOverlappedResultEx(pipe, &overlapped, &mut transferred, milliseconds, 0) }
+            == 0
+        {
+            let error = io::Error::last_os_error();
+            // Cancellation is asynchronous. Drain completion before the caller's
+            // buffer, OVERLAPPED, or event can be freed or reused.
+            unsafe {
+                CancelIoEx(pipe, &overlapped);
+                GetOverlappedResult(pipe, &overlapped, &mut transferred, 1);
+            }
+            return Err(if error.raw_os_error() == Some(WAIT_TIMEOUT as i32) {
+                io::ErrorKind::TimedOut.into()
+            } else {
+                error
+            });
+        }
+        Ok(transferred as usize)
     }
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         use std::os::windows::io::AsRawHandle;
         let mut available = 0;
         let ok = unsafe {
             windows_sys::Win32::System::Pipes::PeekNamedPipe(
-                self.0.as_raw_handle(),
+                self.pipe.as_raw_handle(),
                 std::ptr::null_mut(),
                 0,
                 std::ptr::null_mut(),
@@ -198,10 +262,41 @@ impl Socket {
             return Err(io::ErrorKind::WouldBlock.into());
         }
         let count = buf.len().min(available as usize);
-        self.0.read(&mut buf[..count])
+        self.complete_io(Duration::from_millis(20), |pipe, overlapped| unsafe {
+            windows_sys::Win32::Storage::FileSystem::ReadFile(
+                pipe,
+                buf.as_mut_ptr(),
+                count as u32,
+                std::ptr::null_mut(),
+                overlapped,
+            )
+        })
     }
     fn write_all(&mut self, buf: &[u8]) -> io::Result<()> {
-        self.0.write_all(buf)
+        self.write_all_with_timeout(buf, Duration::from_secs(15))
+    }
+    fn write_all_with_timeout(&mut self, mut buf: &[u8], timeout: Duration) -> io::Result<()> {
+        let started = Instant::now();
+        while !buf.is_empty() {
+            let remaining = timeout
+                .checked_sub(started.elapsed())
+                .filter(|remaining| !remaining.is_zero())
+                .ok_or(io::ErrorKind::TimedOut)?;
+            let count = self.complete_io(remaining, |pipe, overlapped| unsafe {
+                windows_sys::Win32::Storage::FileSystem::WriteFile(
+                    pipe,
+                    buf.as_ptr(),
+                    buf.len().min(u32::MAX as usize) as u32,
+                    std::ptr::null_mut(),
+                    overlapped,
+                )
+            })?;
+            if count == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            buf = &buf[count..];
+        }
+        Ok(())
     }
 }
 struct Connection {
@@ -560,4 +655,71 @@ fn drop_connection(
         let _ = first.send(());
     }
     *retry = Instant::now() + Duration::from_secs(5);
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::os::windows::io::{AsRawHandle, FromRawHandle};
+    use windows_sys::Win32::{
+        Foundation::{ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE},
+        Storage::FileSystem::PIPE_ACCESS_DUPLEX,
+        System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT},
+    };
+
+    fn pipe_pair() -> (std::fs::File, Socket) {
+        let endpoint = format!(r"\\.\pipe\clipboard-host-test-{}", new_id());
+        let name: Vec<_> = endpoint.encode_utf16().chain(Some(0)).collect();
+        let handle = unsafe {
+            CreateNamedPipeW(
+                name.as_ptr(),
+                PIPE_ACCESS_DUPLEX,
+                PIPE_TYPE_BYTE | PIPE_WAIT,
+                1,
+                1024,
+                1024,
+                0,
+                std::ptr::null(),
+            )
+        };
+        assert_ne!(handle, INVALID_HANDLE_VALUE);
+        let server = unsafe { std::fs::File::from_raw_handle(handle) };
+        let client = Socket::connect(&endpoint).unwrap();
+        if unsafe { ConnectNamedPipe(server.as_raw_handle(), std::ptr::null_mut()) } == 0 {
+            assert_eq!(
+                io::Error::last_os_error().raw_os_error(),
+                Some(ERROR_PIPE_CONNECTED as i32)
+            );
+        }
+        (server, client)
+    }
+
+    #[test]
+    fn named_pipe_reads_and_writes_preserve_bytes() {
+        let (mut server, mut client) = pipe_pair();
+        client.write_all(b"request").unwrap();
+        let mut request = [0; 7];
+        server.read_exact(&mut request).unwrap();
+        assert_eq!(&request, b"request");
+        server.write_all(b"response").unwrap();
+        let mut response = [0; 8];
+        assert_eq!(client.read(&mut response).unwrap(), response.len());
+        assert_eq!(&response, b"response");
+    }
+
+    #[test]
+    fn stalled_named_pipe_write_times_out_and_releases_the_connection() {
+        let (mut server, mut client) = pipe_pair();
+        let started = Instant::now();
+        let result =
+            client.write_all_with_timeout(&vec![0; 1024 * 1024], Duration::from_millis(100));
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(2));
+        drop(client);
+        // A pending write must not retain the client handle after cancellation.
+        let mut received = Vec::new();
+        let result = server.read_to_end(&mut received);
+        assert!(result.is_ok() || result.unwrap_err().kind() == io::ErrorKind::BrokenPipe);
+    }
 }

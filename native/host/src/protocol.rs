@@ -585,9 +585,12 @@ impl<R: Read> FrameReader<R> {
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
             Err(e) => return Err(e),
         }
-        Ok(Some(
-            crate::json::parse_frame(&body).map_err(|_| "MALFORMED_JSON"),
-        ))
+        Ok(Some(crate::json::parse_frame(&body).map_err(
+            |error| match error {
+                crate::json::ParseError::MalformedJson => "MALFORMED_JSON",
+                crate::json::ParseError::NestingTooDeep => "INVALID_MESSAGE",
+            },
+        )))
     }
 }
 
@@ -606,7 +609,10 @@ pub fn split_message(value: &Value, mut id: impl FnMut() -> String) -> Option<Ve
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct InvalidTransfer;
+pub enum ChunkError {
+    InvalidTransfer,
+    InvalidMessage,
+}
 #[derive(Default)]
 pub struct ChunkAssembler {
     transfer_id: String,
@@ -615,8 +621,8 @@ pub struct ChunkAssembler {
     bytes: Vec<u8>,
 }
 impl ChunkAssembler {
-    pub fn accept(&mut self, c: &Value) -> Result<Option<Value>, InvalidTransfer> {
-        let index = c["index"].as_u64().ok_or(InvalidTransfer)?;
+    pub fn accept(&mut self, c: &Value) -> Result<Option<Value>, ChunkError> {
+        let index = c["index"].as_u64().ok_or(ChunkError::InvalidTransfer)?;
         if index == 0 {
             *self = Self::default();
         }
@@ -630,16 +636,22 @@ impl ChunkAssembler {
         };
         let Some(bytes) = bytes.filter(|b| self.bytes.len() + b.len() <= MAX_TRANSFER) else {
             *self = Self::default();
-            return Err(InvalidTransfer);
+            return Err(ChunkError::InvalidTransfer);
         };
-        self.transfer_id = c["transferId"].as_str().ok_or(InvalidTransfer)?.to_owned();
-        self.count = c["count"].as_u64().ok_or(InvalidTransfer)?;
+        self.transfer_id = c["transferId"]
+            .as_str()
+            .ok_or(ChunkError::InvalidTransfer)?
+            .to_owned();
+        self.count = c["count"].as_u64().ok_or(ChunkError::InvalidTransfer)?;
         self.next = index + 1;
         self.bytes.extend(bytes);
         if self.next < self.count {
             return Ok(None);
         }
-        let result = crate::json::parse_frame(&self.bytes).map_err(|_| InvalidTransfer);
+        let result = crate::json::parse_frame(&self.bytes).map_err(|error| match error {
+            crate::json::ParseError::MalformedJson => ChunkError::InvalidTransfer,
+            crate::json::ParseError::NestingTooDeep => ChunkError::InvalidMessage,
+        });
         *self = Self::default();
         result.map(Some)
     }
