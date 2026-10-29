@@ -399,7 +399,7 @@ describe("encrypted-profile plaintext and fingerprint gates", () => {
     const drain = await drainMailbox({
       profileRoot,
       decodeEnvelope: (bytes, id) =>
-        crypto.decodeMailbox("mailbox-operation", id, bytes),
+        crypto.decodeMailbox(bytes, "mailbox-operation", id),
       openSealed: (bytes) => crypto.openSealedMailbox(bytes),
       apply: async (operations) => {
         await reopened.applyOperations(operations);

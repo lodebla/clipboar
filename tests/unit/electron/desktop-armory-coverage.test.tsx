@@ -6,7 +6,7 @@ import { parseQuickArmorySessionResponse } from "../../../src-electron/ipc/valid
 import { buildQuickArmorySession } from "../../../src/shared/quick-armory";
 import { createElectronArmoryClient } from "../../../src-electron/renderer/electron-armory-client";
 import type { QuickArmoryEntry, QuickArmorySession } from "../../../src/shared/quick-armory";
-import type { ClipboardDesktopApi } from "../../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 import type { SharedSettings } from "../../../src/shared/desktop-settings";
 import { QuickArmoryCard } from "../../../src-bex/quick-armory/Card";
 
@@ -124,7 +124,7 @@ describe("desktop Armory category, media and sync feedback", () => {
     expect(container.querySelector('[data-offset="-1"] .quick-armory-card__type')?.textContent).toBe("Testo");
     expect(container.querySelector('[data-offset="1"] .quick-armory-card__type')?.textContent).toBe("Link");
     expect(container.querySelector(".link-visual__title")?.textContent).toBe("Example preview");
-    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
     await flush();
     expect(container.querySelector('[data-offset="1"] .quick-armory-card__type')?.textContent).toBe("Codice");
     expect(desktop.getThumbnail).toHaveBeenCalledWith("image");

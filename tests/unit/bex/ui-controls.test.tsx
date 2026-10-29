@@ -54,10 +54,10 @@ describe("SegmentedControl", () => {
     expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1]);
 
     radios[0]!.focus();
-    await act(async () => key(radios[0]!, "ArrowRight"));
+    await act(async () => { key(radios[0]!, "ArrowRight"); });
     expect(onChange).toHaveBeenLastCalledWith("absolute", radios[1]);
     expect(document.activeElement).toBe(radios[1]);
-    await act(async () => key(radios[1]!, "Home"));
+    await act(async () => { key(radios[1]!, "Home"); });
     expect(onChange).toHaveBeenLastCalledWith("relative", radios[0]);
     expect(document.activeElement).toBe(radios[0]);
   });
@@ -91,7 +91,7 @@ describe("Select", () => {
     expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
 
-    await act(async () => key(trigger, "ArrowDown"));
+    await act(async () => { key(trigger, "ArrowDown"); });
     await settle();
     const listbox = document.querySelector<HTMLElement>('[role="listbox"][aria-label="Filtro fissaggio"]')!;
     expect(listbox).not.toBeNull();
@@ -101,12 +101,12 @@ describe("Select", () => {
     );
     expect(document.activeElement).toBe(listbox);
 
-    await act(async () => key(listbox, "n"));
+    await act(async () => { key(listbox, "n"); });
     const active = listbox.querySelector(`[id="${listbox.getAttribute("aria-activedescendant")}"]`);
     expect(onChange).not.toHaveBeenCalled();
     expect(active?.textContent).toContain("Clip senza fissaggio");
 
-    await act(async () => key(listbox, "Enter"));
+    await act(async () => { key(listbox, "Enter"); });
     expect(onChange).toHaveBeenCalledWith("unpinned", trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
@@ -118,7 +118,7 @@ describe("Select", () => {
     await settle();
     const listbox = document.querySelector<HTMLElement>('[role="listbox"][aria-label="Filtro fissaggio"]')!;
 
-    await act(async () => key(listbox, "Escape"));
+    await act(async () => { key(listbox, "Escape"); });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
 

@@ -1,12 +1,13 @@
 import { defineConfig } from "vitest/config";
-import vue from "@vitejs/plugin-vue";
 import { resolve } from "path";
 
 export default defineConfig({
-  plugins: [vue()],
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
   resolve: {
     alias: {
       src: resolve(__dirname, "src"),
+      "react/jsx-runtime": "preact/jsx-runtime",
+      "react/jsx-dev-runtime": "preact/jsx-dev-runtime",
     },
   },
   test: {

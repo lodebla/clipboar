@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   createSettingsWindowController,
   type SettingsWindowHandle,
@@ -6,11 +6,12 @@ import {
 
 interface FakeSettingsWindow extends SettingsWindowHandle {
   emit(event: "closed" | "ready-to-show"): void;
-  isShown: ReturnType<typeof vi.fn>;
-  show: ReturnType<typeof vi.fn>;
-  focus: ReturnType<typeof vi.fn>;
-  restore: ReturnType<typeof vi.fn>;
-  destroy: ReturnType<typeof vi.fn>;
+  isMinimized: Mock<() => boolean>;
+  isShown: Mock<() => boolean>;
+  show: Mock<() => void>;
+  focus: Mock<() => void>;
+  restore: Mock<() => void>;
+  destroy: Mock<() => void>;
 }
 
 function createFakeWindow(): FakeSettingsWindow {
@@ -29,18 +30,18 @@ function createFakeWindow(): FakeSettingsWindow {
       if (event === "closed") destroyed = true;
       listener?.();
     },
-    show: vi.fn(() => {
+    show: vi.fn<() => void>(() => {
       shown = true;
     }),
-    focus: vi.fn(),
-    restore: vi.fn(() => {
+    focus: vi.fn<() => void>(),
+    restore: vi.fn<() => void>(() => {
       minimized = false;
       shown = true;
     }),
-    isMinimized: vi.fn(() => minimized),
+    isMinimized: vi.fn<() => boolean>(() => minimized),
     isDestroyed: vi.fn(() => destroyed),
-    isShown: vi.fn(() => shown),
-    destroy: vi.fn(() => {
+    isShown: vi.fn<() => boolean>(() => shown),
+    destroy: vi.fn<() => void>(() => {
       destroyed = true;
     }),
   };

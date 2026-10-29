@@ -1092,7 +1092,7 @@ describe("disk-backed passphrase rotation and full mailbox identity (RED addendu
       manifestBefore.committedGeneration,
     );
     const slotAfter = manifestAfter.wrappingSlots.find(
-      ({ kind }) => kind === "passphrase",
+      ({ kind }: CryptoProfileMetadata["wrappingSlots"][number]) => kind === "passphrase",
     );
     if (!slotAfter) throw new Error("passphrase slot missing");
     expect(slotAfter.id).not.toBe(slotBefore.id);
@@ -1204,7 +1204,7 @@ describe("disk-backed passphrase rotation and full mailbox identity (RED addendu
       await readFile(join(root, "manifest.json"), "utf8"),
     );
     const slotAfter = manifestAfter.wrappingSlots.find(
-      ({ kind }) => kind === "passphrase",
+      ({ kind }: CryptoProfileMetadata["wrappingSlots"][number]) => kind === "passphrase",
     );
     if (!slotAfter) throw new Error("passphrase slot missing");
     expect(slotAfter.id).not.toBe(slotBefore.id);

@@ -36,7 +36,7 @@ test("settings page loads and shows theme options", async () => {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1000);
 
-  const settingsBtn = page.locator('button:has-text("Settings")');
+  const settingsBtn = page.getByRole("button", { name: "Impostazioni", exact: true });
   await expect(settingsBtn).toBeVisible({ timeout: 5000 });
   await settingsBtn.click();
   await page.waitForTimeout(1000);
@@ -61,7 +61,7 @@ test("settings page loads and shows theme options", async () => {
 test("Quick Clips mode and chronological limit persist through Settings", async () => {
   const page = await ctx.context.newPage();
   await page.goto(getPopupUrl(ctx.extensionId));
-  await page.locator('button:has-text("Settings")').click();
+  await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
   await expect(page.getByTestId("quick-clips-mode")).toBeVisible();
 
   const configurations = [
@@ -106,7 +106,7 @@ test("Quick Clips mode and chronological limit persist through Settings", async 
 test("shared display preferences persist through browser Settings", async () => {
   const page = await ctx.context.newPage();
   await page.goto(getPopupUrl(ctx.extensionId));
-  await page.locator('button:has-text("Settings")').click();
+  await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
 
   const dateFormat = page.getByTestId("date-format");
   const armorySize = page.getByTestId("armory-size");
@@ -172,12 +172,14 @@ test("settings toggles render a visible thumb", async () => {
   const page = await ctx.context.newPage();
   await page.goto(getPopupUrl(ctx.extensionId));
   await page.waitForLoadState("networkidle");
-  await page.locator('button:has-text("Settings")').click();
+  await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
 
   const toggle = page.locator(".settings-toggle").first();
   await expect(toggle).toBeVisible();
-  const thumb = await toggle.locator(".q-toggle__thumb").evaluate((element) => {
-    const style = getComputedStyle(element, "::after");
+  const thumb = await toggle.getByRole("checkbox").evaluate((input) => {
+    const element = input.nextElementSibling?.firstElementChild;
+    if (!element) throw new Error("Toggle thumb is missing");
+    const style = getComputedStyle(element);
     return {
       display: style.display,
       width: parseFloat(style.width),
@@ -198,7 +200,7 @@ test("theme switch applies correct class to document element", async () => {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1000);
 
-  const settingsBtn = page.locator('button:has-text("Settings")');
+  const settingsBtn = page.getByRole("button", { name: "Impostazioni", exact: true });
   await settingsBtn.click();
   await page.waitForTimeout(1000);
 

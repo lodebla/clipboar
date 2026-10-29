@@ -1,41 +1,26 @@
-import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import SetupProgress from "../../../src/components/SetupProgress.vue";
-import ShortcutKeycaps from "../../../src/components/ShortcutKeycaps.vue";
+import SetupProgress from "../../../src/components/SetupProgress";
+import ShortcutKeycaps from "../../../src/components/ShortcutKeycaps";
 import { acceleratorKeyLabels } from "../../../src/components/shortcut-labels";
+import { query, queryAll, renderComponent, text } from "../preact-dom";
+
 describe("shared setup controls", () => {
   it("announces progress and marks exactly one current step", async () => {
-    const wrapper = mount(SetupProgress, {
-      props: {
-        current: 1,
-        total: 5,
-        label: "Configurazione",
-        testId: "onboarding-stepper",
-      },
+    const { container, rerender } = renderComponent(SetupProgress, {
+      current: 1, total: 5, label: "Configurazione", testId: "onboarding-stepper",
     });
-    expect(
-      wrapper.get('[role="progressbar"]').attributes("aria-valuenow"),
-    ).toBe("1");
-    await wrapper.setProps({ current: 3 });
-    expect(wrapper.findAll('[aria-current="step"]')).toHaveLength(1);
-    expect(wrapper.findAll(".active")).toHaveLength(3);
+    expect(query(container, '[role="progressbar"]').getAttribute("aria-valuenow")).toBe("1");
+    await rerender({ current: 3 });
+    expect(queryAll(container, '[aria-current="step"]')).toHaveLength(1);
+    expect(queryAll(container, ".active")).toHaveLength(3);
   });
+
   it("uses reusable Italian accelerator labels and separate keycaps", () => {
-    expect(acceleratorKeyLabels("CommandOrControl+Shift+Up")).toEqual([
-      "Ctrl",
-      "Maiusc",
-      "↑",
-    ]);
-    const wrapper = mount(ShortcutKeycaps, {
-      props: { accelerator: "CommandOrControl+Shift+V" },
+    expect(acceleratorKeyLabels("CommandOrControl+Shift+Up")).toEqual(["Ctrl", "Maiusc", "↑"]);
+    const { container } = renderComponent(ShortcutKeycaps, {
+      accelerator: "CommandOrControl+Shift+V",
     });
-    expect(wrapper.findAll("kbd").map((key) => key.text())).toEqual([
-      "Ctrl",
-      "Maiusc",
-      "V",
-    ]);
-    expect(wrapper.get(".keycaps").attributes("aria-label")).toBe(
-      "Ctrl + Maiusc + V",
-    );
+    expect(queryAll(container, "kbd").map(text)).toEqual(["Ctrl", "Maiusc", "V"]);
+    expect(query(container, ".keycaps").getAttribute("aria-label")).toBe("Ctrl + Maiusc + V");
   });
 });

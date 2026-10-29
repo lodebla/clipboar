@@ -26,7 +26,7 @@ import type {
   SurfaceClient,
   SurfaceInvalidation,
 } from "../../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 
 type Kind = "bex" | "electron";
 
@@ -280,11 +280,11 @@ document.body.appendChild(container);
 
 function createActions(overrides: Partial<HistoryActions> = {}): HistoryActions {
   return {
-    paste: vi.fn(async () => "handled"),
-    copy: vi.fn(async () => "handled"),
-    copyMany: vi.fn(async () => "handled"),
-    pasteMany: vi.fn(async () => "handled"),
-    openLink: vi.fn(async () => "handled"),
+    paste: vi.fn<HistoryActions["paste"]>(async () => "handled"),
+    copy: vi.fn<HistoryActions["copy"]>(async () => "handled"),
+    copyMany: vi.fn<HistoryActions["copyMany"]>(async () => "handled"),
+    pasteMany: vi.fn<HistoryActions["pasteMany"]>(async () => "handled"),
+    openLink: vi.fn<HistoryActions["openLink"]>(async () => "handled"),
     ...overrides,
   };
 }
@@ -390,7 +390,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   });
 
   it("routes a fast ArrowDown+Enter from the search field before any re-render", async () => {
-    const paste = vi.fn(async () => "handled" as const);
+    const paste = vi.fn<HistoryActions["paste"]>(async () => "handled");
     await renderLoaded(kind, { actions: createActions({ paste }) });
     const search = container.querySelector<HTMLInputElement>(
       'input[aria-label="Cerca nella cronologia degli appunti"]',
@@ -452,7 +452,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   });
 
   it("passes a summary item to the surface action without resolving its payload", async () => {
-    const paste = vi.fn(async () => "handled" as const);
+    const paste = vi.fn<HistoryActions["paste"]>(async () => "handled");
     const { fixture } = await renderLoaded(kind, { actions: createActions({ paste }) });
     await click('[data-item-id="clip-2"] [aria-label="Incolla"]');
     await vi.waitFor(() => expect(paste).toHaveBeenCalledTimes(1));
@@ -488,7 +488,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   it("copies a selected bulk set once while that copy is in flight", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const copyMany = vi.fn(async () => {
+    const copyMany = vi.fn<HistoryActions["copyMany"]>(async () => {
       await gate;
       return "handled" as const;
     });

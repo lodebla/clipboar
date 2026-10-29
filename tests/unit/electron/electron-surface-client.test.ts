@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElectronSurfaceClient } from "../../../src-electron/renderer/electron-surface-client";
 import type { SurfaceInvalidation } from "../../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 
 type EventMethod =
   | "onHistoryInvalidated"

@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * Desktop (Electron) E2E suite. Runs the built Quasar Electron app with the
+ * Desktop (Electron) E2E suite. Runs the built Vite/esbuild Electron app with the
  * E2E harness enabled (`CLIPBOARD_DESKTOP_E2E=1`), an isolated userData
  * directory per test, and a deterministic fake paste target so Windows
  * overlay/paste behavior is exercised from Linux. Electron tests share the

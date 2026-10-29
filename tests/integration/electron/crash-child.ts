@@ -141,7 +141,7 @@ async function main(): Promise<void> {
       profileRoot: root,
       batchSize: 1,
       decodeEnvelope: (bytes, id) =>
-        crypto.decodeMailbox("mailbox-operation", id, bytes),
+        crypto.decodeMailbox(bytes, "mailbox-operation", id),
       openSealed: (bytes) => crypto.openSealedMailbox(bytes),
       apply: async (batch) => {
         await repository.applyOperations(batch);

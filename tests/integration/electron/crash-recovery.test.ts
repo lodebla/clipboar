@@ -247,7 +247,7 @@ describe("real SIGKILL desktop recovery", () => {
           profileRoot: root,
           batchSize: 1,
           decodeEnvelope: (bytes, id) =>
-            unlocked.decodeMailbox("mailbox-operation", id, bytes),
+            unlocked.decodeMailbox(bytes, "mailbox-operation", id),
           openSealed: (bytes) => unlocked.openSealedMailbox(bytes),
           apply: async (operations) => {
             await repository.applyOperations(operations);

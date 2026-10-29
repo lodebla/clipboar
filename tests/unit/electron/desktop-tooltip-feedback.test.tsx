@@ -3,7 +3,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { DesktopTooltipShell } from "../../../src-electron/renderer/DesktopTooltipShell";
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSurfaceSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
-import type { ClipboardDesktopApi } from "../../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 import type { OverlayState } from "../../../src/shared/desktop-overlay";
 
 
@@ -22,11 +22,12 @@ function deferred<T>() {
 function desktop() {
   const overlayListeners = new Set<(event: { state: OverlayState }) => void>();
   const api = {
-    getSharedSettings: vi.fn(async () => ({
+    getSharedSettings: vi.fn<ClipboardDesktopApi["getSharedSettings"]>(async () => ({
       historyLimit: 100, retentionDays: 30, tooltipDensity: "compact",
       themeName: "midnight", categoryRules: [], armoryMode: "chronological",
       armoryHistoryLimit: 5, armorySize: "standard", dateFormat: "relative",
       showAbsoluteDateInDetail: true, linkPreviews: false,
+      ocrEnabled: true, colorCategory: false, multiPasteSeparator: "newline",
     })),
     queryHistory: vi.fn(async () => ({
       success: true,
@@ -342,6 +343,7 @@ describe("desktop tooltip feedback", () => {
     expect(api.copyItems).toHaveBeenCalledWith({
       itemIds: ["clip-1", "clip-2"],
       source: "tooltip",
+      separator: "newline",
     });
   });
   it("shows no-target paste feedback in the visible Tooltip", async () => {

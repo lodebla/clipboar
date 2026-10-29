@@ -12,8 +12,13 @@ import {
 import { surfaceMayInvoke } from "../../src-electron/runtime/app-runtime";
 import { MAX_DERIVED_IMAGE_CHARS } from "../../src/shared/derived-image";
 
+type FixtureIpcHandler = (event: unknown, payload: unknown) => Promise<unknown>;
+
 const electron = vi.hoisted(() => ({
-  ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+  ipcMain: {
+    handle: vi.fn<(channel: string, handler: FixtureIpcHandler) => void>(),
+    removeHandler: vi.fn(),
+  },
 }));
 vi.mock("electron", () => electron);
 
@@ -138,10 +143,7 @@ function validRequest(channel: string): Record<string, unknown> {
   return {};
 }
 
-let handlers: Map<
-  string,
-  (event: unknown, payload: unknown) => Promise<unknown>
->;
+let handlers: Map<string, FixtureIpcHandler>;
 let calls: Mock;
 beforeEach(() => {
   electron.ipcMain.handle.mockReset();

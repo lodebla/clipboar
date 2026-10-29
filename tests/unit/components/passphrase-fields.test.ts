@@ -1,34 +1,36 @@
-import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import PassphraseFields from "../../../src/components/PassphraseFields.vue";
+import PassphraseFields from "../../../src/components/PassphraseFields";
+import { act } from "preact/test-utils";
+import { click, query, queryAll, renderComponent, text } from "../preact-dom";
 
 describe("passphrase fields", () => {
   it("reveals policy issues only after touch and explains mismatch", async () => {
-    const wrapper = mount(PassphraseFields, {
-      props: { modelValue: "", repeat: "", prefix: "test" },
+    const { container, rerender } = renderComponent(PassphraseFields, {
+      modelValue: "", repeat: "", prefix: "test",
     });
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    await wrapper.get("input").trigger("blur");
-    expect(wrapper.get('[role="alert"]').text()).toBeTruthy();
-    await wrapper.setProps({ modelValue: "password123", repeat: "different" });
-    await wrapper.findAll("input")[1]!.trigger("blur");
-    expect(wrapper.text()).toContain("Le passphrase non corrispondono.");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => {
+      const field = query<HTMLInputElement>(container, "input");
+      field.focus();
+      field.blur();
+    });
+    expect(text(query(container, '[role="alert"]'))).toBeTruthy();
+    await rerender({ modelValue: "password123", repeat: "different" });
+    await act(async () => {
+      const field = queryAll<HTMLInputElement>(container, "input")[1];
+      field.focus();
+      field.blur();
+    });
+    expect(text(container)).toContain("Le passphrase non corrispondono.");
   });
+
   it("toggles both secret fields without changing their values", async () => {
-    const wrapper = mount(PassphraseFields, {
-      props: {
-        modelValue: "password123",
-        repeat: "password123",
-        prefix: "test",
-      },
+    const { container } = renderComponent(PassphraseFields, {
+      modelValue: "password123", repeat: "password123", prefix: "test",
     });
-    await wrapper.get("button").trigger("click");
-    expect(wrapper.get("button").attributes("aria-pressed")).toBe("true");
-    expect(
-      wrapper
-        .findAll("input")
-        .every((input) => input.attributes("type") === "text"),
-    ).toBe(true);
-    expect(wrapper.get("input").element.value).toBe("password123");
+    await click(query(container, "button"));
+    expect(query(container, "button").getAttribute("aria-pressed")).toBe("true");
+    expect(queryAll<HTMLInputElement>(container, "input").every(field => field.type === "text")).toBe(true);
+    expect(query<HTMLInputElement>(container, "input").value).toBe("password123");
   });
 });

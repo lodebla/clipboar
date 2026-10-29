@@ -180,6 +180,7 @@ describe("desktop logging privacy gate", () => {
       expect(reply.ok).toBe(true);
       if (reply.ok) expect(await openKeySessionReply({ request: handoff.request, reply: reply.reply,
         ephemeralPrivateKey: handoff.ephemeralPrivateKey, desktopIdentityKey: await importIdentityPublicKey(approved.desktopIdentityKey!),
+        now: Date.now(),
       })).toEqual(masterKey);
       await pairing.revoke(pending.pairingId!);
       expect(await pairing.handleKeySession(handoff.request)).toMatchObject({ ok: false, code: "NOT_PAIRED" });
@@ -242,7 +243,7 @@ describe("desktop logging privacy gate", () => {
       await mkdir(join(profileRoot, "mailbox", "incoming"), { recursive: true });
       await writeFile(invalid, `{ "${domain}": "${content}"`);
       const drained = await drainMailbox({ profileRoot,
-        decodeEnvelope: (bytes, id) => crypto.decodeMailbox("mailbox-operation", id, bytes),
+        decodeEnvelope: (bytes, id) => crypto.decodeMailbox(bytes, "mailbox-operation", id),
         openSealed: (bytes) => crypto.openSealedMailbox(bytes),
         apply: async (operations) => { await repository!.applyOperations(operations); },
         acknowledge: async (actorId, vector) => { await repository!.persistMailboxAcknowledgement(actorId, vector); },

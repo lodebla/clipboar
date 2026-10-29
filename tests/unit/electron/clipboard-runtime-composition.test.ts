@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
 import { createAppRuntime } from "../../../src-electron/runtime/app-runtime";
 import { ISOLATED_NATIVE_HOST_CONFIG_DIR } from "../../setup/isolate-native-host";
+import type { DesktopSurfaceSettings } from "../../../src/shared/desktop-settings";
+import type { HistoryPage } from "../../../src/shared/history-query";
 
 /**
  * Task 5 acceptance coverage for runtime composition of the clipboard
@@ -19,7 +21,7 @@ import { ISOLATED_NATIVE_HOST_CONFIG_DIR } from "../../setup/isolate-native-host
  *   capture;
  * - shutdown stops the watcher before the repository close — no capture
  *   attempt happens after the repository closed and polling ceases;
- * - the legacy Pinia-based src-electron/clipboard-watcher.ts entry point is
+ * - the legacy renderer-store-based src-electron/clipboard-watcher.ts entry point is
  *   deleted after migration.
  *
  * The watcher itself is covered in clipboard-watcher.test.ts; this file runs
@@ -37,10 +39,17 @@ const QUERY = {
   limit: 30,
 };
 
+type FixtureIpcHandler<Result = unknown> = (
+  event: unknown,
+  payload: unknown,
+) => Promise<Result>;
+
 const electron = vi.hoisted(() => {
   const state = {
     userDataRoot: "",
-    ipcMainHandle: vi.fn(),
+    ipcMainHandle: vi.fn<
+      (channel: string, handler: FixtureIpcHandler) => void
+    >(),
     getPath: vi.fn(),
     clipboard: {
       readText: vi.fn((): string => ""),
@@ -250,25 +259,26 @@ afterEach(async () => {
 });
 
 /** IPC handlers invoked as the runtime's Tooltip window (the main process authorizes senders). */
-function tooltipHandlers(): Map<string, (event: unknown, payload: unknown) => Promise<unknown>> {
+function tooltipHandlers(): Map<string, FixtureIpcHandler> {
   // Instances accumulate across tests: the current runtime's Tooltip is the latest one.
   const tooltip = electron.FakeBrowserWindow.instances.findLast((window) =>
-    window.loadURL.mock.calls.some(([url]: [unknown]) => String(url).endsWith("#/tooltip")),
+    window.loadURL.mock.calls.some(([url]) => String(url).endsWith("#/tooltip")),
   );
   if (!tooltip) throw new Error("Tooltip window was not created");
-  return new Map(
-    electron.state.ipcMainHandle.mock.calls.map(([channel, handler]: [string, (event: unknown, payload: unknown) => Promise<unknown>]) => [
+  return new Map<string, FixtureIpcHandler>(
+    electron.state.ipcMainHandle.mock.calls.map(([channel, handler]) => [
       channel,
-      (_event: unknown, payload: unknown) => handler({ sender: tooltip.webContents }, payload),
-    ]),
+      (_event: unknown, payload: unknown) =>
+        handler({ sender: tooltip.webContents }, payload),
+    ] as const),
   );
 }
 
 describe("runtime composition of the clipboard watcher (AC7)", () => {
   beforeEach(() => {
     process.env.APP_URL = APP_URL;
-    process.env.QUASAR_ELECTRON_PRELOAD_FOLDER = "preload";
-    process.env.QUASAR_ELECTRON_PRELOAD_EXTENSION = ".cjs";
+    process.env.DESKTOP_PRELOAD_FOLDER = "preload";
+    process.env.DESKTOP_PRELOAD_EXTENSION = ".cjs";
     delete process.env.DEBUGGING;
   });
 
@@ -412,13 +422,16 @@ describe("runtime composition of the clipboard watcher (AC7)", () => {
       () => electron.state.userDataRoot,
     );
 
-    const captureInNewSession = async (): Promise<any> => {
+    const captureInNewSession = async (): Promise<HistoryPage> => {
       electron.state.clipboard.readText.mockReturnValue("");
       const runtime = createAppRuntime();
       try {
         await runtime.start();
         const handlers = tooltipHandlers();
-        const queryHistory = handlers.get("history:query");
+        // Registration validates this channel's response before returning it.
+        const queryHistory = handlers.get("history:query") as
+          | FixtureIpcHandler<HistoryPage>
+          | undefined;
         expect(queryHistory).toBeDefined();
         const before = await queryHistory!({}, QUERY);
 
@@ -502,7 +515,8 @@ describe("runtime composition of the clipboard watcher (AC7)", () => {
     try {
       await runtime.start();
       const handlers = tooltipHandlers();
-      const saved = await handlers.get("settings:get-desktop")!({}, {});
+      // Registration validates this channel against DesktopSurfaceSettings.
+      const saved = (await handlers.get("settings:get-desktop")!({}, {})) as DesktopSurfaceSettings;
       const before = new Set(live);
       expect(before).toEqual(new Set(Object.values(saved.shortcuts)));
 
@@ -520,7 +534,7 @@ describe("runtime composition of the clipboard watcher (AC7)", () => {
 });
 
 describe("legacy watcher removal (AC8)", () => {
-  it("AC8: removes the legacy Pinia-based watcher entry point", async () => {
+  it("AC8: removes the legacy renderer-store-based watcher entry point", async () => {
     await expect(
       access(
         new URL("../../../src-electron/clipboard-watcher.ts", import.meta.url),

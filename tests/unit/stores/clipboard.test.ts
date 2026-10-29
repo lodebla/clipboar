@@ -1,6 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { setActivePinia, createPinia } from "pinia";
-import { useClipboardStore } from "../../../src/stores/clipboard";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { createClipboardStore, type ClipboardStore } from "../../../src/stores/clipboard";
 import { CLIPBOARD_MESSAGES } from "../../../src/shared/clipboard-messages";
 import { replaceHistory } from "../../../src/shared/history-engine";
 import type { ClipboardItem } from "../../../src/shared/types";
@@ -150,21 +149,17 @@ vi.stubGlobal("chrome", {
     },
     onChanged: {
       addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
   },
 });
 
-vi.stubGlobal("process", {
-  ...process,
-  env: { ...process.env, MODE: "bex" },
-});
 
 describe("useClipboardStore", () => {
-  let store: ReturnType<typeof useClipboardStore>;
+  let store: ClipboardStore;
 
   beforeEach(() => {
-    setActivePinia(createPinia());
-    store = useClipboardStore();
+    store = createClipboardStore();
     mockHistory = [];
     mockRevision = 0;
     mockQuickSlots = [];
@@ -172,6 +167,8 @@ describe("useClipboardStore", () => {
     mockRuntimeListeners.length = 0;
     vi.clearAllMocks();
   });
+
+  afterEach(() => store.dispose());
 
   describe("browser snapshot boundary", () => {
     it("refreshes the Settings history and slots after a generic invalidation", async () => {

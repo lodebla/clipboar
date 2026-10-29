@@ -42,6 +42,7 @@ const client: SurfaceClient = {
   updateLanguage: vi.fn(),
   setOcrText: vi.fn(),
   replaceItemContent: vi.fn(),
+  addDerivedImage: vi.fn<SurfaceClient["addDerivedImage"]>(),
   setSnippetTag: vi.fn(),
   getItemBySnippetTag: vi.fn(),
   getQuickSlots: vi.fn(),
@@ -51,11 +52,11 @@ const client: SurfaceClient = {
 };
 
 const actions: HistoryActions = {
-  paste: vi.fn(async () => "handled"),
-  copy: vi.fn(async () => "handled"),
-  copyMany: vi.fn(async () => "handled"),
-  pasteMany: vi.fn(async () => "handled"),
-  openLink: vi.fn(async () => "handled"),
+  paste: vi.fn<HistoryActions["paste"]>(async () => "handled"),
+  copy: vi.fn<HistoryActions["copy"]>(async () => "handled"),
+  copyMany: vi.fn<HistoryActions["copyMany"]>(async () => "handled"),
+  pasteMany: vi.fn<HistoryActions["pasteMany"]>(async () => "handled"),
+  openLink: vi.fn<HistoryActions["openLink"]>(async () => "handled"),
 };
 
 function TooltipWithClient(props: Partial<Parameters<typeof HistoryPanel>[0]>) {
@@ -192,7 +193,7 @@ describe("tooltip ItemList windowing", () => {
     const row = container.querySelector<HTMLElement>(".clipboard-item")!;
     expect(load).not.toHaveBeenCalled();
     expect(row.getAttribute("draggable")).toBe("true");
-    await act(async () => row.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    await act(async () => { row.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
     expect(load).toHaveBeenCalledWith("item-0");
     const data = new Map<string, string>();
     const first = new Event("dragstart", { bubbles: true, cancelable: true });
@@ -216,7 +217,7 @@ describe("tooltip ItemList windowing", () => {
     const preview = original.slice(0, HISTORY_CATALOG_PREVIEW_LENGTH);
     await act(async () => renderItemList({ items: [{ ...makeItems(1)[0]!, preview, content: preview }], onPaste: paste, onToggleSelect: select, selectMode: true, onLoadContent: async () => original }));
     const row = container.querySelector<HTMLElement>(".clipboard-item")!;
-    await act(async () => row.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { row.dispatchEvent(new MouseEvent("mouseenter")); });
     expect(row.getAttribute("draggable")).toBe("true");
     const event = new Event("dragstart", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "dataTransfer", { value: { setData: (format: string, content: string) => data.set(format, content), effectAllowed: "" } });
@@ -315,7 +316,7 @@ describe("tooltip ItemList windowing", () => {
     }));
     const getPayload = vi.fn();
     await act(async () => render(h(TooltipWithClient, { density: "compact", client: { ...client, getThumbnail, getPayload } }), container));
-    await act(async () => container.querySelector<HTMLElement>(".clipboard-item")!.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { container.querySelector<HTMLElement>(".clipboard-item")!.dispatchEvent(new MouseEvent("mouseenter")); });
     await vi.waitFor(() => expect(container.querySelector(".history-preview-strip img")?.getAttribute("src")).toContain("data:image/png"));
     expect(getPayload).not.toHaveBeenCalled();
   });
@@ -682,7 +683,7 @@ describe("tooltip ItemList windowing", () => {
       search.dispatchEvent(new Event("input", { bubbles: true }));
       await Promise.resolve();
     });
-    await act(async () => vi.advanceTimersByTimeAsync(120));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
     await act(async () => Promise.resolve());
 
     expect(container.querySelectorAll(".clipboard-item")).toHaveLength(1);

@@ -19,6 +19,11 @@ import { ISOLATED_NATIVE_HOST_CONFIG_DIR } from "../../setup/isolate-native-host
 import { writeAtomicJson } from "../../../src-electron/repository/atomic-file";
 import { MailboxBusyError } from "../../../src-electron/sync/mailbox";
 
+type FixtureIpcHandler = (
+  event: unknown,
+  payload: unknown,
+) => Promise<unknown>;
+
 /**
  * Task 4 acceptance coverage for the secure composition root.
  *
@@ -30,11 +35,11 @@ import { MailboxBusyError } from "../../../src-electron/sync/mailbox";
  *
  * AC4: the composition root owns desktop repository access (renderer
  * requests flow through the runtime adapters into the real repository) and
- * the main process import graph stays free of Pinia/renderer state. The
+ * the main process import graph stays free of renderer state. The
  * existing plain and encrypted repository contracts remain usable.
  *
- * AC5: the main window serves APP_URL for the Vue SPA, overlays load the
- * same origin with #/tooltip and #/armory hash routes, and every window
+ * AC5: windows load their surface-specific HTML entries beside APP_URL,
+ * keeping the existing route fragments for surface identification, and every window
  * keeps contextIsolation true and nodeIntegration false.
  */
 
@@ -59,7 +64,9 @@ const electron = vi.hoisted(() => {
     order: [] as string[],
     userDataRoot: "",
     resolveReady: null as null | (() => void),
-    ipcMainHandle: vi.fn(),
+    ipcMainHandle: vi.fn<
+      (channel: string, handler: FixtureIpcHandler) => void
+    >(),
     appOn: vi.fn(),
     appQuit: vi.fn(),
     appExit: vi.fn(),
@@ -270,12 +277,19 @@ vi.mock("electron", () => {
   });
 });
 
-function flexibleComponent(name: string, order?: string[]): () => unknown {
+function flexibleComponent(
+  name: string,
+  order?: string[],
+): RuntimeComponentFactory {
   return () =>
     new Proxy(
       {
-        start: vi.fn(() => order?.push(`${name}:start`)),
-        stop: vi.fn(() => order?.push(`${name}:stop`)),
+        start: vi.fn(() => {
+          order?.push(`${name}:start`);
+        }),
+        stop: vi.fn(() => {
+          order?.push(`${name}:stop`);
+        }),
       },
       {
         get(target, prop) {
@@ -435,8 +449,8 @@ beforeEach(() => {
     "native-host",
   );
   process.env.APP_URL = APP_URL;
-  process.env.QUASAR_ELECTRON_PRELOAD_FOLDER = "preload";
-  process.env.QUASAR_ELECTRON_PRELOAD_EXTENSION = ".cjs";
+  process.env.DESKTOP_PRELOAD_FOLDER = "preload";
+  process.env.DESKTOP_PRELOAD_EXTENSION = ".cjs";
   delete process.env.DEBUGGING;
 });
 
@@ -479,7 +493,7 @@ describe("single-instance ownership (AC3)", () => {
     secondInstanceListeners[0]();
     const settingsWindow = electron.FakeBrowserWindow.instances.find((win) => {
       const url = win.loadURL.mock.calls[0]?.[0] as string;
-      return typeof url === "string" && url === `${APP_URL}#/desktop-settings`;
+      return typeof url === "string" && url === "file:///opt/clipboard-manager/settings.html#/desktop-settings";
     });
     expect(settingsWindow).toBeDefined();
     await waitFor(() => expect(settingsWindow!.focus).toHaveBeenCalledOnce());
@@ -898,12 +912,12 @@ describe("runtime repository adapters (AC4)", () => {
       ),
     );
     if (!tooltip) throw new Error("Tooltip sender was not created");
-    const handlers = new Map(
+    const handlers = new Map<string, FixtureIpcHandler>(
       electron.state.ipcMainHandle.mock.calls.map(([channel, handler]) => [
         channel,
         (_event: unknown, payload: unknown) =>
           handler({ sender: tooltip.webContents }, payload),
-      ]),
+      ] as const),
     );
     return { runtime, handlers };
   }
@@ -1276,10 +1290,10 @@ describe("runtime repository adapters (AC4)", () => {
 });
 
 describe("main process import graph (AC4)", () => {
-  it("imports without Pinia or renderer stores", async () => {
+  it("imports without Preact or renderer stores", async () => {
     vi.resetModules();
-    vi.doMock("pinia", () => {
-      throw new Error("PINIA_CANARY");
+    vi.doMock("preact", () => {
+      throw new Error("RENDERER_CANARY");
     });
     vi.doMock("src/stores/clipboard", () => {
       throw new Error("STORE_CANARY");
@@ -1290,8 +1304,8 @@ describe("main process import graph (AC4)", () => {
 
   it("imports without touching browser globals", async () => {
     vi.resetModules();
-    vi.doMock("pinia", () => {
-      throw new Error("PINIA_CANARY");
+    vi.doMock("preact", () => {
+      throw new Error("RENDERER_CANARY");
     });
     vi.doMock("src/stores/clipboard", () => {
       throw new Error("STORE_CANARY");
@@ -1350,17 +1364,17 @@ describe("window routing and security (AC5)", () => {
     );
   }
 
-  /** Windows that loaded the bare SPA entry (no hash route). */
+  /** Windows that loaded the bare configured entry (no surface route). */
   function spaEntryUrls(): string[] {
     return loadedUrls().filter(
       (url) => url.startsWith(APP_URL) && !url.includes("#"),
     );
   }
 
-  /** Overlay windows: same APP_URL origin, hash-addressed Tooltip/Armory route. */
+  /** Overlay windows load their own document in APP_URL's directory. */
   function overlayUrls(route: "tooltip" | "armory"): string[] {
     return loadedUrls().filter(
-      (url) => url.startsWith(APP_URL) && url.includes(`#/${route}`),
+      (url) => url === `file:///opt/clipboard-manager/${route}.html#/${route}`,
     );
   }
 
@@ -1387,7 +1401,7 @@ describe("window routing and security (AC5)", () => {
     }
   });
 
-  it("loads the bundled index.html and preload in a production build without APP_URL", async () => {
+  it("loads bundled surface HTML entries and preload in a production build without APP_URL", async () => {
     delete process.env.APP_URL;
     await importMain();
     electron.state.resolveReady?.();
@@ -1397,7 +1411,7 @@ describe("window routing and security (AC5)", () => {
     expect(urls.length).toBeGreaterThanOrEqual(3);
     for (const url of urls)
       expect(url).toMatch(
-        /^file:\/\/.*\/index\.html#\/(tooltip|armory|desktop-settings)$/,
+        /^file:\/\/.*\/(?:tooltip\.html#\/tooltip|armory\.html#\/armory|settings\.html#\/desktop-settings)$/,
       );
     for (const win of electron.FakeBrowserWindow.instances) {
       const webPreferences = win.options.webPreferences as Record<

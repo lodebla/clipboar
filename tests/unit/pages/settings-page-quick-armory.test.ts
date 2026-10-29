@@ -1,177 +1,65 @@
-import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
-import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import SettingsPage from "../../../src/pages/SettingsPage.vue";
-import {
-  useClipboardStore,
-  type QuickSlotResponse,
-} from "../../../src/stores/clipboard";
+import SettingsPage, { type SettingsPageProps } from "../../../src/pages/SettingsPage";
+import { createClipboardStore, type ClipboardStore, type QuickSlotResponse } from "../../../src/stores/clipboard";
 import { createDefaultUserSettings } from "../../../src/shared/data-contracts";
 import type { ClipboardItem } from "../../../src/shared/types";
 import type { QuickSlotView } from "../../../src/shared/quick-armory";
+import { click, input, listboxFor, query, queryAll, renderComponent, settle, text } from "../preact-dom";
 
-const mocks = vi.hoisted(() => ({
-  getAll: vi.fn(),
-  notify: vi.fn(),
-  push: vi.fn(),
+const mocks = vi.hoisted(() => ({ getAll: vi.fn() }));
+vi.mock("webextension-polyfill", () => ({ default: { commands: { getAll: mocks.getAll } } }));
+vi.mock("../../../src/composables/useFeedback", () => ({
+  useFeedback: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
+vi.mock("../../../src/components/CategoryRuleEditor", () => ({ default: () => null }));
+vi.mock("../../../src/components/OnboardingTour", () => ({ default: () => null }));
+vi.mock("../../../src/components/DesktopPairingCard", () => ({ default: () => null }));
 
-vi.mock("quasar", () => ({
-  openURL: vi.fn(),
-  useQuasar: () => ({ notify: mocks.notify }),
-}));
-
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push }),
-}));
-
-vi.mock("webextension-polyfill", () => ({
-  default: {
-    commands: {
-      getAll: mocks.getAll,
-    },
-  },
-}));
-
-const stubs = {
-  "q-page": { template: "<main><slot /></main>" },
-  "q-card": { template: "<section><slot /></section>" },
-  "q-card-section": { template: "<section><slot /></section>" },
-  "q-card-actions": { template: "<footer><slot /></footer>" },
-  "q-separator": { template: "<hr />" },
-  "q-space": { template: "<span />" },
-  "q-icon": { template: "<i />" },
-  "q-menu": {
-    props: ["modelValue"],
-    template: '<div v-if="modelValue"><slot /></div>',
-  },
-  "q-toggle": {
-    props: ["modelValue", "label", "disable"],
-    emits: ["update:modelValue"],
-    template:
-      '<button :disabled="disable" v-bind="$attrs" @click="$emit(\'update:modelValue\', !modelValue)">{{ label }}</button>',
-  },
-  "q-btn": {
-    props: ["label", "disable"],
-    emits: ["click"],
-    template:
-      '<button :disabled="disable" v-bind="$attrs" @click="$emit(\'click\')"><slot>{{ label }}</slot></button>',
-  },
-  "q-slider": {
-    props: ["modelValue"],
-    emits: ["update:modelValue", "change"],
-    template:
-      "<button v-bind=\"$attrs\" @click=\"$emit('update:modelValue', 7); $emit('change')\">{{ modelValue }}</button>",
-  },
-  "q-dialog": {
-    props: ["modelValue"],
-    template: '<div v-if="modelValue"><slot /></div>',
-  },
-  SettingsSelect: false,
-  SettingsSegmented: false,
-  CategoryRuleEditor: { template: "<div />" },
-  OnboardingTour: { template: "<div />" },
-  ShortcutRecorder: {
-    props: ["shortcuts"],
-    template:
-      '<div class="shortcut-recorder-stub">{{ shortcuts.map((shortcut) => shortcut.label).join("|") }}</div>',
-  },
-};
-
-let wrappers: VueWrapper[] = [];
+let stores: ClipboardStore[] = [];
 
 function clip(id: string): ClipboardItem {
-  return {
-    id,
-    timestamp: 1,
-    type: "text",
-    content: `${id} safe summary`,
-    isPinned: false,
-    source: "extension",
-  };
+  return { id, timestamp: 1, type: "text", content: `${id} safe summary`, isPinned: false, source: "extension" };
 }
 
-function quickSlotView(
-  slot: number,
-  id: string,
-  preview = `${id} safe summary`,
-): QuickSlotView {
+function quickSlotView(slot: number, id: string, preview = `${id} safe summary`): QuickSlotView {
   return {
     slot: slot as QuickSlotView["slot"],
-    item: {
-      id,
-      timestamp: 1,
-      type: "text",
-      preview,
-      isPinned: true,
-      slot: slot as QuickSlotView["slot"],
-    },
+    item: { id, timestamp: 1, type: "text", preview, isPinned: true, slot: slot as QuickSlotView["slot"] },
   };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
-function mountPage(items = [clip("replacement"), clip("occupied")]) {
-  const pinia = createPinia();
-  setActivePinia(pinia);
-  const store = useClipboardStore();
+function renderSettings(items = [clip("replacement"), clip("occupied")]) {
+  const store = createClipboardStore();
+  stores.push(store);
   store.settings = createDefaultUserSettings();
   store.items = items;
   store.quickSlots = [quickSlotView(1, "occupied")];
   vi.spyOn(store, "loadQuickSlots").mockResolvedValue(store.quickSlots);
   vi.spyOn(store, "reloadHistorySnapshot").mockResolvedValue();
   vi.spyOn(store, "saveSettings").mockResolvedValue(true);
-  vi.spyOn(store, "removeQuickSlot").mockResolvedValue({
-    success: true,
-    slots: [],
-  });
-  vi.spyOn(store, "assignQuickSlot").mockResolvedValue({
-    success: true,
-    slots: [],
-  });
-
-  const wrapper = shallowMount(SettingsPage, {
-    global: {
-      plugins: [pinia],
-      stubs,
-      directives: { "close-popup": {} },
-    },
-  });
-  wrappers.push(wrapper);
-  return { wrapper, store };
+  vi.spyOn(store, "removeQuickSlot").mockResolvedValue({ success: true, slots: [] });
+  vi.spyOn(store, "assignQuickSlot").mockResolvedValue({ success: true, slots: [] });
+  return { ...renderComponent<SettingsPageProps>(SettingsPage, { store }), store };
 }
 
-function buttonWithText(wrapper: VueWrapper, label: string) {
-  const button = wrapper
-    .findAll("button")
-    .find((candidate) => candidate.text() === label);
+function buttonWithText(container: HTMLElement, label: string) {
+  const button = queryAll(container, "button").find(candidate => text(candidate) === label);
   if (!button) throw new Error(`Button not found: ${label}`);
   return button;
 }
-function segmentedControl(wrapper: VueWrapper, label: string) {
-  const control = wrapper
-    .findAll(".settings-segmented")
-    .find((candidate) => candidate.get(".settings-control__label").text() === label);
+
+function segmentedControl(container: HTMLElement, label: string) {
+  const control = queryAll(container, ".settings-segmented").find(candidate => text(query(candidate, ".settings-control__label")) === label);
   if (!control) throw new Error(`Segmented control not found: ${label}`);
   return control;
 }
 
-async function chooseFirstUnselectedOption(
-  wrapper: VueWrapper,
-  triggerLabel: string,
-) {
-  await wrapper.find(`[aria-label="${triggerLabel}"]`).trigger("click");
-  const option = wrapper
-    .findAll('[role="option"]')
-    .find((candidate) => candidate.attributes("aria-selected") !== "true");
+async function chooseFirstUnselectedOption(container: HTMLElement, triggerLabel: string) {
+  const trigger = query(container, `[aria-label="${triggerLabel}"]`);
+  await click(trigger);
+  const option = queryAll(listboxFor(trigger), '[role="option"]').find(candidate => candidate.getAttribute("aria-selected") !== "true");
   if (!option) throw new Error(`Unselected option not found for: ${triggerLabel}`);
-  await option.trigger("click");
+  await click(option);
 }
 
 beforeEach(() => {
@@ -180,55 +68,45 @@ beforeEach(() => {
     { name: "toggle-tooltip", shortcut: "Ctrl+Shift+V" },
     { name: "toggle-armory", shortcut: "Ctrl+Shift+K", description: "ignored" },
   ]);
-  mocks.notify.mockReset();
-  mocks.push.mockReset();
 });
-
 afterEach(() => {
-  for (const wrapper of wrappers) wrapper.unmount();
-  wrappers = [];
+  for (const store of stores) store.dispose();
+  stores = [];
   vi.restoreAllMocks();
 });
 
 describe("SettingsPage Quick Armory", () => {
   it("persists Schede on each surface and all multi-paste separators", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
-    await segmentedControl(wrapper, "Densità Tooltip").get('[role="radio"][aria-label="Schede"]').trigger("click");
-    await segmentedControl(wrapper, "Densità finestra popup").get('[role="radio"][aria-label="Schede"]').trigger("click");
+    const { container, store } = renderSettings();
+    await settle();
+    await click(query(segmentedControl(container, "Densità Tooltip"), '[role="radio"][aria-label="Schede"]'));
+    await click(query(segmentedControl(container, "Densità finestra popup"), '[role="radio"][aria-label="Schede"]'));
     expect(store.settings.tooltipDensity).toBe("cards");
     expect(store.settings.popupDensity).toBe("cards");
     for (const [label, value] of [["Spazio", "space"], ["Nessuno", "none"], ["A capo", "newline"]]) {
-      await segmentedControl(wrapper, "Separatore incolla multiplo").get(`[role="radio"][aria-label="${label}"]`).trigger("click");
+      await click(query(segmentedControl(container, "Separatore incolla multiplo"), `[role="radio"][aria-label="${label}"]`));
       expect(store.settings.multiPasteSeparator).toBe(value);
     }
     expect(store.saveSettings).toHaveBeenCalled();
   });
-  it("loads safe slot summaries and places Quick Armory between History and Shortcuts", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
 
+  it("loads safe slot summaries and places Quick Armory between History and Shortcuts", async () => {
+    const { container, store } = renderSettings();
+    await settle();
     expect(store.loadQuickSlots).toHaveBeenCalledOnce();
-    const sections = wrapper
-      .findAll(".section-label")
-      .map((section) => section.text());
-    expect(sections.indexOf("Cronologia")).toBeLessThan(
-      sections.indexOf("Quick Armory"),
-    );
-    expect(sections.indexOf("Quick Armory")).toBeLessThan(
-      sections.indexOf("Scorciatoie"),
-    );
-    expect(wrapper.text()).toContain("occupied safe summary");
-    expect(wrapper.text()).toContain("Apri/chiudi Quick Armory");
+    const sections = queryAll(container, ".section-label").map(text);
+    expect(sections.indexOf("Cronologia")).toBeLessThan(sections.indexOf("Quick Armory"));
+    expect(sections.indexOf("Quick Armory")).toBeLessThan(sections.indexOf("Scorciatoie"));
+    expect(text(container)).toContain("occupied safe summary");
+    expect(text(container)).toContain("Apri/chiudi Quick Armory");
   });
 
   it("uses Italian settings copy and hides idle slider bubbles", async () => {
-    const { wrapper, store } = mountPage();
-    store.settings.historyLimit = 0;
-    store.settings.retentionDays = 0;
-    await flushPromises();
+    const { container, store } = renderSettings();
+    store.updateSettings({ historyLimit: 0, retentionDays: 0 });
+    await settle();
 
-    const content = wrapper.text();
+    const content = text(container);
     expect(content).toContain("Impostazioni");
     expect(content).toContain("Aspetto");
     expect(content).toContain("Anteprima");
@@ -240,47 +118,33 @@ describe("SettingsPage Quick Armory", () => {
     expect(content).toContain("Elimina tutti i dati");
     expect(content).toContain("Informazioni");
     expect(content).toContain("Mostra l’icona nei campi di testo");
-    expect(content).toContain(
-      "Apri il Tooltip quando un campo di testo riceve il focus",
-    );
+    expect(content).toContain("Apri il Tooltip quando un campo di testo riceve il focus");
     expect(content).toContain("Cerca negli appunti");
     expect(content).toContain("Testo: occupied safe summary");
-    const tooltipPosition = wrapper
-      .findAll(".settings-select")
-      .find(
-        (control) =>
-          control.find(".settings-control__label").text() ===
-          "Posizione del Tooltip",
-      );
+    const tooltipPosition = queryAll(container, ".settings-select").find(control => text(query(control, ".settings-control__label")) === "Posizione del Tooltip");
     expect(tooltipPosition).toBeDefined();
-    await tooltipPosition!.get('[role="combobox"]').trigger("click");
-    expect(wrapper.find('[role="option"][aria-label="Sopra il campo"]').exists()).toBe(
-      true,
-    );
-    expect(wrapper.findAll("[label-always]")).toHaveLength(0);
+    const positionTrigger = query(tooltipPosition!, '[role="combobox"]');
+    await click(positionTrigger);
+    expect(listboxFor(positionTrigger).querySelector('[role="option"][aria-label="Sopra il campo"]')).not.toBeNull();
+    expect(queryAll(container, "[label-always]")).toHaveLength(0);
 
-    await buttonWithText(wrapper, "Elimina tutti i dati").trigger("click");
-    await flushPromises();
-    expect(wrapper.text()).toContain(
-      "L’intera cronologia degli appunti verrà eliminata definitivamente.",
-    );
-    expect(wrapper.text()).toContain("Questa azione non può essere annullata.");
-    expect(wrapper.text()).toContain("Annulla");
-    expect(wrapper.text()).toContain("Elimina");
+    await click(buttonWithText(container, "Elimina tutti i dati"));
+    await settle();
+    const dialog = query(document, '[role="dialog"]');
+    expect(text(dialog)).toContain("L’intera cronologia degli appunti verrà eliminata definitivamente.");
+    expect(text(dialog)).toContain("Questa azione non può essere annullata.");
+    expect(text(dialog)).toContain("Annulla");
+    expect(text(dialog)).toContain("Elimina");
   });
 
   it("saves the selected mode and chronological limit", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Modalità Quick Armory"]').trigger("click");
-    await wrapper
-      .find('[role="option"][aria-label="Solo assegnate"]')
-      .trigger("click");
-    await wrapper
-      .find('[aria-label="Limite cronologia Quick Armory"]')
-      .trigger("click");
-    await flushPromises();
+    const { container, store } = renderSettings();
+    await settle();
+    const mode = query(container, '[aria-label="Modalità Quick Armory"]');
+    await click(mode);
+    await click(query(listboxFor(mode), '[role="option"][aria-label="Solo assegnate"]'));
+    await input(query<HTMLInputElement>(container, 'input[aria-label="Limite cronologia Quick Armory"]'), 7);
+    await settle();
 
     expect(store.settings.armoryMode).toBe("assigned");
     expect(store.settings.armoryHistoryLimit).toBe(7);
@@ -288,56 +152,40 @@ describe("SettingsPage Quick Armory", () => {
   });
 
   it("edits Tooltip and Popup densities independently", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
-
+    const { container, store } = renderSettings();
+    await settle();
     expect(store.settings.tooltipDensity).toBe("compact");
     expect(store.settings.popupDensity).toBe("detailed");
-    await segmentedControl(wrapper, "Densità Tooltip")
-      .get('[role="radio"][aria-label="Dettagliata"]')
-      .trigger("click");
+    await click(query(segmentedControl(container, "Densità Tooltip"), '[role="radio"][aria-label="Dettagliata"]'));
     expect(store.settings.tooltipDensity).toBe("detailed");
     expect(store.settings.popupDensity).toBe("detailed");
-
-    await segmentedControl(wrapper, "Densità finestra popup")
-      .get('[role="radio"][aria-label="Compatta"]')
-      .trigger("click");
+    await click(query(segmentedControl(container, "Densità finestra popup"), '[role="radio"][aria-label="Compatta"]'));
     expect(store.settings.tooltipDensity).toBe("detailed");
     expect(store.settings.popupDensity).toBe("compact");
     expect(store.saveSettings).toHaveBeenCalled();
   });
 
   it("saves shared date, Armory size and link preview preferences", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
-
-    const dateFormat = wrapper.find('[data-testid="date-format"]');
-    const showAbsolute = wrapper.find(
-      '[data-testid="show-absolute-date-in-detail"]',
-    );
-    expect(dateFormat.text()).toContain("Relativa");
-    expect(dateFormat.text()).toContain("Esempio: 2 minuti fa.");
-    expect(wrapper.text()).toContain("contatta il sito collegato");
+    const { container, store } = renderSettings();
+    await settle();
+    const dateFormat = query(container, '[data-testid="date-format"]');
+    const showAbsolute = query<HTMLInputElement>(container, '[data-testid="show-absolute-date-in-detail"] input');
+    expect(text(dateFormat)).toContain("Relativa");
+    expect(text(dateFormat)).toContain("Esempio: 2 minuti fa.");
+    expect(text(container)).toContain("contatta il sito collegato");
     expect(store.settings.linkPreviews).toBe(false);
 
-    await dateFormat
-      .get('[role="radio"][aria-label="Assoluta"]')
-      .trigger("click");
-    await flushPromises();
+    await click(query(dateFormat, '[role="radio"][aria-label="Assoluta"]'));
+    await settle();
     expect(store.settings.dateFormat).toBe("absolute");
-    expect(showAbsolute.attributes("disabled")).toBeDefined();
-    expect(dateFormat.text()).toContain("Esempio: 6 ott 2026, 17:38.");
-    await dateFormat
-      .get('[role="radio"][aria-label="Relativa"]')
-      .trigger("click");
-    await flushPromises();
-    await showAbsolute.trigger("click");
-    await wrapper
-      .find('[data-testid="armory-size"]')
-      .get('[role="radio"][aria-label="Grande"]')
-      .trigger("click");
-    await wrapper.find('[data-testid="link-previews"]').trigger("click");
-    await flushPromises();
+    expect(showAbsolute.disabled).toBe(true);
+    expect(text(dateFormat)).toContain("Esempio: 6 ott 2026, 17:38.");
+    await click(query(dateFormat, '[role="radio"][aria-label="Relativa"]'));
+    await settle();
+    await input(showAbsolute, false);
+    await click(query(query(container, '[data-testid="armory-size"]'), '[role="radio"][aria-label="Grande"]'));
+    await input(query<HTMLInputElement>(container, '[data-testid="link-previews"] input'), true);
+    await settle();
 
     expect(store.settings.dateFormat).toBe("relative");
     expect(store.settings.showAbsoluteDateInDetail).toBe(false);
@@ -349,150 +197,120 @@ describe("SettingsPage Quick Armory", () => {
   it("clears only the selected mapping without changing its pin", async () => {
     const occupied = clip("occupied");
     occupied.isPinned = true;
-    const { wrapper, store } = mountPage([clip("replacement"), occupied]);
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Cancella slot 1"]').trigger("click");
-    await flushPromises();
-
+    const { container, store } = renderSettings([clip("replacement"), occupied]);
+    await settle();
+    await click(query(container, '[aria-label="Cancella slot 1"]'));
+    await settle();
     expect(store.removeQuickSlot).toHaveBeenCalledWith(1);
-    expect(
-      store.items.find((item) => item.id === "occupied")?.isPinned,
-    ).toBe(true);
+    expect(store.items.find(item => item.id === "occupied")?.isPinned).toBe(true);
   });
 
   it("checks an occupied slot before requiring a separate replacement confirmation", async () => {
-    const { wrapper, store } = mountPage();
+    const { container, store } = renderSettings();
     const assignQuickSlot = vi.mocked(store.assignQuickSlot);
-    assignQuickSlot
-      .mockResolvedValueOnce({
-        success: false,
-        error: "Quick slot is occupied",
-        occupant: quickSlotView(1, "raced-occupant", "fresh conflict summary"),
-        slots: [quickSlotView(1, "raced-occupant", "fresh conflict summary")],
-      })
-      .mockResolvedValueOnce({ success: true, slots: [] });
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Sostituisci slot 1"]').trigger("click");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    await buttonWithText(wrapper, "Assegna allo slot").trigger("click");
-    await flushPromises();
-
+    assignQuickSlot.mockResolvedValueOnce({
+      success: false, error: "Quick slot is occupied",
+      occupant: quickSlotView(1, "raced-occupant", "fresh conflict summary"),
+      slots: [quickSlotView(1, "raced-occupant", "fresh conflict summary")],
+    }).mockResolvedValueOnce({ success: true, slots: [] });
+    await settle();
+    await click(query(container, '[aria-label="Sostituisci slot 1"]'));
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Assegna allo slot"));
+    await settle();
     expect(assignQuickSlot).toHaveBeenLastCalledWith(1, "replacement", false);
-    expect(wrapper.text()).toContain("fresh conflict summary");
-
-    await buttonWithText(wrapper, "Conferma sostituzione").trigger("click");
-    await flushPromises();
-
+    expect(text(query(document, '[role="dialog"]'))).toContain("fresh conflict summary");
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Conferma sostituzione"));
+    await settle();
     expect(assignQuickSlot).toHaveBeenLastCalledWith(1, "replacement", true);
   });
 
   it("clears a conflict confirmation when the selected replacement changes", async () => {
-    const { wrapper, store } = mountPage([
-      clip("replacement"),
-      clip("alternate"),
-      clip("occupied"),
-    ]);
+    const { container, store } = renderSettings([clip("replacement"), clip("alternate"), clip("occupied")]);
     vi.mocked(store.assignQuickSlot).mockResolvedValueOnce({
-      success: false,
-      error: "Quick slot is occupied",
+      success: false, error: "Quick slot is occupied",
       occupant: quickSlotView(1, "raced-occupant", "fresh conflict summary"),
       slots: [quickSlotView(1, "raced-occupant", "fresh conflict summary")],
     });
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Sostituisci slot 1"]').trigger("click");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    await buttonWithText(wrapper, "Assegna allo slot").trigger("click");
-    await flushPromises();
-
-    expect(wrapper.text()).toContain("fresh conflict summary");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    await flushPromises();
-
-    expect(wrapper.text()).not.toContain("fresh conflict summary");
-    expect(wrapper.text()).not.toContain("Conferma sostituzione");
+    await settle();
+    await click(query(container, '[aria-label="Sostituisci slot 1"]'));
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Assegna allo slot"));
+    await settle();
+    expect(text(query(document, '[role="dialog"]'))).toContain("fresh conflict summary");
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    await settle();
+    expect(text(document.body)).not.toContain("fresh conflict summary");
+    expect(text(document.body)).not.toContain("Conferma sostituzione");
     expect(store.assignQuickSlot).toHaveBeenCalledOnce();
   });
 
   it("ignores a stale assignment response after closing and reopening the picker", async () => {
-    const stale = deferred<QuickSlotResponse>();
-    const current = deferred<QuickSlotResponse>();
-    const { wrapper, store } = mountPage();
-    const assignQuickSlot = vi
-      .mocked(store.assignQuickSlot)
-      .mockReturnValueOnce(stale.promise)
-      .mockReturnValueOnce(current.promise);
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Sostituisci slot 1"]').trigger("click");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    await buttonWithText(wrapper, "Assegna allo slot").trigger("click");
-    await buttonWithText(wrapper, "Annulla").trigger("click");
-    await wrapper.find('[aria-label="Sostituisci slot 1"]').trigger("click");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    await buttonWithText(wrapper, "Assegna allo slot").trigger("click");
-
+    const stale = Promise.withResolvers<QuickSlotResponse>();
+    const current = Promise.withResolvers<QuickSlotResponse>();
+    const { container, store } = renderSettings();
+    const assignQuickSlot = vi.mocked(store.assignQuickSlot).mockReturnValueOnce(stale.promise).mockReturnValueOnce(current.promise);
+    await settle();
+    await click(query(container, '[aria-label="Sostituisci slot 1"]'));
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Assegna allo slot"));
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Annulla"));
+    await click(query(container, '[aria-label="Sostituisci slot 1"]'));
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    await click(buttonWithText(query(document, '[role="dialog"]'), "Assegna allo slot"));
     stale.resolve({
-      success: false,
-      error: "Quick slot is occupied",
-      occupant: quickSlotView(1, "stale-occupant", "stale conflict summary"),
-      slots: [],
+      success: false, error: "Quick slot is occupied",
+      occupant: quickSlotView(1, "stale-occupant", "stale conflict summary"), slots: [],
     });
-    await flushPromises();
-
+    await settle();
     expect(assignQuickSlot).toHaveBeenCalledTimes(2);
-    expect(wrapper.text()).not.toContain("stale conflict summary");
-    expect(wrapper.text()).not.toContain("Conferma sostituzione");
-
+    expect(text(document.body)).not.toContain("stale conflict summary");
+    expect(text(document.body)).not.toContain("Conferma sostituzione");
     current.resolve({ success: false, error: "test cleanup", slots: [] });
-    await flushPromises();
+    await settle();
   });
 
   it("does not send a duplicate assignment while the picker mutation is pending", async () => {
-    const pending = deferred<QuickSlotResponse>();
-    const { wrapper, store } = mountPage();
-    const assignQuickSlot = vi
-      .mocked(store.assignQuickSlot)
-      .mockReturnValue(pending.promise);
-    await flushPromises();
-
-    await wrapper.find('[aria-label="Sostituisci slot 1"]').trigger("click");
-    await chooseFirstUnselectedOption(wrapper, "Clip sostitutiva");
-    const assignButton = buttonWithText(wrapper, "Assegna allo slot");
-    await assignButton.trigger("click");
-    await assignButton.trigger("click");
-
+    const pending = Promise.withResolvers<QuickSlotResponse>();
+    const { container, store } = renderSettings();
+    const assignQuickSlot = vi.mocked(store.assignQuickSlot).mockReturnValue(pending.promise);
+    await settle();
+    await click(query(container, '[aria-label="Sostituisci slot 1"]'));
+    await chooseFirstUnselectedOption(query(document, '[role="dialog"]'), "Clip sostitutiva");
+    const assignButton = buttonWithText(query(document, '[role="dialog"]'), "Assegna allo slot");
+    await click(assignButton);
+    await click(assignButton);
     expect(assignQuickSlot).toHaveBeenCalledOnce();
-
     pending.resolve({ success: false, error: "test cleanup", slots: [] });
-    await flushPromises();
+    await settle();
   });
+
   it("persists browser snippet expansion and explains all trigger keys", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
-    expect(wrapper.text()).toContain("::tag");
-    expect(wrapper.text()).toContain("Spazio, Tab o Invio");
-    await wrapper.get('[data-testid="snippets-enabled"]').trigger("click");
+    const { container, store } = renderSettings();
+    await settle();
+    expect(text(container)).toContain("::tag");
+    expect(text(container)).toContain("Spazio, Tab o Invio");
+    await input(query<HTMLInputElement>(container, '[data-testid="snippets-enabled"] input'), false);
     expect(store.settings.snippetsEnabled).toBe(false);
     expect(store.saveSettings).toHaveBeenCalled();
   });
+
   it("persists the shared OCR toggle and explains local recognition", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
+    const { container, store } = renderSettings();
+    await settle();
     expect(store.settings.ocrEnabled).toBe(true);
-    expect(wrapper.get('[data-testid="ocr-help"]').text()).toContain("Il testo resta sul dispositivo");
-    await wrapper.get('[data-testid="ocr-enabled"]').trigger("click");
+    expect(text(query(container, '[data-testid="ocr-help"]'))).toContain("Il testo resta sul dispositivo");
+    await input(query<HTMLInputElement>(container, '[data-testid="ocr-enabled"] input'), false);
     expect(store.settings.ocrEnabled).toBe(false);
     expect(store.saveSettings).toHaveBeenCalled();
   });
+
   it("persists the optional Colors category from its default-off toggle", async () => {
-    const { wrapper, store } = mountPage();
-    await flushPromises();
+    const { container, store } = renderSettings();
+    await settle();
     expect(store.settings.colorCategory).toBe(false);
-    expect(wrapper.text()).toContain("Le clip restano anche in Testo.");
-    await wrapper.get('[data-testid="color-category"]').trigger("click");
+    expect(text(container)).toContain("Le clip restano anche in Testo.");
+    await input(query<HTMLInputElement>(container, '[data-testid="color-category"] input'), true);
     expect(store.settings.colorCategory).toBe(true);
     expect(store.saveSettings).toHaveBeenCalled();
   });

@@ -46,11 +46,11 @@ const client = {
 } as unknown as SurfaceClient;
 
 const defaultActions: HistoryActions = {
-  paste: vi.fn(async () => "handled"),
-  copy: vi.fn(async () => "handled"),
-  copyMany: vi.fn(async () => "handled"),
-  pasteMany: vi.fn(async () => "handled"),
-  openLink: vi.fn(async () => "handled"),
+  paste: vi.fn<HistoryActions["paste"]>(async () => "handled"),
+  copy: vi.fn<HistoryActions["copy"]>(async () => "handled"),
+  copyMany: vi.fn<HistoryActions["copyMany"]>(async () => "handled"),
+  pasteMany: vi.fn<HistoryActions["pasteMany"]>(async () => "handled"),
+  openLink: vi.fn<HistoryActions["openLink"]>(async () => "handled"),
 };
 
 function item(id: string, overrides: Partial<TooltipItem> = {}): TooltipItem {
@@ -256,13 +256,13 @@ describe("HistoryPanel compact preview", () => {
     expect(container.querySelector(".history-preview-strip")).toBeNull();
 
     const secondRow = container.querySelector<HTMLElement>('[data-item-id="clip-2"]')!;
-    await act(async () => secondRow.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { secondRow.dispatchEvent(new MouseEvent("mouseenter")); });
     await vi.waitFor(() => expect(container.querySelector(".history-preview-strip")?.textContent)
       .toContain("full payload clip-2"));
     expect(container.querySelector(".history-preview-strip")?.getAttribute("aria-live")).toBeNull();
 
     const list = container.querySelector<HTMLElement>(".tooltip-item-viewport")!;
-    await act(async () => list.dispatchEvent(new MouseEvent("mouseleave")));
+    await act(async () => { list.dispatchEvent(new MouseEvent("mouseleave")); });
     const search = container.querySelector<HTMLInputElement>('[aria-label="Cerca nella cronologia degli appunti"]')!;
     await act(async () => {
       search.focus();
@@ -285,7 +285,7 @@ describe("HistoryPanel compact preview", () => {
     historyFixture.items = [item("long-1")];
     renderPanel();
     await settle();
-    await act(async () => container.querySelector<HTMLElement>('[data-item-id="long-1"]')?.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { container.querySelector<HTMLElement>('[data-item-id="long-1"]')?.dispatchEvent(new MouseEvent("mouseenter")); });
 
 
     await vi.waitFor(() => expect(container.querySelector(".history-preview-strip__content")?.textContent)
@@ -302,7 +302,7 @@ describe("HistoryPanel compact preview", () => {
     })];
     renderPanel();
     await settle();
-    await act(async () => container.querySelector<HTMLElement>('[data-item-id="image-1"]')?.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { container.querySelector<HTMLElement>('[data-item-id="image-1"]')?.dispatchEvent(new MouseEvent("mouseenter")); });
 
 
     await vi.waitFor(() => expect(container.querySelector<HTMLImageElement>(".history-preview-strip img")?.src)
@@ -315,7 +315,7 @@ describe("HistoryPanel compact preview", () => {
     historyFixture.items = [item("ocr-image", { type: "image", content: "", ocrText: "private recognized text" })];
     renderPanel();
     await settle();
-    await act(async () => container.querySelector<HTMLElement>('[data-item-id="ocr-image"]')?.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { container.querySelector<HTMLElement>('[data-item-id="ocr-image"]')?.dispatchEvent(new MouseEvent("mouseenter")); });
     await vi.waitFor(() => expect(container.querySelector(".history-preview-strip__metadata")?.textContent).toContain("Testo riconosciuto"));
     expect(container.textContent).not.toContain("private recognized text");
     expect(client.getPayload).not.toHaveBeenCalledWith("ocr-image");
@@ -328,7 +328,7 @@ describe("HistoryPanel compact preview", () => {
     })];
     renderPanel();
     await settle();
-    await act(async () => container.querySelector<HTMLElement>('[data-item-id="link-1"]')?.dispatchEvent(new MouseEvent("mouseenter")));
+    await act(async () => { container.querySelector<HTMLElement>('[data-item-id="link-1"]')?.dispatchEvent(new MouseEvent("mouseenter")); });
 
     await vi.waitFor(() =>
       expect(container.querySelector(".history-preview-strip .link-visual--tile")).not.toBeNull(),
@@ -357,11 +357,11 @@ describe("HistoryPanel compact preview", () => {
       .mockResolvedValue(savedPreview);
     renderPanel({ linkPreviewsEnabled: false });
     await settle();
-    await act(async () =>
+    await act(async () => {
       container
         .querySelector<HTMLElement>('[data-item-id="link-1"]')
-        ?.dispatchEvent(new MouseEvent("mouseenter")),
-    );
+        ?.dispatchEvent(new MouseEvent("mouseenter"));
+    });
 
     await vi.waitFor(() =>
       expect(
@@ -395,11 +395,11 @@ describe("HistoryPanel compact preview", () => {
       onEnableLinkPreviews,
     });
     await settle();
-    await act(async () =>
+    await act(async () => {
       container
         .querySelector<HTMLElement>('[data-item-id="link-1"]')
-        ?.dispatchEvent(new MouseEvent("mouseenter")),
-    );
+        ?.dispatchEvent(new MouseEvent("mouseenter"));
+    });
 
     await vi.waitFor(() =>
       expect(client.getLinkPreview).toHaveBeenCalledWith("link-1"),
@@ -410,21 +410,21 @@ describe("HistoryPanel compact preview", () => {
     expect(action?.textContent).toBe("Carica anteprime dei link");
     expect(container.querySelector(".history-preview-strip__link-opt-in")?.textContent)
       .toContain("verranno contattati i siti collegati");
-    await act(async () =>
+    await act(async () => {
       container
         .querySelector<HTMLElement>(".tooltip-item-viewport")
         ?.dispatchEvent(new MouseEvent("mouseleave", {
           bubbles: false,
           relatedTarget: action,
-        })),
-    );
+        }));
+    });
     expect(
       container.querySelector(".history-preview-strip__link-opt-in button"),
     ).not.toBeNull();
     await click(".history-preview-strip__link-opt-in button");
     expect(onEnableLinkPreviews).toHaveBeenCalledOnce();
 
-    vi.mocked(client.getLinkPreview).mockClear();
+    vi.mocked(client.getLinkPreview!).mockClear();
     renderPanel({ linkPreviewsEnabled: true, onEnableLinkPreviews });
     await vi.waitFor(() =>
       expect(client.getLinkPreview).toHaveBeenCalledWith("link-1"),
@@ -495,8 +495,19 @@ describe("HistoryPanel large preview", () => {
   });
   it("does not open preview from a search field and saves with the shared Undo", async () => {
     historyFixture.items = [item("clip-1")];
-    const replacement = vi.fn(async () => ({ ids: ["clip-2"], replacement: { from: "clip-1", to: "clip-2" }, undoToken: "edit-undo" }));
-    const restore = vi.fn(async () => ({ ids: ["clip-1"], replacement: { from: "clip-2", to: "clip-1" } }));
+    const replacement = vi.fn(async (_id: string, _content: string) => ({
+      revision: 1,
+      reason: "replace-content" as const,
+      ids: ["clip-2"],
+      replacement: { from: "clip-1", to: "clip-2" },
+      undoToken: "edit-undo",
+    }));
+    const restore = vi.fn(async (_undoToken: string) => ({
+      revision: 2,
+      reason: "restore" as const,
+      ids: ["clip-1"],
+      replacement: { from: "clip-2", to: "clip-1" },
+    }));
     renderPanel({ client: { ...client, replaceItemContent: replacement, restoreDelete: restore } }); await settle();
     const search = container.querySelector<HTMLInputElement>(".tooltip-search-input")!;
     await act(async () => { search.focus(); search.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })); });

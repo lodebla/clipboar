@@ -7,7 +7,7 @@ const items: TooltipItem[] = ['a','b','c'].map((id,index) => ({ id, type: 'text'
 const root = document.createElement('div');
 let state: MultiSelectState;
 const copy = vi.fn(); const paste = vi.fn();
-function Harness() { state = useMultiSelect({ items, onDelete: async () => true, onCopy: copy, onPaste: paste }); return h('div'); }
+function Harness() { state = useMultiSelect({ items, onDelete: async () => true, onCopy: copy, onPaste: paste }); return h('div', null); }
 afterEach(() => { render(null, root); copy.mockClear(); paste.mockClear(); });
 it('copies and pastes in insertion order and reselecting appends', async () => {
   await act(() => render(h(Harness, {}), root));

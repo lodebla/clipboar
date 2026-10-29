@@ -52,8 +52,8 @@ vi.mock("electron", () => electronStubs.module);
  * Task 5 acceptance coverage for the main-process clipboard capture service.
  *
  * AC1: capture is owned by typed Electron services and persists ClipboardItem
- *      records through DesktopHistoryRepository.transact — no Pinia, Vue
- *      composables, or renderer state.
+ *      records through DesktopHistoryRepository.transact — no UI hooks
+ *      or renderer state.
  * AC2: start/stop/pause/resume/status lifecycle; adaptive polling cadence of
  *      250 ms after a change or activation, 750 ms while active, and 2 s after
  *      60 s idle.
@@ -66,7 +66,7 @@ vi.mock("electron", () => electronStubs.module);
  *      transitions, and normal repository metadata stays intact.
  * AC6: internal-write suppression matches type plus keyed fingerprint at the
  *      watcher and stays correct after the suppression window expires.
- * AC8: the new modules import without Pinia/renderer state.
+ * AC8: the new modules import without renderer state.
  *
  * The watcher is exercised through its public behavior with injected ports
  * (clipboard, repository, settings, suppression, fingerprint) under fake
@@ -709,10 +709,10 @@ describe("internal-write suppression at the watcher (AC6)", () => {
 });
 
 describe("main-process ownership (AC1, AC8)", () => {
-  it("AC8: imports capture services without Pinia or renderer stores", async () => {
+  it("AC8: imports capture services without Preact or renderer stores", async () => {
     vi.resetModules();
-    vi.doMock("pinia", () => {
-      throw new Error("PINIA_CANARY");
+    vi.doMock("preact", () => {
+      throw new Error("RENDERER_CANARY");
     });
     vi.doMock("src/stores/clipboard", () => {
       throw new Error("STORE_CANARY");

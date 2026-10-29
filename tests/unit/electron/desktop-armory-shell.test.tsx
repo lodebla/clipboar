@@ -243,7 +243,7 @@ describe("desktop Quick Armory shell", () => {
     expect(container.querySelector(".quick-armory-app")?.getAttribute("data-size")).toBe("standard");
 
     const pointerDown = () => new Event("pointerdown", { bubbles: true, composed: true });
-    await act(async () => container.querySelector(".desktop-armory")?.dispatchEvent(pointerDown()));
+    await act(async () => { container.querySelector(".desktop-armory")?.dispatchEvent(pointerDown()); });
     expect(client.close).not.toHaveBeenCalled();
 
     await act(async () =>
@@ -260,7 +260,7 @@ describe("desktop Quick Armory shell", () => {
     expect(container.querySelector(".quick-armory-app")?.getAttribute("data-size")).toBe("large");
     expect(container.querySelector(".quick-armory-card__date")?.textContent).not.toBe(beforeTime);
 
-    await act(async () => document.body.dispatchEvent(pointerDown()));
+    await act(async () => { document.body.dispatchEvent(pointerDown()); });
     expect(client.close).toHaveBeenCalledTimes(1);
   });
 

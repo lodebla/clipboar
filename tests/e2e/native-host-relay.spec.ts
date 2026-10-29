@@ -36,7 +36,7 @@ test("the extension completes a versioned HELLO once the native host is register
   await page.goto(getPopupUrl(extensionId));
   const nativeStatus = () =>
     page.evaluate(async () => {
-      const response = await chrome.runtime.sendMessage({ type: "clipboard:get-native-status" });
+      const response = await chrome.runtime.sendMessage<{ status: unknown }>({ type: "clipboard:get-native-status" });
       return response.status;
     });
 

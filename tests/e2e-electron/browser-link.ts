@@ -96,7 +96,7 @@ export async function pairBrowser(app: DesktopApp, browser: LinkedBrowser, label
   await settings.getByRole("button", { name: "Associa un browser" }).click();
   const code = (await settings.getByTestId("pairing-code").innerText()).trim();
   const { page } = browser;
-  await page.locator('button:has-text("Settings")').click();
+  await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
   await page.getByTestId("pairing-code-input").fill(code);
   await page.getByRole("button", { name: "Associa browser al desktop" }).click();
   const browserFingerprint = (await page.getByTestId("browser-fingerprint").innerText()).trim();

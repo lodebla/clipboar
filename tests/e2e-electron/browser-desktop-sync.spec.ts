@@ -34,7 +34,7 @@ test.afterEach(async () => {
 
 test.beforeEach(() => {
   test.skip(process.platform !== "linux", "user-data-dir host lookup is Linux-specific");
-  test.skip(!existsSync(EXTENSION_DIR), "build the extension first (quasar build -m bex -T chrome)");
+  test.skip(!existsSync(EXTENSION_DIR), "build the extension first (npm run build:extension:chrome)");
 });
 
 const addFromBrowser = (linked: LinkedBrowser, id: string, content: string) =>

@@ -571,8 +571,8 @@ describe("paste runtime composition", () => {
     electron.state.shortcutHandlers.clear();
     electron.FakeBrowserWindow.instances.length = 0;
     process.env.APP_URL = "file:///opt/clipboard-manager/index.html";
-    process.env.QUASAR_ELECTRON_PRELOAD_FOLDER = "preload";
-    process.env.QUASAR_ELECTRON_PRELOAD_EXTENSION = ".cjs";
+    process.env.DESKTOP_PRELOAD_FOLDER = "preload";
+    process.env.DESKTOP_PRELOAD_EXTENSION = ".cjs";
     delete process.env.DEBUGGING;
 
     const runtimeTooltipLease: PasteTargetLease = {
@@ -681,12 +681,12 @@ describe("paste runtime composition", () => {
       const tooltipWindow = electron.FakeBrowserWindow.instances.find(
         (window) =>
           window.loadURL.mock.calls[0]?.[0] ===
-          "file:///opt/clipboard-manager/index.html#/tooltip",
+          "file:///opt/clipboard-manager/tooltip.html#/tooltip",
       );
       const armoryWindow = electron.FakeBrowserWindow.instances.find(
         (window) =>
           window.loadURL.mock.calls[0]?.[0] ===
-          "file:///opt/clipboard-manager/index.html#/armory",
+          "file:///opt/clipboard-manager/armory.html#/armory",
       );
       expect(tooltipWindow).toBeDefined();
       expect(armoryWindow).toBeDefined();
