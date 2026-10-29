@@ -1,9 +1,9 @@
 [workspace]
-members = ["host", "dpapi"]
+members = ["host", "dpapi", "win-helper"]
 resolver = "2"
 
 [profile.release]
-opt-level = 3
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"

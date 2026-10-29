@@ -2,11 +2,18 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { spawn } from "node:child_process";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
-import { createWindowsClipboardReader } from "../../../src-electron/clipboard/windows-clipboard-reader";
+import {
+  createWindowsClipboardReader,
+  type WindowsClipboardReaderOptions,
+} from "../../../src-electron/clipboard/windows-clipboard-reader";
 vi.mock("node:child_process", () => {
   const spawn = vi.fn();
   return { spawn, default: { spawn } };
 });
+
+const HELPER_PATH = "/fixtures/clipboard-win-helper.exe";
+const createReader = (options: WindowsClipboardReaderOptions = {}) =>
+  createWindowsClipboardReader({ helperPath: HELPER_PATH, ...options });
 
 interface FakeWorker extends EventEmitter {
   stdin: PassThrough;
@@ -24,9 +31,19 @@ function worker(): FakeWorker {
 afterEach(() => { vi.useRealTimers(); vi.mocked(spawn).mockReset(); });
 
 describe("native Windows clipboard reader", () => {
+  it("keeps a missing helper unavailable without throwing during warmup", async () => {
+    const reader = createReader({ helperPath: null });
+    await expect(reader.warm()).resolves.toBeUndefined();
+    await expect(reader.readSnapshot()).resolves.toBeNull();
+    await expect(reader.getSequence()).resolves.toBeNull();
+    expect(reader.getSourceAppLookupCounts()).toEqual({ ok: 0, timeout: 0, failed: 1, "no-owner": 0 });
+    expect(spawn).not.toHaveBeenCalled();
+    reader.dispose();
+  });
+
   it("preserves multi-file Unicode paths and owner metadata from one native snapshot", async () => {
     const child = worker();
-    const reader = createWindowsClipboardReader();
+    const reader = createReader();
     const result = reader.readSnapshot();
     await Promise.resolve();
     await sendReady(child);
@@ -42,27 +59,28 @@ describe("native Windows clipboard reader", () => {
     reader.dispose();
     expect(child.kill).toHaveBeenCalled();
   });
-  it("falls back from a hidden clipboard owner to foreground metadata and keeps the executable basename", async () => {
+  it("launches the clipboard helper with an explicit owner pid and only commands on stdin", async () => {
     const child = worker();
-    const reader = createWindowsClipboardReader();
+    const spawnWorker = vi.fn(() => child as never);
+    const reader = createReader({ spawn: spawnWorker as typeof spawn });
+    const warming = reader.warm();
+    await Promise.resolve();
+    expect(spawnWorker).toHaveBeenCalledWith(
+      HELPER_PATH,
+      ["clipboard", "--owner-pid", String(process.pid)],
+      { windowsHide: true, stdio: "pipe" },
+    );
+    await sendReady(child);
+    await warming;
     const result = reader.readSnapshot();
     await Promise.resolve();
-    const arguments_ = vi.mocked(spawn).mock.calls[0]?.[1] as string[] | undefined;
-    const encodedCommand = arguments_?.[arguments_.indexOf("-EncodedCommand") + 1];
-    const script = Buffer.from(encodedCommand ?? "", "base64").toString("utf16le");
-
-    expect(script).toContain("[ClipboardSourceNative]::IsWindowVisible($h)");
-    expect(script).toContain("[ClipboardSourceNative]::GetForegroundWindow()");
-    expect(script).toContain("[IO.Path]::GetFileNameWithoutExtension($path)");
-    expect(script).toContain("$name=$fallbackName");
-
-    await sendReady(child);
+    expect(child.stdin.read()?.toString()).toBe("snapshot\n");
     child.stdout.write(JSON.stringify({ sequence: 1, source: null, paths: [] }) + "\n");
-    await result;
+    await expect(result).resolves.toEqual({ sequence: 1, source: null, paths: [] });
     reader.dispose();
   });
   it("counts a snapshot without an external owner without retaining clip context", async () => {
-    const child = worker(); const reader = createWindowsClipboardReader();
+    const child = worker(); const reader = createReader();
     const result = reader.readSnapshot(); await Promise.resolve();
     await sendReady(child);
     const snapshot = { sequence: 1, source: null, paths: [] };
@@ -72,7 +90,7 @@ describe("native Windows clipboard reader", () => {
     reader.dispose();
   });
   it("rejects unsafe native path payloads without exposing partial data", async () => {
-    const child = worker(); const reader = createWindowsClipboardReader();
+    const child = worker(); const reader = createReader();
     const result = reader.readSnapshot(); await Promise.resolve();
     await sendReady(child);
     child.stdout.write(JSON.stringify({ sequence: 1, source: null, paths: ["C:\\bad\npath"] }) + "\n");
@@ -81,7 +99,7 @@ describe("native Windows clipboard reader", () => {
     reader.dispose();
   });
   it("distinguishes a detected clipboard race from an unavailable query", async () => {
-    const child = worker(); const reader = createWindowsClipboardReader();
+    const child = worker(); const reader = createReader();
     const result = reader.readSnapshot(); await Promise.resolve();
     await sendReady(child);
     child.stdout.write(JSON.stringify("stale") + "\n");
@@ -92,7 +110,7 @@ describe("native Windows clipboard reader", () => {
   it("keeps cold startup outside the request deadline but bounds both phases", async () => {
     vi.useFakeTimers();
     const child = worker();
-    const reader = createWindowsClipboardReader({ startupTimeoutMs: 5_000, requestTimeoutMs: 1_200 });
+    const reader = createReader({ startupTimeoutMs: 5_000, requestTimeoutMs: 1_200 });
     const result = reader.readSnapshot();
     await Promise.resolve();
     await vi.advanceTimersByTimeAsync(1_200);
@@ -110,7 +128,7 @@ describe("native Windows clipboard reader", () => {
   });
   it("bounds startup and refuses replacement until the timed-out helper closes", async () => {
     vi.useFakeTimers();
-    const child = worker(); const reader = createWindowsClipboardReader({ startupTimeoutMs: 5_000 });
+    const child = worker(); const reader = createReader({ startupTimeoutMs: 5_000 });
     const result = reader.readSnapshot(); await Promise.resolve();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(await result).toBeNull();

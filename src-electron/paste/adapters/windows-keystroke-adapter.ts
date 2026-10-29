@@ -9,6 +9,7 @@ import type {
   PasteInjectionResult,
   PasteTargetAdapter,
 } from "./paste-target-adapter";
+import { resolveWinHelperPath } from "../../windows/win-helper-path";
 
 interface OutputStream {
   on(event: "data", listener: (chunk: Buffer | string) => void): this;
@@ -33,7 +34,7 @@ interface SpawnedChild {
   kill?(signal?: NodeJS.Signals | number): boolean;
 }
 
-export type PowerShellSpawn = (
+export type WinHelperSpawn = (
   file: string,
   args: string[],
   options: {
@@ -43,7 +44,7 @@ export type PowerShellSpawn = (
 ) => SpawnedChild;
 
 export interface WindowsKeystrokeAdapterOptions {
-  spawn?: PowerShellSpawn;
+  spawn?: WinHelperSpawn;
   /** Deadline for target validation, foregrounding, and paste injection. */
   timeoutMs?: number;
   /**
@@ -53,9 +54,10 @@ export interface WindowsKeystrokeAdapterOptions {
   captureReadyTimeoutMs?: number;
   /** Response deadline for a foreground capture once the worker is ready. */
   captureTimeoutMs?: number;
-  /** Maximum time the background PowerShell worker may take to become ready. */
+  /** Maximum time the background helper may take to become ready. */
   startupTimeoutMs?: number;
-  executable?: string;
+  /** Explicit helper path for embedded runtimes and spawn harnesses. */
+  helperPath?: string | null;
   onDiagnostic?(event: { code: string; durationMs?: number }): void;
 }
 
@@ -90,9 +92,6 @@ interface WorkerSession {
   readyState: "pending" | "ready" | "failed";
   decoder: StringDecoder;
   outputBuffer: string;
-  stderrBuffer: string;
-  stderrPreambleSeen: boolean;
-  stderrBytes: number;
   startupTimer: NodeJS.Timeout;
   closePromise: Promise<void>;
   resolveClosed(): void;
@@ -101,243 +100,12 @@ interface WorkerSession {
 }
 
 const DEFAULT_TIMEOUT_MS = 3_000;
-// A warm capture normally answers in tens of milliseconds, but slow or
-// heavily scanned machines run PowerShell several times slower. Missing the
-// deadline silently degrades every confirmation to copy-only.
+// A warm capture normally answers in tens of milliseconds; keep its response
+// budget independent of the short copy-only readiness wait.
 const DEFAULT_CAPTURE_TIMEOUT_MS = 750;
 const CAPTURE_READY_WAIT_MS = 500;
 const DEFAULT_STARTUP_TIMEOUT_MS = 120_000;
 const MAX_LINE_BYTES = 64 * 1024;
-const MAX_STDERR_BYTES = 16 * 1024;
-
-/**
- * One hidden STA PowerShell process owns the Win32 bridge. Requests are fixed
- * JSON lines with operation names and validated numeric HWND/process IDs;
- * neither source text nor clipboard content crosses this boundary.
- */
-const WORKER_SCRIPT = String.raw`
-$ProgressPreference = 'SilentlyContinue'
-$ErrorActionPreference = 'Stop'
-[Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class ClipboardManagerWin32 {
-  [DllImport("user32.dll")]
-  public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")]
-  public static extern short GetAsyncKeyState(int key);
-  public static bool WaitForModifierRelease() {
-    var timer = System.Diagnostics.Stopwatch.StartNew();
-    int[] modifiers = { 0x10, 0x11, 0x12, 0x5B, 0x5C };
-    do {
-      bool held = false;
-      foreach (int key in modifiers) {
-        if ((GetAsyncKeyState(key) & 0x8000) != 0) { held = true; break; }
-      }
-      if (!held) return true;
-      System.Threading.Thread.Sleep(15);
-    } while (timer.ElapsedMilliseconds < 600);
-    return false;
-  }
-  [DllImport("user32.dll")]
-  public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool IsWindow(IntPtr hWnd);
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool BringWindowToTop(IntPtr hWnd);
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-  [DllImport("kernel32.dll")]
-  public static extern uint GetCurrentThreadId();
-  [StructLayout(LayoutKind.Sequential)]
-  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct POINT { public int X; public int Y; }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct GUITHREADINFO {
-    public int cbSize; public int flags;
-    public IntPtr hwndActive; public IntPtr hwndFocus; public IntPtr hwndCapture;
-    public IntPtr hwndMenuOwner; public IntPtr hwndMoveSize; public IntPtr hwndCaret;
-    public RECT rcCaret;
-  }
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO info);
-  [DllImport("user32.dll")]
-  [return: MarshalAs(UnmanagedType.Bool)]
-  public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
-  [DllImport("user32.dll")]
-  public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
-}
-'@
-Add-Type -AssemblyName System.Windows.Forms
-
-function Get-ForegroundTarget {
-  try { [void][ClipboardManagerWin32]::SetThreadDpiAwarenessContext([IntPtr](-4)) } catch {}
-  $handle = [ClipboardManagerWin32]::GetForegroundWindow()
-  if ($handle -eq [IntPtr]::Zero) { throw 'capture-failed' }
-  [uint32]$processId = 0
-  $threadId = [ClipboardManagerWin32]::GetWindowThreadProcessId($handle, [ref]$processId)
-  if ($processId -eq 0) { throw 'capture-failed' }
-  # Plain .NET lookup: the Get-Process cmdlet adds module and pipeline cost.
-  $process = [System.Diagnostics.Process]::GetProcessById([int]$processId)
-  try { $executableName = $process.ProcessName } finally { $process.Dispose() }
-  if (-not $executableName.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)) {
-    $executableName += '.exe'
-  }
-  $screen = [Windows.Forms.Screen]::FromHandle($handle)
-  $caret = $null
-  $info = New-Object ClipboardManagerWin32+GUITHREADINFO
-  $info.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($info)
-  if ([ClipboardManagerWin32]::GetGUIThreadInfo($threadId, [ref]$info) -and $info.hwndCaret -ne [IntPtr]::Zero) {
-    $point = New-Object ClipboardManagerWin32+POINT
-    $point.X = $info.rcCaret.Left
-    $point.Y = $info.rcCaret.Top
-    if ([ClipboardManagerWin32]::ClientToScreen($info.hwndCaret, [ref]$point)) {
-      $caret = [pscustomobject]@{
-        x = $point.X
-        y = $point.Y
-        width = [Math]::Max(1, $info.rcCaret.Right - $info.rcCaret.Left)
-        height = [Math]::Max(1, $info.rcCaret.Bottom - $info.rcCaret.Top)
-      }
-    }
-  }
-  return [pscustomobject]@{
-    windowId = ('0x{0:X16}' -f $handle.ToInt64())
-    processId = [int]$processId
-    executableName = $executableName
-    displayId = $screen.DeviceName
-    displayBounds = [pscustomobject]@{
-      x = $screen.Bounds.X; y = $screen.Bounds.Y
-      width = $screen.Bounds.Width; height = $screen.Bounds.Height
-    }
-    caretBounds = $caret
-  }
-}
-
-function Set-TargetForeground([IntPtr]$handle) {
-  $foreground = [ClipboardManagerWin32]::GetForegroundWindow()
-  if ($foreground -eq $handle) { return $true }
-  if ([ClipboardManagerWin32]::SetForegroundWindow($handle)) { return $true }
-  # This long-lived helper is not the foreground process, so Windows may
-  # refuse the switch. Sharing the current foreground thread's input state
-  # lets the request through without synthesizing keystrokes.
-  if ($foreground -eq [IntPtr]::Zero) { return $false }
-  [uint32]$ignoredProcessId = 0
-  $foregroundThread = [ClipboardManagerWin32]::GetWindowThreadProcessId($foreground, [ref]$ignoredProcessId)
-  $currentThread = [ClipboardManagerWin32]::GetCurrentThreadId()
-  if ($foregroundThread -eq 0 -or $foregroundThread -eq $currentThread) { return $false }
-  if (-not [ClipboardManagerWin32]::AttachThreadInput($currentThread, $foregroundThread, $true)) { return $false }
-  try {
-    [void][ClipboardManagerWin32]::BringWindowToTop($handle)
-    [void][ClipboardManagerWin32]::SetForegroundWindow($handle)
-  } finally {
-    [void][ClipboardManagerWin32]::AttachThreadInput($currentThread, $foregroundThread, $false)
-  }
-  return ([ClipboardManagerWin32]::GetForegroundWindow() -eq $handle)
-}
-
-# Run the capture path once before announcing readiness: first use of the
-# JSON cmdlets and of the capture code loads modules and compiles script
-# blocks, which would otherwise make the first real capture miss its deadline.
-try {
-  $null = ConvertFrom-Json -InputObject '{"version":1,"id":"0","op":"capture"}'
-  $null = ConvertTo-Json -InputObject ([pscustomobject]@{ id = '0'; ok = $true; result = (Get-ForegroundTarget) }) -Compress -Depth 5
-} catch {}
-
-[Console]::Out.WriteLine('{"event":"ready","version":1}')
-[Console]::Out.Flush()
-
-while ($null -ne ($line = [Console]::In.ReadLine())) {
-  $requestId = $null
-  $ok = $false
-  $result = $null
-  try {
-    if ($line.Length -gt 8192) { throw 'invalid-request' }
-    $request = ConvertFrom-Json -InputObject $line -ErrorAction Stop
-    $requestId = [string]$request.id
-    if ($request.version -ne 1 -or $requestId -notmatch '^[0-9]{1,20}$') {
-      throw 'invalid-request'
-    }
-
-    switch ([string]$request.op) {
-      'capture' {
-        $result = Get-ForegroundTarget
-        $ok = $true
-      }
-      { $_ -in @('validate', 'reactivate', 'paste') } {
-        if ($request.handle -isnot [ValueType] -or $request.processId -isnot [ValueType]) {
-          throw 'invalid-target'
-        }
-        $handleNumber = [double]$request.handle
-        $targetProcessId = [double]$request.processId
-        if ($handleNumber -le 0 -or $handleNumber -gt 9007199254740991 -or [Math]::Floor($handleNumber) -ne $handleNumber) {
-          throw 'invalid-target'
-        }
-        if ($targetProcessId -le 0 -or $targetProcessId -gt 2147483647 -or [Math]::Floor($targetProcessId) -ne $targetProcessId) {
-          throw 'invalid-target'
-        }
-        $handle = [IntPtr]::new([int64]$handleNumber)
-        $expectedProcessId = [uint32]$targetProcessId
-        if (-not [ClipboardManagerWin32]::IsWindow($handle)) {
-          $result = if ($request.op -eq 'paste') { 'failed' } else { $false }
-          $ok = $true
-          break
-        }
-        [uint32]$actualProcessId = 0
-        if ($request.op -eq 'validate') {
-          [void][ClipboardManagerWin32]::GetWindowThreadProcessId($handle, [ref]$actualProcessId)
-          $result = ($actualProcessId -eq $expectedProcessId)
-        } elseif ($request.op -eq 'reactivate') {
-          [void][ClipboardManagerWin32]::GetWindowThreadProcessId($handle, [ref]$actualProcessId)
-          $result = ($actualProcessId -eq $expectedProcessId -and (Set-TargetForeground $handle))
-        } else {
-          if (-not [ClipboardManagerWin32]::WaitForModifierRelease()) {
-            $result = 'failed'
-            $ok = $true
-            break
-          }
-          $foreground = [ClipboardManagerWin32]::GetForegroundWindow()
-          if ($foreground -ne $handle) {
-            $result = 'failed'
-          } else {
-            [void][ClipboardManagerWin32]::GetWindowThreadProcessId($foreground, [ref]$actualProcessId)
-            if ($actualProcessId -ne $expectedProcessId) {
-              $result = 'failed'
-            } else {
-              $keys = New-Object -ComObject WScript.Shell
-              $keys.SendKeys('^v')
-              $result = 'unverified'
-            }
-          }
-        }
-        $ok = $true
-      }
-      default { throw 'invalid-operation' }
-    }
-  } catch {
-    $ok = $false
-    $result = $null
-  }
-  if ($null -ne $requestId -and $requestId -match '^[0-9]{1,20}$') {
-    $response = [pscustomobject]@{ id = $requestId; ok = $ok; result = $result }
-    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $response -Compress -Depth 5))
-    [Console]::Out.Flush()
-  }
-}
-`;
-
-function encodePowerShell(script: string): string {
-  return Buffer.from(script, "utf16le").toString("base64");
-}
 
 function parseHandle(windowId: string): number | null {
   const match = /^0x([0-9a-f]{1,16})$/i.exec(windowId);
@@ -443,8 +211,8 @@ export function createWindowsKeystrokeAdapter(
     options.captureReadyTimeoutMs,
     CAPTURE_READY_WAIT_MS,
   );
-  const executable = options.executable ?? "powershell.exe";
-  const spawnProcess: PowerShellSpawn =
+  const helperPath = options.helperPath === undefined ? resolveWinHelperPath() : options.helperPath;
+  const spawnProcess: WinHelperSpawn =
     options.spawn ??
     ((file, args, spawnOptions) =>
       nodeSpawn(file, args, spawnOptions) as unknown as SpawnedChild);
@@ -453,7 +221,7 @@ export function createWindowsKeystrokeAdapter(
   const sessions = new Set<WorkerSession>();
   let disposed = false;
   let nextRequestId = 1;
-  let readiness: PasteAdapterReadiness = "starting";
+  let readiness: PasteAdapterReadiness = helperPath === null ? "unavailable" : "starting";
   const readinessListeners = new Set<(state: PasteAdapterReadiness) => void>();
   const setReadiness = (state: PasteAdapterReadiness): void => {
     if (readiness === state) return;
@@ -544,21 +312,16 @@ export function createWindowsKeystrokeAdapter(
   const ensureWorker = (): WorkerSession | null => {
     if (disposed) return null;
     if (worker !== null) return worker.ended ? null : worker;
-    const args = [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-STA",
-      "-WindowStyle",
-      "Hidden",
-      "-EncodedCommand",
-      encodePowerShell(WORKER_SCRIPT),
-    ];
+    if (helperPath === null) {
+      options.onDiagnostic?.({ code: "PASTE_HELPER_FAILED", durationMs: 0 });
+      setReadiness("unavailable");
+      return null;
+    }
     let child: SpawnedChild;
     const startedAt = Date.now();
     setReadiness("starting");
     try {
-      child = spawnProcess(executable, args, {
+      child = spawnProcess(helperPath, ["paste"], {
         windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
       });
@@ -579,9 +342,6 @@ export function createWindowsKeystrokeAdapter(
       readyState: "pending" as const,
       decoder: new StringDecoder("utf8"),
       outputBuffer: "",
-      stderrBuffer: "",
-      stderrPreambleSeen: false,
-      stderrBytes: 0,
       startupTimer: setTimeout(() => stopWorker(session, "PASTE_HELPER_STARTUP_TIMEOUT"), startupTimeoutMs),
       closePromise,
       resolveClosed,
@@ -613,32 +373,7 @@ export function createWindowsKeystrokeAdapter(
     });
     child.stderr?.on("data", (chunk) => {
       if (session.ended) return;
-      const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
-      session.stderrBytes += Buffer.byteLength(text, "utf8");
-      if (session.stderrBytes > MAX_STDERR_BYTES) {
-        stopWorker(session);
-        return;
-      }
-      if (!session.stderrPreambleSeen) {
-        session.stderrBuffer += text;
-        const preamble = "#< CLIXML";
-        if (
-          session.stderrBuffer.length < preamble.length &&
-          preamble.startsWith(session.stderrBuffer)
-        ) {
-          return;
-        }
-        if (!session.stderrBuffer.startsWith(preamble)) {
-          stopWorker(session);
-          return;
-        }
-        const afterPreamble = session.stderrBuffer.slice(preamble.length);
-        session.stderrBuffer = "";
-        session.stderrPreambleSeen = true;
-        if (afterPreamble.trim().length > 0) stopWorker(session);
-        return;
-      }
-      if (text.trim().length > 0) stopWorker(session);
+      if (chunk.length > 0) stopWorker(session);
     });
     child.once("error", () => stopWorker(session));
     child.once("close", () => {

@@ -5,7 +5,7 @@
  * Usage: npm run build:electron:release
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -188,11 +188,14 @@ export function verifyAuthenticodeSignatures(
         continue;
       }
 
-      const signerThumbprint = normalizeThumbprint(signature.signerThumbprint);
+      const signerThumbprints = Array.isArray(signature.signerThumbprints)
+        ? signature.signerThumbprints.map(normalizeThumbprint)
+        : [normalizeThumbprint(signature.signerThumbprint)];
       const pfxThumbprints = Array.isArray(signature.certificateThumbprints)
         ? signature.certificateThumbprints.map(normalizeThumbprint)
         : [];
-      if (!signerThumbprint || !pfxThumbprints.includes(signerThumbprint)) {
+      if (signerThumbprints.length === 0 ||
+          signerThumbprints.some((thumbprint) => !thumbprint || !pfxThumbprints.includes(thumbprint))) {
         failures.push(
           `${installer}: Authenticode signer does not match WIN_CSC_FILE`,
         );
@@ -216,54 +219,73 @@ export function verifyAuthenticodeSignatures(
   }
   return verified;
 }
-function powershellLiteral(value) {
-  return `'${String(value).replaceAll("'", "''")}'`;
+/** Verify all embedded signatures with the Windows SDK's SignTool. */
+export function readWindowsExecutableSignature(installer, execute = execFileSync) {
+  const env = { ...process.env };
+  delete env.CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD;
+  let output;
+  try {
+    output = execute("signtool.exe", ["verify", "/pa", "/all", "/v", installer], {
+      encoding: "utf8", windowsHide: true, timeout: 30_000, maxBuffer: 1024 * 1024, env,
+    });
+  } catch {
+    return { status: "Invalid", statusMessage: "SignTool verification failed" };
+  }
+
+  const signerThumbprints = [];
+  let signerSubject = null;
+  // SignTool prints each signing chain root-first, ending at its leaf. Do not
+  // mistake the root or the separate timestamp chain for the executable signer.
+  for (const signature of output.split(/^\s*Signature Index:/m).slice(1)) {
+    const chain = signature.split(/^[ \t]*Signing Certificate Chain:[ \t]*\r?$/m)[1]
+      ?.split(/^[ \t]*(?:The signature is timestamped:|Timestamp Verified by:|Successfully verified:)/m)[0];
+    if (!chain) throw new Error("SignTool did not report a signing certificate chain");
+    const hashes = [...chain.matchAll(/^\s*SHA1 hash:\s*(.*?)\s*$/gm)];
+    const leaf = normalizeThumbprint(hashes.at(-1)?.[1]);
+    if (!/^[0-9A-F]{40}$/.test(leaf)) {
+      throw new Error("SignTool did not report a complete signer thumbprint");
+    }
+    signerThumbprints.push(leaf);
+    const subjects = [...chain.matchAll(/^\s*Issued to:\s*(.*?)\s*$/gm)];
+    signerSubject = subjects.at(-1)?.[1] ?? null;
+  }
+  if (signerThumbprints.length === 0) {
+    throw new Error("SignTool did not report any signer thumbprints");
+  }
+  return {
+    status: "Valid", signerSubject,
+    signerThumbprint: signerThumbprints[0], signerThumbprints,
+  };
 }
 
-/** Uses inbox Windows PowerShell and its Get-AuthenticodeSignature cmdlet. */
-/** Uses Windows PowerShell to check the exe and the certificate in WIN_CSC_FILE. */
+/** Match the executable's verified signer leaves to the configured PKCS#12. */
 export function readAuthenticodeSignature(
   installer,
   certificateFile,
   certificatePassword,
   execute = execFileSync,
 ) {
-  const command = [
-    "$pfxPassword = ConvertTo-SecureString -String $env:CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD -AsPlainText -Force",
-    `$pfxData = Get-PfxData -FilePath ${powershellLiteral(certificateFile)} -Password $pfxPassword`,
-    "$pfxThumbprints = @($pfxData.EndEntityCertificates | ForEach-Object { [string]$_.Thumbprint })",
-    `$signature = Get-AuthenticodeSignature -LiteralPath ${powershellLiteral(installer)}`,
-    "[pscustomobject]@{ status = [string]$signature.Status; statusMessage = [string]$signature.StatusMessage; signerSubject = [string]$signature.SignerCertificate.Subject; signerThumbprint = [string]$signature.SignerCertificate.Thumbprint; certificateThumbprints = $pfxThumbprints } | ConvertTo-Json -Compress",
-  ].join("; ");
-  const output = execute(
-    "powershell.exe",
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
-    {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 30_000,
-      maxBuffer: 1024 * 1024,
-      env: {
-        ...process.env,
-        CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD: certificatePassword,
-      },
-    },
-  );
-  const result = JSON.parse(output.trim());
-  const certificateThumbprints = result.certificateThumbprints;
-  return {
-    status: String(result.status ?? "UnknownError"),
-    statusMessage: result.statusMessage ? String(result.statusMessage) : null,
-    signerSubject: result.signerSubject ? String(result.signerSubject) : null,
-    signerThumbprint: result.signerThumbprint
-      ? String(result.signerThumbprint)
-      : null,
-    certificateThumbprints: Array.isArray(certificateThumbprints)
-      ? certificateThumbprints.map(String)
-      : certificateThumbprints
-        ? [String(certificateThumbprints)]
-        : [],
-  };
+  const signature = readWindowsExecutableSignature(installer, execute);
+  if (signature.status !== "Valid") return signature;
+  let certificates;
+  try {
+    certificates = execute("openssl", [
+      "pkcs12", "-in", certificateFile, "-clcerts", "-nokeys",
+      "-passin", "env:CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD",
+    ], {
+      encoding: "utf8", windowsHide: true, timeout: 30_000, maxBuffer: 1024 * 1024,
+      env: { ...process.env, CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD: certificatePassword },
+    });
+  } catch {
+    throw new Error("OpenSSL could not read the signing certificate");
+  }
+  const certificateThumbprints = [
+    ...certificates.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g),
+  ].map(([pem]) => normalizeThumbprint(new X509Certificate(pem).fingerprint.replaceAll(":", "")));
+  if (certificateThumbprints.length === 0) {
+    throw new Error("Signing PFX contains no readable end-entity certificate");
+  }
+  return { ...signature, certificateThumbprints };
 }
 
 function validatePackagedArtifacts(
@@ -275,11 +297,13 @@ function validatePackagedArtifacts(
   const nativeHostDir = join(unpackedDir, "resources", "native-host");
   const applicationPath = join(unpackedDir, "ClipBoard Manager.exe");
   const nativeHostPath = join(nativeHostDir, "clipboard-manager-host.exe");
+  const winHelperPath = join(unpackedDir, "resources", "win-helper", "clipboard-win-helper.exe");
   const extensionIdsPath = join(nativeHostDir, "extension-ids.json");
 
   for (const requiredFile of [
     applicationPath,
     nativeHostPath,
+    winHelperPath,
     extensionIdsPath,
   ]) {
     if (!isRegularFile(requiredFile)) {

@@ -109,6 +109,8 @@ export interface ArmoryWindowHandle {
   show(): void;
   focus(): void;
   hide(): void;
+  minimize(): void;
+  restore(): void;
   isVisible(): boolean;
   isFocused(): boolean;
   isDestroyed(): boolean;
@@ -130,6 +132,8 @@ export interface ArmoryWindowController {
   start(): void;
   show(lease: PasteTargetLease | null): Promise<ArmoryPlacementResult>;
   hide(): void;
+  minimize(): void;
+  restore(): void;
   isVisible(): boolean;
   /** True while the HUD owns keyboard focus (a dismissal hands it back). */
   isFocused(): boolean;
@@ -188,6 +192,8 @@ export function createArmoryWindowController(
       return placement;
     },
     hide,
+    minimize: () => live()?.minimize(),
+    restore: () => live()?.restore(),
     isVisible: () => Boolean(live()?.isVisible()),
     isFocused: () => Boolean(live()?.isFocused()),
     dispose() {

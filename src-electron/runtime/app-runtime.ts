@@ -1408,7 +1408,7 @@ function defaultSyncComponent(services: RuntimeServices): RuntimeComponent {
       });
       services.syncService = service;
       // Publishing the endpoint writes durable files and, on Windows, protects the
-      // link secret through PowerShell DPAPI: never delay app startup for it.
+      // link secret through DPAPI: never delay app startup for it.
       starting = service.start().catch(() => undefined);
     },
     stop: async () => {
@@ -1658,16 +1658,21 @@ function createRuntimeServices(): RuntimeServices {
 
   // Renderer and shortcut-toggle hides are user dismissals. Windows does not
   // give the foreground back to the previous app when a focused overlay
-  // hides, so the next capture would find nothing: a focused overlay hands
-  // it back to its captured target. After a blur the user already chose
-  // another window, so nothing is restored.
+  // hides, so a focused overlay hands it back to its captured target. Without
+  // a lease, minimizing first lets Windows activate the next window in Z-order.
+  // After a blur the user already chose another window, so nothing is restored.
   const dismissOverlay = async (surface: OverlaySurface): Promise<void> => {
     const window =
       surface === "tooltip" ? services.tooltipWindow : services.armoryWindow;
     if (!window) return;
     const hadFocus = window.isFocused();
+    const handBackWithoutLease =
+      hadFocus && !services.pasteRuntime?.coordinator.leaseFor(surface);
+    if (handBackWithoutLease) window.minimize();
     window.hide();
-    if (hadFocus) await services.pasteRuntime?.restoreFocus(surface);
+    // Clear the minimized state while hidden so the next show is normal.
+    if (handBackWithoutLease) window.restore();
+    else if (hadFocus) await services.pasteRuntime?.restoreFocus(surface);
   };
   services.overlayController = {
     hideTooltip: () => dismissOverlay("tooltip"),

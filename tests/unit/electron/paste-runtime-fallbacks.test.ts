@@ -3,6 +3,7 @@ import type { HistoryPayload } from "../../../src/shared/history-repository";
 import type { PasteTargetLease } from "../../../src/shared/paste-contracts";
 import type { PasteTargetAdapter, PasteInjectionResult } from "../../../src-electron/paste/adapters/paste-target-adapter";
 import { createPasteRuntimeComposition } from "../../../src-electron/paste/paste-runtime-composition";
+import { createWindowsKeystrokeAdapter } from "../../../src-electron/paste/adapters/windows-keystroke-adapter";
 
 const APP_PID = 9_000;
 
@@ -18,6 +19,7 @@ const EXTERNAL_LEASE: PasteTargetLease = {
 };
 
 interface HarnessOptions {
+  adapter?: PasteTargetAdapter;
   captured?: PasteTargetLease | null;
   autoPasteEnabled?: boolean;
   resolvePayload?: (itemId: string) => Promise<HistoryPayload | null>;
@@ -36,7 +38,7 @@ function createHarness(options: HarnessOptions = {}) {
     injectPaste: vi.fn(async (): Promise<PasteInjectionResult> => "unverified"),
   };
   const runtime = createPasteRuntimeComposition({
-    adapter,
+    adapter: options.adapter ?? adapter,
     clipboard: {
       writeText: (value) => {
         clipboardText = value;
@@ -90,6 +92,32 @@ function expectNoTargetInteraction(adapter: PasteTargetAdapter) {
 }
 
 describe("paste runtime fallbacks", () => {
+  it.each(["tooltip", "quick-armory"] as const)(
+    "opens %s copy-only when the native helper is absent",
+    async (source) => {
+      const spawn = vi.fn(() => { throw new Error("missing helper must not spawn"); });
+      const adapter = createWindowsKeystrokeAdapter({ helperPath: null, spawn });
+      const harness = createHarness({ adapter });
+      try {
+        expect(adapter.readiness?.()).toBe("unavailable");
+        await (source === "tooltip"
+          ? harness.runtime.coordinator.openTooltip()
+          : harness.runtime.coordinator.openArmory());
+        expect(harness.shown).toEqual([source]);
+        expect(harness.runtime.coordinator.leaseFor(source)).toBeNull();
+
+        const result = await harness.runtime.pasteController.paste({ itemId: "clip-1", source });
+        expect(result).toMatchObject({
+          status: "copied-only", copied: true, injected: false, diagnosticCode: "target.missing",
+        });
+        expect(harness.clipboard()).toBe("content:clip-1");
+        expect(spawn).not.toHaveBeenCalled();
+      } finally {
+        await harness.runtime.stop();
+      }
+    },
+  );
+
   it.each([["newline", "content:second\ncontent:first"], ["space", "content:second content:first"], ["none", "content:secondcontent:first"]] as const)("pastes the ordered selection with %s through the existing transaction", async (separator, expected) => {
     const harness = createHarness({ resolvePayload: async id => ({
       id, type: id === "image" ? "image" : "text", content: `content:${id}`,

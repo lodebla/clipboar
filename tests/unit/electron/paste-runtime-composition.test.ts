@@ -58,6 +58,7 @@ const electron = vi.hoisted(() => {
     readonly setBounds = vi.fn();
     readonly setOpacity = vi.fn();
     readonly getBounds = vi.fn(() => ({ x: 0, y: 0, width: 720, height: 560 }));
+    readonly minimize = vi.fn();
     readonly restore = vi.fn();
     readonly destroy = vi.fn();
     readonly isDestroyed = vi.fn(() => false);

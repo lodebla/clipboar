@@ -13,6 +13,7 @@ export interface AuthenticodeResult {
   statusMessage?: string | null;
   signerSubject?: string | null;
   signerThumbprint?: string | null;
+  signerThumbprints?: string[];
   certificateThumbprints?: string[];
 }
 
@@ -27,7 +28,7 @@ export type AuthenticodeReader = (
   certificatePassword: string,
 ) => AuthenticodeResult;
 
-export type PowerShellExecutor = (
+export type SigningToolExecutor = (
   command: string,
   args: string[],
   options: ExecFileSyncOptionsWithStringEncoding,
@@ -59,7 +60,11 @@ export function readAuthenticodeSignature(
   installer: string,
   certificateFile: string,
   certificatePassword: string,
-  execute?: PowerShellExecutor,
+  execute?: SigningToolExecutor,
+): AuthenticodeResult;
+export function readWindowsExecutableSignature(
+  installer: string,
+  execute?: SigningToolExecutor,
 ): AuthenticodeResult;
 export function runReleasePackaging(
   options?: ReleasePackagingOptions,

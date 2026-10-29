@@ -1,6 +1,7 @@
-import { execFile } from "node:child_process";
+import { execFile as nodeExecFile } from "node:child_process";
 import { access } from "node:fs/promises";
 import type { FileEntry } from "../../src/shared/types";
+import { resolveWinHelperPath } from "../windows/win-helper-path";
 
 /** References only: availability is evaluated at use time, never persisted. */
 export async function areFilesAvailable(files: readonly FileEntry[]): Promise<boolean> {
@@ -13,22 +14,42 @@ export async function areFilesAvailable(files: readonly FileEntry[]): Promise<bo
   }
 }
 
+export interface WriteWindowsFileListOptions {
+  helperPath?: string | null;
+  execFile?: typeof nodeExecFile;
+}
+
 /** Windows clipboard CF_HDROP, with paths passed as stdin rather than executable code. */
-export function writeWindowsFileList(paths: readonly string[]): Promise<void> {
-  const script = `[Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-Add-Type -AssemblyName System.Windows.Forms
-$paths = ConvertFrom-Json ([Console]::In.ReadToEnd())
-$list = New-Object System.Collections.Specialized.StringCollection
-foreach ($path in $paths) { [void]$list.Add([string]$path) }
-[System.Windows.Forms.Clipboard]::SetFileDropList($list)`;
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
-  const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
-    { windowsHide: true, timeout: 5_000, maxBuffer: 16_384 }, (error) => {
-      if (error) reject(new Error("FILE_CLIPBOARD_WRITE_FAILED"));
-      else resolve();
-    });
-  child.stdin?.on("error", () => reject(new Error("FILE_CLIPBOARD_WRITE_FAILED")));
-  child.stdin?.end(JSON.stringify(paths), "utf8");
-  return promise;
+export function writeWindowsFileList(
+  paths: readonly string[],
+  options: WriteWindowsFileListOptions = {},
+): Promise<void> {
+  const helperPath = options.helperPath === undefined ? resolveWinHelperPath() : options.helperPath;
+  const execute = options.execFile ?? nodeExecFile;
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(new Error("FILE_CLIPBOARD_WRITE_FAILED"));
+    if (helperPath === null) {
+      fail();
+      return;
+    }
+    try {
+      const child = execute(
+        helperPath,
+        ["write-files"],
+        { windowsHide: true, timeout: 5_000, maxBuffer: 16_384 },
+        (error) => {
+          if (error) fail();
+          else resolve();
+        },
+      );
+      if (!child.stdin) {
+        fail();
+        return;
+      }
+      child.stdin.on("error", fail);
+      child.stdin.end(JSON.stringify(paths), "utf8");
+    } catch {
+      fail();
+    }
+  });
 }

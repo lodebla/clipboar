@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-10-29
+
+### Changed
+
+- Replaced the Windows paste, clipboard-reader, file-list writer and desktop-link DPAPI bridges with the standalone Rust `clipboard-win-helper`, sharing the native host's CurrentUser DPAPI implementation.
+- Packaged and signed the helper with the Windows app, added fail-closed release/installer checks and a real-Windows ready-latency/RSS benchmark, and retained copy-only behavior when the helper is missing or blocked.
+- Return focus from a dismissed, focused overlay even without a captured target by minimizing before hiding and restoring while hidden; blur dismissal does not steal focus.
+
 ## [0.11.3] - 2026-10-28
 
 ### Changed

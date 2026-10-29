@@ -1,7 +1,8 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { win32 } from "node:path";
 import { isSourceApp } from "../../src/shared/data-contracts";
 import type { CaptureSource, SourceAppLookupCounts, SourceAppLookupOutcome } from "./source-app";
+import { resolveWinHelperPath } from "../windows/win-helper-path";
 
 export interface NativeClipboardSnapshot {
   sequence: number;
@@ -10,7 +11,7 @@ export interface NativeClipboardSnapshot {
 }
 
 export interface WindowsClipboardReader {
-  /** Starts the bounded STA worker and waits only for its Add-Type ready signal. */
+  /** Starts the bounded helper worker and waits only for its ready signal. */
   warm(): Promise<void>;
   readSnapshot(): Promise<NativeClipboardSnapshot | "stale" | null>;
   getSequence(): Promise<number | null>;
@@ -19,70 +20,12 @@ export interface WindowsClipboardReader {
 }
 
 export interface WindowsClipboardReaderOptions {
+  helperPath?: string | null;
+  spawn?: typeof nodeSpawn;
   startupTimeoutMs?: number;
   requestTimeoutMs?: number;
 }
 
-const WINDOWS_CLIPBOARD_SCRIPT = `
-[Console]::InputEncoding=New-Object System.Text.UTF8Encoding($false)
-[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Text;
-public static class ClipboardSourceNative {
- [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
- [DllImport("user32.dll")] public static extern IntPtr GetClipboardOwner();
- [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
- [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
- [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
- [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder b, int n);
-}
-'@
-[Console]::WriteLine('{"event":"ready","version":1}')
-[Console]::Out.Flush()
-while($null -ne ($command=[Console]::ReadLine())) {
- try {
-  $sequence=[ClipboardSourceNative]::GetClipboardSequenceNumber()
-  if($command -eq 'sequence'){[Console]::WriteLine(($sequence|ConvertTo-Json -Compress));continue}
-  $source=$null
-  $windows=@([ClipboardSourceNative]::GetClipboardOwner(),[ClipboardSourceNative]::GetForegroundWindow())
-  for($index=0;$index -lt $windows.Count;$index++) {
-   $h=$windows[$index]
-   if($h -eq [IntPtr]::Zero){continue}
-   if($index -eq 0 -and ![ClipboardSourceNative]::IsWindowVisible($h)){continue}
-   [uint32]$ownerId=0
-   [void][ClipboardSourceNative]::GetWindowThreadProcessId($h,[ref]$ownerId)
-   if($ownerId -eq ${process.pid}){$source=@{ownProcess=$true};break}
-   try {
-    $p=Get-Process -Id $ownerId -ErrorAction Stop
-    $path=$p.Path
-    if(!$path){continue}
-    $fallbackName=$null
-    try {$fallbackName=[IO.Path]::GetFileNameWithoutExtension($path)} catch { }
-    if(!$fallbackName -or !$fallbackName.Trim()){$fallbackName=$p.ProcessName}
-    $name=$fallbackName
-    try {
-     $info=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
-     if($info.FileDescription -and $info.FileDescription.Trim()){$name=$info.FileDescription.Trim()}
-     elseif($info.ProductName -and $info.ProductName.Trim()){$name=$info.ProductName.Trim()}
-    } catch { }
-    if(!$name -or !$name.Trim()){$name=$fallbackName}
-    $title=New-Object Text.StringBuilder 513
-    [void][ClipboardSourceNative]::GetWindowText($h,$title,513)
-    $source=@{name=$name.Substring(0,[Math]::Min(160,$name.Length));executable=$path;windowTitle=$title.ToString()}
-    break
-   } catch { continue }
-  }
-  $paths=@()
-  if([System.Windows.Forms.Clipboard]::ContainsFileDropList()) {
-   $drop=[System.Windows.Forms.Clipboard]::GetFileDropList()
-   if($drop.Count -le 100){$paths=@($drop|ForEach-Object {[string]$_})}
-  }
-  if($sequence -ne [ClipboardSourceNative]::GetClipboardSequenceNumber()){[Console]::WriteLine('"stale"');continue}
-  [Console]::WriteLine((@{sequence=$sequence;source=$source;paths=$paths}|ConvertTo-Json -Compress -Depth 4))
- } catch {[Console]::WriteLine('null')}
-}
-`;
 
 const SOURCE_APP_TIMEOUT = Symbol("source-app-timeout");
 const SOURCE_APP_FAILED = Symbol("source-app-failed");
@@ -93,6 +36,8 @@ type WorkerReadiness = "ready" | "timeout" | "failed" | "cancelled";
 export function createWindowsClipboardReader(
   options: WindowsClipboardReaderOptions = {},
 ): WindowsClipboardReader {
+  const helperPath = options.helperPath === undefined ? resolveWinHelperPath() : options.helperPath;
+  const spawnProcess = options.spawn ?? nodeSpawn;
   const startupTimeoutValue = options.startupTimeoutMs;
   const requestTimeoutValue = options.requestTimeoutMs;
   const startupTimeoutMs = startupTimeoutValue !== undefined && Number.isInteger(startupTimeoutValue) && startupTimeoutValue > 0
@@ -141,17 +86,11 @@ export function createWindowsClipboardReader(
     child?.kill();
     finish(outcome === "timeout" ? SOURCE_APP_TIMEOUT : outcome === "failed" ? SOURCE_APP_FAILED : SOURCE_APP_CANCELLED);
   };
-  const startWorker = (): void => {
-    const worker = spawn(
-      "powershell.exe",
-      [
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-STA",
-        "-EncodedCommand",
-        Buffer.from(WINDOWS_CLIPBOARD_SCRIPT, "utf16le").toString("base64"),
-      ],
+  const startWorker = (): boolean => {
+    if (helperPath === null) return false;
+    const worker = spawnProcess(
+      helperPath,
+      ["clipboard", "--owner-pid", String(process.pid)],
       { windowsHide: true, stdio: "pipe" },
     );
     child = worker;
@@ -196,7 +135,9 @@ export function createWindowsClipboardReader(
         newline = output.indexOf("\n");
       }
     });
-    worker.stderr.resume(); // Never log private native clipboard output.
+    worker.stderr.on("data", (data: Buffer | string) => {
+      if (worker === child && !closing && data.length > 0) terminate("failed");
+    });
     worker.stdin.on("error", () => terminate("failed"));
     worker.on("error", () => terminate("failed"));
     worker.on("close", () => {
@@ -216,6 +157,7 @@ export function createWindowsClipboardReader(
       output = "";
     });
     startupTimer = setTimeout(() => terminate("timeout"), startupTimeoutMs);
+    return true;
   };
 
   const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
@@ -230,7 +172,11 @@ export function createWindowsClipboardReader(
       activeCommand = command;
       if (!child) {
         try {
-          startWorker();
+          if (!startWorker()) {
+            if (command === "snapshot") recordLookup("failed");
+            activeCommand = null;
+            return SOURCE_APP_FAILED;
+          }
         } catch {
           if (command === "snapshot") recordLookup("failed");
           activeCommand = null;

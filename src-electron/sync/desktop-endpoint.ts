@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeAtomicFile } from "../repository/atomic-file";
+import { resolveWinHelperPath } from "../windows/win-helper-path";
 
 /**
  * Where the desktop app and the native host meet (plan Task 12). Electron
@@ -119,18 +120,19 @@ export interface SecretProtector {
   unprotect(stored: Uint8Array): Promise<Uint8Array>;
 }
 
-export type PowerShellRunner = (script: string, input: string) => Promise<string>;
-
-const DPAPI_ENTROPY = "clipboard-manager/desktop-link/v1";
+export type WinHelperRunner = (
+  operation: "protect" | "unprotect",
+  input: string,
+) => Promise<string>;
 
 /**
- * Electron protects the raw CurrentUser DPAPI blob through PowerShell
- * `ProtectedData`; the Rust host reads the same bytes through native/dpapi.
- * Elsewhere (development/tests), the secret relies on 0600 permissions only.
+ * Electron protects the raw CurrentUser DPAPI blob through the native helper;
+ * the Rust host reads the same bytes through native/dpapi. Elsewhere (development
+ * and tests), the secret relies on 0600 permissions only.
  */
 export function createSecretProtector(
   platform: NodeJS.Platform,
-  runPowerShell: PowerShellRunner = runWindowsPowerShell,
+  runHelper: WinHelperRunner = runWindowsHelper,
 ): SecretProtector {
   if (platform !== "win32") {
     return {
@@ -139,34 +141,41 @@ export function createSecretProtector(
       unprotect: async (stored) => new Uint8Array(stored),
     };
   }
-  const dpapi = async (operation: "Protect" | "Unprotect", bytes: Uint8Array) => {
-    const script = [
-      "Add-Type -AssemblyName System.Security",
-      "$data = [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())",
-      `$entropy = [Text.Encoding]::UTF8.GetBytes('${DPAPI_ENTROPY}')`,
-      `$out = [Security.Cryptography.ProtectedData]::${operation}($data, $entropy, 'CurrentUser')`,
-      "[Console]::Out.Write([Convert]::ToBase64String($out))",
-    ].join("; ");
-    const output = await runPowerShell(script, Buffer.from(bytes).toString("base64"));
+  const dpapi = async (operation: "protect" | "unprotect", bytes: Uint8Array) => {
+    const output = await runHelper(operation, Buffer.from(bytes).toString("base64"));
     return new Uint8Array(Buffer.from(output.trim(), "base64"));
   };
   return {
     kind: "dpapi",
-    protect: (secret) => dpapi("Protect", secret),
-    unprotect: (stored) => dpapi("Unprotect", stored),
+    protect: (secret) => dpapi("protect", secret),
+    unprotect: (stored) => dpapi("unprotect", stored),
   };
 }
 
-function runWindowsPowerShell(script: string, input: string): Promise<string> {
-  return new Promise((resolve, reject) => {
+function runWindowsHelper(operation: "protect" | "unprotect", input: string): Promise<string> {
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
+  const fail = () => reject(new Error("DPAPI_FAILED"));
+  const helper = resolveWinHelperPath();
+  if (!helper) {
+    fail();
+    return promise;
+  }
+  try {
     const child = execFile(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-      { windowsHide: true, timeout: 15_000, maxBuffer: 1024 * 1024 },
-      (error, stdout) => (error ? reject(new Error("DPAPI_FAILED")) : resolve(stdout)),
+      helper,
+      ["dpapi", operation],
+      { windowsHide: true, timeout: 15_000, maxBuffer: 1024 * 1024, encoding: "utf8" },
+      (error, stdout) => (error ? fail() : resolve(stdout)),
     );
-    child.stdin?.end(input);
-  });
+    if (!child.stdin) fail();
+    else {
+      child.stdin.on("error", fail);
+      child.stdin.end(input);
+    }
+  } catch {
+    fail();
+  }
+  return promise;
 }
 
 export async function writeLinkSecret(

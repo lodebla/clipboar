@@ -132,6 +132,8 @@ class FakeWindow implements ArmoryWindowHandle {
   hide = vi.fn(() => {
     this.visible = false;
   });
+  minimize = vi.fn();
+  restore = vi.fn();
   isVisible = () => this.visible;
   isFocused = () => this.focused;
   isDestroyed = () => this.destroyed;

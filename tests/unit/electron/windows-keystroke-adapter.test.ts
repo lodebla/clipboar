@@ -24,6 +24,7 @@ interface PasteTargetAdapter {
 type Spawn = (file: string, args: string[], options: unknown) => FakeChild;
 
 interface AdapterDependencies {
+  helperPath?: string | null;
   spawn: Spawn;
   timeoutMs?: number;
   captureReadyTimeoutMs?: number;
@@ -135,6 +136,7 @@ const VALID_CAPTURE = {
   executableName: LEASE.executableName,
   displayId: LEASE.displayId,
 };
+const HELPER_PATH = "/fixtures/clipboard-win-helper.exe";
 
 let adapterModule: AdapterModule | undefined;
 
@@ -167,7 +169,7 @@ beforeAll(async () => {
 function requireFactory(): AdapterFactory {
   const factory = adapterModule?.createWindowsKeystrokeAdapter;
   expect(typeof factory, RED_MESSAGE).toBe("function");
-  return factory as AdapterFactory;
+  return (dependencies) => (factory as AdapterFactory)({ helperPath: HELPER_PATH, ...dependencies });
 }
 
 async function flushMicrotasks(turns = 12): Promise<void> {
@@ -187,25 +189,7 @@ function requests(child: FakeChild): Array<Record<string, unknown>> {
   );
 }
 
-describe("modifier release safety", () => {
-  it("waits at most 600ms for all modifiers and revalidates foreground before sending paste", async () => {
-    const harness = new SpawnHarness();
-    const adapter = requireFactory()({ spawn: harness.spawn });
-    const warming = adapter.warm!();
-    const call = harness.calls[0]!;
-    const encoded = call.args[call.args.indexOf("-EncodedCommand") + 1]!;
-    const script = Buffer.from(encoded, "base64").toString("utf16le");
-    expect(script).toContain("GetAsyncKeyState");
-    expect(script).toContain("ElapsedMilliseconds < 600");
-    expect(script).toContain("0x10, 0x11, 0x12, 0x5B, 0x5C");
-    expect(script.indexOf("if (-not [ClipboardManagerWin32]::WaitForModifierRelease())")).toBeLessThan(script.indexOf("$keys.SendKeys('^v')"));
-    // The no-modifier path returns before the only polling sleep.
-    expect(script.indexOf("if (!held) return true;")).toBeLessThan(script.indexOf("System.Threading.Thread.Sleep(15)"));
-    expect(script.indexOf("WaitForModifierRelease())")).toBeLessThan(script.indexOf("$foreground = [ClipboardManagerWin32]::GetForegroundWindow()", script.indexOf("WaitForModifierRelease())")));
-    markReady(call.child);
-    await warming;
-    await adapter.dispose!();
-  });
+describe("paste response safety", () => {
   it("keeps a pending paste until helper modifier release and preserves timeout failure", async () => {
     const harness = new SpawnHarness();
     const adapter = requireFactory()({ spawn: harness.spawn });
@@ -255,6 +239,26 @@ async function respond(
 }
 
 describe("createWindowsKeystrokeAdapter", () => {
+  it("stays unavailable without throwing or spawning when the helper is missing", async () => {
+    const harness = new SpawnHarness();
+    const diagnostic = vi.fn();
+    const adapter = requireFactory()({
+      helperPath: null,
+      spawn: harness.spawn,
+      onDiagnostic: diagnostic,
+    });
+
+    expect(adapter.readiness()).toBe("unavailable");
+    await expect(adapter.warm!()).resolves.toBeUndefined();
+    await expect(adapter.capture()).resolves.toBeNull();
+    await expect(adapter.isValid(LEASE)).resolves.toBe(false);
+    await expect(adapter.reactivate(LEASE)).resolves.toBe(false);
+    await expect(adapter.injectPaste(LEASE)).resolves.toBe("failed");
+    expect(harness.calls).toHaveLength(0);
+    expect(diagnostic).toHaveBeenCalledWith({ code: "PASTE_HELPER_FAILED", durationMs: 0 });
+    await expect(adapter.dispose!()).resolves.toBeUndefined();
+  });
+
   it("opens copy-only after 500 ms without killing a helper that becomes ready at 20 seconds", async () => {
     vi.useFakeTimers();
     const harness = new SpawnHarness();
@@ -381,16 +385,15 @@ describe("createWindowsKeystrokeAdapter", () => {
     expect(JSON.stringify(sent)).not.toContain("clipboard");
 
     const [call] = harness.calls;
-    expect(call?.file.toLowerCase()).toMatch(/(?:^|[\\/])powershell\.exe$/);
-    expect(call?.args.join(" ").toLowerCase()).toContain("-sta");
-    expect(call?.args.join(" ").toLowerCase()).toContain("-windowstyle hidden");
+    expect(call?.file).toBe(HELPER_PATH);
+    expect(call?.args).toEqual(["paste"]);
     expect(call?.options).toMatchObject({
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
   });
 
-  it("settles warm readiness without rejecting when PowerShell crashes during startup", async () => {
+  it("settles warm readiness without rejecting when the helper crashes during startup", async () => {
     const factory = requireFactory();
     const harness = new SpawnHarness();
     const adapter = factory({ spawn: harness.spawn });
@@ -403,7 +406,7 @@ describe("createWindowsKeystrokeAdapter", () => {
     await expect(adapter.dispose?.()).resolves.toBeUndefined();
   });
 
-  it("starts the warmup in the background and caps a first capture while PowerShell is unavailable", async () => {
+  it("starts warmup in the background and caps a first capture while the helper is unavailable", async () => {
     const factory = requireFactory();
     const harness = new SpawnHarness();
     const adapter = factory({
@@ -588,7 +591,7 @@ describe("createWindowsKeystrokeAdapter", () => {
     }
   });
 
-  it("allows PowerShell's CLIXML stream preamble but still rejects serialized stderr records", async () => {
+  it.each(["unexpected helper error", "\r\n", "\0"])("rejects unexpected stderr output %j", async (output) => {
     const factory = requireFactory();
     const harness = new SpawnHarness();
     const adapter = factory({ spawn: harness.spawn });
@@ -598,24 +601,10 @@ describe("createWindowsKeystrokeAdapter", () => {
     const validation = adapter.isValid(LEASE);
     await flushMicrotasks();
 
-    child.emitStderr("#< CLI");
-    expect(child.killed).toBe(false);
-    child.emitStderr("XML\r\n");
-    expect(child.killed).toBe(false);
-    await respond(child, true);
-    await expect(validation).resolves.toBe(true);
-
-    const secondHarness = new SpawnHarness();
-    const secondAdapter = factory({ spawn: secondHarness.spawn });
-    secondAdapter.warm?.();
-    const secondChild = secondHarness.childAt(0);
-    markReady(secondChild);
-    const secondValidation = secondAdapter.isValid(LEASE);
-    await flushMicrotasks();
-    secondChild.emitStderr("#< CLI");
-    secondChild.emitStderr("XML\r\n<Objs><ErrorRecord /></Objs>");
-    await expect(secondValidation).resolves.toBe(false);
-    expect(secondChild.killed).toBe(true);
+    child.emitStderr(output);
+    await expect(validation).resolves.toBe(false);
+    expect(child.killed).toBe(true);
+    expect(adapter.readiness()).toBe("unavailable");
   });
 
   it("does not start a replacement worker before a timed-out paste worker exits", async () => {

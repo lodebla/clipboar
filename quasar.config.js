@@ -89,20 +89,23 @@ export default configure(function (/* ctx */) {
         files: ["**/*", "!ocr/**"],
         // Releases are uploaded by hand after the Windows gates; never publish from a build.
         publish: null,
-        // The Rust native host and the store ids it is registered for
-        // (`node scripts/build-native-host.mjs --target win-x64`, run by prebuild:electron).
+        // Native executables and browser registration ids, built by prebuild:electron.
         extraResources: [
           { from: "dist/native-host/clipboard-manager-host.exe", to: "native-host/clipboard-manager-host.exe" },
           { from: "dist/native-host/extension-ids.json", to: "native-host/extension-ids.json" },
+          { from: "dist/win-helper/clipboard-win-helper.exe", to: "win-helper/clipboard-win-helper.exe" },
           { from: resolve("vendor/ocr-desktop"), to: "ocr" },
         ],
         win: {
           target: [{ target: "nsis", arch: ["x64"] }],
           icon: "src-electron/icons/icon.ico",
+          // Include extra-resource executables in the app's standard signing pass.
+          signExecutable: true,
+          signExts: [".exe"],
           // Code signing: set WIN_CSC_FILE (PFX path) and WIN_CSC_KEY_PASSWORD in
           // the release environment; unsigned builds are for testing only.
           ...(process.env.WIN_CSC_FILE
-            ? { certificateFile: process.env.WIN_CSC_FILE, certificatePassword: process.env.WIN_CSC_KEY_PASSWORD }
+            ? { signtoolOptions: { certificateFile: process.env.WIN_CSC_FILE, certificatePassword: process.env.WIN_CSC_KEY_PASSWORD } }
             : {}),
         },
         nsis: {

@@ -75,6 +75,7 @@ const electron = vi.hoisted(() => {
     hide = vi.fn();
     close = vi.fn();
     destroy = vi.fn();
+    minimize = vi.fn();
     restore = vi.fn();
     isDestroyed = vi.fn(() => false);
     isMinimized = vi.fn(() => false);

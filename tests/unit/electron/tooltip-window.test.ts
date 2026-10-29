@@ -136,6 +136,8 @@ class FakeWindow implements TooltipWindowHandle {
     this.visible = false;
     this.focused = false;
   });
+  minimize = vi.fn();
+  restore = vi.fn();
   isVisible = () => this.visible;
   isFocused = () => this.focused;
   isDestroyed = () => this.destroyed;

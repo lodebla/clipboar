@@ -12,7 +12,9 @@ import {
   ProfileCryptoService,
   ProfileCryptoError,
 } from "../../../src-electron/crypto/profile-crypto";
-import { createAppRuntime } from "../../../src-electron/runtime/app-runtime";
+import { createAppRuntime, type RuntimeComponentFactory } from "../../../src-electron/runtime/app-runtime";
+import type { PasteTargetAdapter } from "../../../src-electron/paste/adapters/paste-target-adapter";
+import type { PasteTargetLease } from "../../../src/shared/paste-contracts";
 import { ISOLATED_NATIVE_HOST_CONFIG_DIR } from "../../setup/isolate-native-host";
 import { writeAtomicJson } from "../../../src-electron/repository/atomic-file";
 import { MailboxBusyError } from "../../../src-electron/sync/mailbox";
@@ -83,11 +85,13 @@ const electron = vi.hoisted(() => {
     isVisible = vi.fn(() => false);
     isFocused = vi.fn(() => false);
     destroy = vi.fn();
+    minimize = vi.fn();
     restore = vi.fn();
     isMinimized = vi.fn(() => false);
     setMenu = vi.fn();
     getBounds = vi.fn(() => ({ x: 0, y: 0, width: 800, height: 600 }));
     setBounds = vi.fn();
+    setOpacity = vi.fn();
     setPosition = vi.fn();
     setSize = vi.fn();
     private cache = new Map<PropertyKey, unknown>();
@@ -236,7 +240,14 @@ vi.mock("electron", () => {
       })),
     },
     screen: {
-      getAllDisplays: vi.fn(() => []),
+      getAllDisplays: vi.fn(() => [{
+        id: 1,
+        workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+      }]),
+      getDisplayNearestPoint: vi.fn(() => ({
+        id: 1,
+        workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+      })),
       getPrimaryDisplay: vi.fn(() => ({
         id: 1,
         workArea: { x: 0, y: 0, width: 1920, height: 1040 },
@@ -661,6 +672,185 @@ describe("runtime lifecycle (AC3)", () => {
     gate.resolve();
     await stopping;
     expect(settled).toBe(true);
+  });
+});
+
+describe.each([
+  {
+    surface: "tooltip" as const,
+    route: "tooltip",
+    hideChannel: "overlay:hide-tooltip",
+  },
+  {
+    surface: "quick-armory" as const,
+    route: "armory",
+    hideChannel: "overlay:hide-armory",
+  },
+])("$surface dismissal focus hand-back", ({ surface, route, hideChannel }) => {
+  async function startOverlay(hasLease: boolean) {
+    const repository = new FileDesktopHistoryRepository({
+      root: await createRoot(),
+      actorId: "desktop-actor",
+    });
+    const lease: PasteTargetLease | null = hasLease
+      ? {
+          id: "dismissal-target",
+          generation: 1,
+          capturedAt: 1,
+          platform: "win32",
+          windowId: "0x0000000000001234",
+          processId: process.pid + 1,
+          executableName: "notepad.exe",
+          displayId: "1",
+          adapter: "window-keystroke",
+        }
+      : null;
+    const order: string[] = [];
+    const adapter = {
+      capture: vi.fn(async () => lease),
+      isValid: vi.fn(async () => true),
+      reactivate: vi.fn(async () => {
+        order.push("reactivate");
+        return true;
+      }),
+      injectPaste: vi.fn(async () => "failed" as const),
+    } satisfies PasteTargetAdapter;
+    const runtime = createAppRuntime({
+      repository: () => repository,
+      targetAdapter: adapter,
+      tray: flexibleComponent("tray") as RuntimeComponentFactory,
+      watcher: flexibleComponent("watcher") as RuntimeComponentFactory,
+      shortcuts: flexibleComponent("shortcuts") as RuntimeComponentFactory,
+      sync: flexibleComponent("sync") as RuntimeComponentFactory,
+    });
+    await runtime.start();
+    const window = electron.FakeBrowserWindow.instances.find((candidate) =>
+      candidate.loadURL.mock.calls.some(([url]) =>
+        String(url).endsWith(`#/${route}`),
+      ),
+    );
+    if (!window) throw new Error(`The ${surface} window was not created`);
+    let visible = false;
+    let focused = false;
+    let minimized = false;
+    window.isVisible.mockImplementation(() => visible);
+    window.isFocused.mockImplementation(() => focused);
+    window.isMinimized.mockImplementation(() => minimized);
+    window.show.mockImplementation(() => {
+      order.push(minimized ? "show-minimized" : "show-normal");
+      visible = true;
+    });
+    window.focus.mockImplementation(() => {
+      focused = true;
+    });
+    window.minimize.mockImplementation(() => {
+      order.push("minimize");
+      minimized = true;
+      focused = false;
+    });
+    window.hide.mockImplementation(() => {
+      order.push("hide");
+      visible = false;
+      focused = false;
+    });
+    window.restore.mockImplementation(() => {
+      order.push(visible ? "restore-visible" : "restore-hidden");
+      minimized = false;
+    });
+    const open = () =>
+      surface === "tooltip" ? runtime.openTooltip() : runtime.openArmory();
+    await open();
+    expect(window.isVisible()).toBe(true);
+    expect(window.isFocused()).toBe(true);
+    order.length = 0;
+    const handler = electron.state.ipcMainHandle.mock.calls.find(([channel]) => channel === hideChannel)?.[1];
+    if (!handler) throw new Error(`The ${hideChannel} handler was not registered`);
+    return {
+      runtime,
+      adapter,
+      lease,
+      order,
+      window,
+      open,
+      dismiss: () => handler({ sender: window.webContents }, {}),
+      setFocused(value: boolean) {
+        focused = value;
+      },
+      blur() {
+        focused = false;
+        const listener = windowListener(window, "blur");
+        if (!listener) throw new Error(`The ${surface} blur handler was not registered`);
+        listener();
+      },
+    };
+  }
+
+  it.each(["renderer", "shortcut"] as const)(
+    "returns focus without a lease on %s dismissal and resets the hidden window",
+    async (entry) => {
+      const overlay = await startOverlay(false);
+      try {
+        if (entry === "renderer") await overlay.dismiss();
+        else await overlay.runtime.toggleOverlay(surface);
+
+        expect(overlay.order).toEqual(["minimize", "hide", "restore-hidden"]);
+        expect(overlay.window.isVisible()).toBe(false);
+        expect(overlay.window.isMinimized()).toBe(false);
+        expect(overlay.adapter.reactivate).not.toHaveBeenCalled();
+
+        await overlay.open();
+        expect(overlay.order).toEqual(["minimize", "hide", "restore-hidden", "show-normal"]);
+      } finally {
+        await overlay.runtime.stop();
+      }
+    },
+  );
+
+  it("keeps the captured-target hand-back without minimizing or restoring the overlay", async () => {
+    const overlay = await startOverlay(true);
+    try {
+      await overlay.dismiss();
+
+      expect(overlay.order).toEqual(["hide", "reactivate"]);
+      expect(overlay.adapter.reactivate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        windowId: overlay.lease!.windowId,
+        processId: overlay.lease!.processId,
+      }));
+      expect(overlay.window.minimize).not.toHaveBeenCalled();
+      expect(overlay.window.restore).not.toHaveBeenCalled();
+    } finally {
+      await overlay.runtime.stop();
+    }
+  });
+
+  it.each([false, true])("only hides a non-focused overlay (captured lease: %s)", async (hasLease) => {
+    const overlay = await startOverlay(hasLease);
+    try {
+      overlay.setFocused(false);
+      await overlay.dismiss();
+
+      expect(overlay.order).toEqual(["hide"]);
+      expect(overlay.adapter.reactivate).not.toHaveBeenCalled();
+      expect(overlay.window.minimize).not.toHaveBeenCalled();
+      expect(overlay.window.restore).not.toHaveBeenCalled();
+    } finally {
+      await overlay.runtime.stop();
+    }
+  });
+
+  it.each([false, true])("only hides on blur (captured lease: %s)", async (hasLease) => {
+    const overlay = await startOverlay(hasLease);
+    try {
+      overlay.blur();
+      await waitFor(() => expect(overlay.window.isVisible()).toBe(false));
+
+      expect(overlay.order).toEqual(["hide"]);
+      expect(overlay.adapter.reactivate).not.toHaveBeenCalled();
+      expect(overlay.window.minimize).not.toHaveBeenCalled();
+      expect(overlay.window.restore).not.toHaveBeenCalled();
+    } finally {
+      await overlay.runtime.stop();
+    }
   });
 });
 

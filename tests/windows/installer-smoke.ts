@@ -24,6 +24,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
+import { readWindowsExecutableSignature } from "../../scripts/release-preflight.mjs";
 
 const PRODUCT = "ClipBoard Manager";
 const HOST_NAME = "com.lorenzo.clipboard_manager";
@@ -107,6 +108,8 @@ const localAppData = process.env.LOCALAPPDATA ?? "";
 const appData = process.env.APPDATA ?? "";
 const installDir = join(localAppData, "Programs", "clipboard-manager");
 const exe = join(installDir, `${PRODUCT}.exe`);
+const helperExe = join(installDir, "resources", "win-helper", "clipboard-win-helper.exe");
+const hostExe = join(installDir, "resources", "native-host", "clipboard-manager-host.exe");
 const manifestsDir = join(localAppData, "ClipBoardManager", "native-host");
 const profileDir = join(appData, PRODUCT, "profile");
 
@@ -330,20 +333,13 @@ async function main(): Promise<void> {
   await runInstaller(installer);
   await startApp();
   const manifests = registeredManifests();
+  const helperSignature = existsSync(helperExe) ? readWindowsExecutableSignature(helperExe) : null;
   results.push(
     scenario("clean install", [
       ["installed per user under %LOCALAPPDATA%\\Programs", existsSync(exe)],
-      [
-        "bundled Rust host present",
-        existsSync(
-          join(
-            installDir,
-            "resources",
-            "native-host",
-            "clipboard-manager-host.exe",
-          ),
-        ),
-      ],
+      ["bundled Rust host present", existsSync(hostExe)],
+      ["bundled Windows helper present", existsSync(helperExe)],
+      ["bundled Windows helper has a valid Authenticode signature", helperSignature?.status === "Valid"],
       ["host registered for at least one browser", manifests.length > 0],
       [
         "registered manifests exist and point at the bundled host",
@@ -441,6 +437,8 @@ async function main(): Promise<void> {
   results.push(
     scenario("uninstall", [
       ["binaries removed", !existsSync(exe)],
+      ["bundled native host removed", !existsSync(hostExe)],
+      ["bundled Windows helper removed", !existsSync(helperExe)],
       [
         "host registrations removed",
         HOST_KEYS.every((key) => regValue(key) === null),

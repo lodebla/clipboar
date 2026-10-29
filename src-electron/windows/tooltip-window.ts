@@ -124,6 +124,8 @@ export interface TooltipWindowHandle {
   show(): void;
   focus(): void;
   hide(): void;
+  minimize(): void;
+  restore(): void;
   isVisible(): boolean;
   isFocused(): boolean;
   isDestroyed(): boolean;
@@ -156,6 +158,8 @@ export interface TooltipWindowController {
   show(lease: PasteTargetLease | null): Promise<void>;
   setPreviewOpen(open: boolean): Promise<void>;
   hide(): void;
+  minimize(): void;
+  restore(): void;
   isVisible(): boolean;
   /** True while the Tooltip owns keyboard focus (a dismissal hands it back). */
   isFocused(): boolean;
@@ -323,6 +327,8 @@ export function createTooltipWindowController(
       }
     },
     hide,
+    minimize: () => live()?.minimize(),
+    restore: () => live()?.restore(),
     isVisible: () => Boolean(live()?.isVisible()),
     isFocused: () => Boolean(live()?.isFocused()),
     dispose() {

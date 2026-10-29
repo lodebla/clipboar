@@ -1,3 +1,4 @@
+import { X509Certificate } from "node:crypto";
 import {
   mkdtempSync,
   mkdirSync,
@@ -13,11 +14,13 @@ import {
   findPackagedExecutables,
   runReleasePackaging,
   readAuthenticodeSignature,
+  readWindowsExecutableSignature,
+  verifyAuthenticodeSignatures,
   validateReleaseEnvironment,
   validateFirefoxManifest,
 } from "../../scripts/release-preflight.mjs";
 import type {
-  PowerShellExecutor,
+  SigningToolExecutor,
   ReleaseEnvironment,
 } from "../../scripts/release-preflight.mjs";
 
@@ -32,6 +35,7 @@ interface UnpackedArtifactsFixture {
   includeApp?: boolean;
   includeNativeHost?: boolean;
   includeExtensionIds?: boolean;
+  includeWinHelper?: boolean;
   extensionIds?: Record<string, string>;
 }
 
@@ -51,6 +55,8 @@ function writeUnpackedArtifacts(
   const unpackedDir = join(outputDir, "win-unpacked");
   const nativeHostDir = join(unpackedDir, "resources", "native-host");
   mkdirSync(nativeHostDir, { recursive: true });
+  const helperDir = join(unpackedDir, "resources", "win-helper");
+  mkdirSync(helperDir, { recursive: true });
 
   if (fixture.includeApp !== false) {
     writeFileSync(join(unpackedDir, "ClipBoard Manager.exe"), "app fixture");
@@ -60,6 +66,9 @@ function writeUnpackedArtifacts(
       join(nativeHostDir, "clipboard-manager-host.exe"),
       "native host fixture",
     );
+  }
+  if (fixture.includeWinHelper !== false) {
+    writeFileSync(join(helperDir, "clipboard-win-helper.exe"), "Windows helper fixture");
   }
   if (fixture.includeExtensionIds !== false) {
     const extensionIds = fixture.extensionIds ?? {
@@ -114,30 +123,98 @@ function expectReleaseLayoutRejected(
 }
 
 describe("Windows release preflight", () => {
-  it("passes the PFX password only through the PowerShell child environment", () => {
-    const password = "test $password ' value";
-    let commandArgs: string[] = [];
-    let childEnv: NodeJS.ProcessEnv | undefined;
-    const fakeExec: PowerShellExecutor = (_file, args, options) => {
-      commandArgs = args;
-      childEnv = options.env;
-      return JSON.stringify({
-        status: "Valid",
-        signerSubject: "CN=release",
-        signerThumbprint: "AABBCCDD",
-        certificateThumbprints: ["AABBCCDD"],
-      });
-    };
+  const leafCertificate = `-----BEGIN CERTIFICATE-----
+MIIBcjCCARigAwIBAgIJN0Je1FtsAwgQMAoGCCqGSM49BAMCMCYxJDAiBgNVBAMT
+G0NsaXBCb2FyZCByZWxlYXNlIHRlc3QgbGVhZjAeFw0yNjAxMDEwMDAwMDBaFw0z
+NjAxMDEwMDAwMDBaMCYxJDAiBgNVBAMTG0NsaXBCb2FyZCByZWxlYXNlIHRlc3Qg
+bGVhZjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJAILaMlwkaY4HRprBOJQnyv
+xF6Qz3j3gNXX1dDu4BGbh3Ua58OqtqcUtWvwoGXLDcppCrGmMRq45ETxg+6kdpaj
+LzAtMAkGA1UdEwQCMAAwCwYDVR0PBAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMD
+MAoGCCqGSM49BAMCA0gAMEUCIQCtTp2JNncn1x3nPiQyrALc4pRbzJGjaUmhJw1f
+yVngDgIgFN2StVDa59NuhcNqIv0tZiKqjOvALnHSoW8mkYZq72k=
+-----END CERTIFICATE-----`;
+  const leafThumbprint = new X509Certificate(leafCertificate).fingerprint.replaceAll(":", "");
+  const rootThumbprint = "11".repeat(20);
+  const timestampThumbprint = "22".repeat(20);
+  const verificationOutput = (thumbprint = leafThumbprint, index = 0) => [
+    `Signature Index: ${index} (${index === 0 ? "Primary" : "Secondary"} Signature)`,
+    "Signing Certificate Chain:",
+    "    Issued to: Root CA",
+    `    SHA1 hash: ${rootThumbprint}`,
+    "        Issued to: ClipBoard release test leaf",
+    `        SHA1 hash: ${thumbprint}`,
+    "The signature is timestamped: Thu Oct 29 00:00:00 2026",
+    "Timestamp Verified by:",
+    "    Issued to: Timestamp authority",
+    `    SHA1 hash: ${timestampThumbprint}`,
+    "Successfully verified: setup.exe",
+  ].join("\r\n");
 
-    expect(
-      readAuthenticodeSignature("setup.exe", "signing.pfx", password, fakeExec),
-    ).toMatchObject({
+  it("verifies every embedded signature and passes the PFX password only to OpenSSL's environment", () => {
+    const password = "test $password ' value";
+    const calls: Array<{ file: string; args: string[]; env?: NodeJS.ProcessEnv }> = [];
+    const fakeExec: SigningToolExecutor = (file, args, options) => {
+      calls.push({ file, args, env: options.env });
+      return args[0] === "verify" ? verificationOutput() : leafCertificate;
+    };
+    expect(readAuthenticodeSignature("setup.exe", "signing.pfx", password, fakeExec)).toMatchObject({
       status: "Valid",
-      signerThumbprint: "AABBCCDD",
-      certificateThumbprints: ["AABBCCDD"],
+      signerThumbprint: leafThumbprint,
+      signerThumbprints: [leafThumbprint],
+      certificateThumbprints: [leafThumbprint],
     });
-    expect(commandArgs.join(" ")).not.toContain(password);
-    expect(childEnv?.CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD).toBe(password);
+    expect(calls[0]!.args).toEqual(["verify", "/pa", "/all", "/v", "setup.exe"]);
+    expect(calls[1]!.args).toEqual(["pkcs12", "-in", "signing.pfx", "-clcerts", "-nokeys", "-passin", "env:CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD"]);
+    expect(calls.flatMap(({ args }) => args).join(" ")).not.toContain(password);
+    expect(calls[0]!.env?.CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD).toBeUndefined();
+    expect(calls[1]!.env?.CLIPBOARD_RELEASE_PREFLIGHT_PFX_PASSWORD).toBe(password);
+  });
+
+  it("does not confuse signing-chain or timestamp certificates with the signer", () => {
+    const fakeExec: SigningToolExecutor = () => verificationOutput();
+    const signature = readWindowsExecutableSignature("helper.exe", fakeExec);
+    expect(signature.signerThumbprint).toBe(leafThumbprint);
+    expect(() => verifyAuthenticodeSignatures(["helper.exe"], () => ({
+      ...signature, certificateThumbprints: [rootThumbprint, timestampThumbprint],
+    }), "signing.pfx", "password")).toThrow(/does not match/);
+  });
+
+  it("checks every leaf of a dual-signed executable against the configured PFX", () => {
+    const otherSigner = "33".repeat(20);
+    const fakeExec: SigningToolExecutor = () => `${verificationOutput()}\r\n${verificationOutput(otherSigner, 1)}`;
+    const signature = readWindowsExecutableSignature("helper.exe", fakeExec);
+    expect(signature.signerThumbprints).toEqual([leafThumbprint, otherSigner]);
+    expect(() => verifyAuthenticodeSignatures(["helper.exe"], () => ({
+      ...signature, certificateThumbprints: [leafThumbprint],
+    }), "signing.pfx", "password")).toThrow(/does not match/);
+  });
+
+  it("fails closed when SignTool rejects an unsigned or invalid executable", () => {
+    const fakeExec: SigningToolExecutor = () => { throw Object.assign(new Error("verification failed"), { status: 1 }); };
+    expect(readWindowsExecutableSignature("helper.exe", fakeExec).status).not.toBe("Valid");
+  });
+
+  it("does not accept success without a complete, readable leaf thumbprint", () => {
+    const fakeExec: SigningToolExecutor = () => verificationOutput().replace(leafThumbprint, "1234");
+    expect(() => readWindowsExecutableSignature("helper.exe", fakeExec)).toThrow(/signer|thumbprint/i);
+  });
+
+  it("does not accept a PFX that contains no end-entity certificate", () => {
+    const fakeExec: SigningToolExecutor = (_file, args) => args[0] === "verify" ? verificationOutput() : "";
+    expect(() => readAuthenticodeSignature("helper.exe", "signing.pfx", "password", fakeExec)).toThrow(/end-entity certificate/);
+  });
+
+  it("does not reveal the PFX password if certificate extraction fails", () => {
+    const password = "secret $password";
+    const fakeExec: SigningToolExecutor = (_file, args) => {
+      if (args[0] === "verify") return verificationOutput();
+      throw new Error(`OpenSSL failure ${password}`);
+    };
+    let message = "";
+    try { readAuthenticodeSignature("helper.exe", "signing.pfx", password, fakeExec); }
+    catch (error) { message = (error as Error).message; }
+    expect(message).toMatch(/OpenSSL/);
+    expect(message).not.toContain(password);
   });
   it("rejects a missing or malformed Firefox gecko add-on ID", () => {
     expect(
@@ -256,6 +333,11 @@ describe("Windows release preflight", () => {
       "the bundled native host executable is missing",
       { includeNativeHost: false },
       /clipboard-manager-host\.exe/,
+    ],
+    [
+      "the bundled Windows helper executable is missing",
+      { includeWinHelper: false },
+      /clipboard-win-helper\.exe/,
     ],
     [
       "the bundled extension IDs file is missing",
@@ -448,6 +530,7 @@ describe("Windows release preflight", () => {
       "native-host",
       "clipboard-manager-host.exe",
     );
+    const bundledWinHelper = join(unpackedDir, "resources", "win-helper", "clipboard-win-helper.exe");
     const setupPath = join(
       outputDir,
       `ClipBoard Manager Setup ${packageVersion}.exe`,
@@ -485,6 +568,7 @@ describe("Windows release preflight", () => {
         unpackedApp,
         unchangedUnpackedExe,
         bundledNativeHost,
+        bundledWinHelper,
       ].sort((left, right) => left.localeCompare(right));
       expect(build).toHaveBeenCalledOnce();
       expect(readAuthenticode.mock.calls.map(([path]) => path)).toEqual(
