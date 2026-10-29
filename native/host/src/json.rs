@@ -214,6 +214,60 @@ pub fn bytes(value: &Value) -> Vec<u8> {
     append(value, &mut result);
     result
 }
+
+/// `JSON.stringify(value, null, 2)`, sharing compact escaping, numbers and key order.
+/// Deliberately omits the final newline; each durable format owns its terminator.
+pub fn pretty_bytes(value: &Value) -> Vec<u8> {
+    fn indent(out: &mut Vec<u8>, depth: usize) {
+        out.extend(std::iter::repeat_n(b' ', depth * 2));
+    }
+    fn write(value: &Value, out: &mut Vec<u8>, depth: usize) {
+        match value {
+            Value::Array(values) if !values.is_empty() => {
+                out.extend_from_slice(b"[\n");
+                for (i, value) in values.iter().enumerate() {
+                    if i != 0 { out.extend_from_slice(b",\n"); }
+                    indent(out, depth + 1);
+                    write(value, out, depth + 1);
+                }
+                out.push(b'\n');
+                indent(out, depth);
+                out.push(b']');
+            }
+            Value::Object(map) if !map.is_empty() => {
+                out.extend_from_slice(b"{\n");
+                let mut first = true;
+                let mut entry = |key: &str, value: &Value| {
+                    if !first { out.extend_from_slice(b",\n"); }
+                    first = false;
+                    indent(out, depth + 1);
+                    quoted(key, out);
+                    out.extend_from_slice(b": ");
+                    write(value, out, depth + 1);
+                };
+                if map.keys().any(|key| index(key).is_some()) {
+                    let mut numeric: Vec<_> = map.iter()
+                        .filter_map(|(key, value)| index(key).map(|n| (n, key, value)))
+                        .collect();
+                    numeric.sort_unstable_by_key(|(n, _, _)| *n);
+                    for (_, key, value) in numeric { entry(key, value); }
+                    for (key, value) in map {
+                        if index(key).is_none() { entry(key, value); }
+                    }
+                } else {
+                    for (key, value) in map { entry(key, value); }
+                }
+                out.push(b'\n');
+                indent(out, depth);
+                out.push(b'}');
+            }
+            _ => append(value, out),
+        }
+    }
+    let mut result = Vec::new();
+    write(value, &mut result, 0);
+    result
+}
 fn normalize_numbers(value: &mut Value) {
     match value {
         Value::Number(n) => {

@@ -309,6 +309,15 @@ fn admission_lock(mailbox: &Path) -> Result<AdmissionLock, MailboxError> {
     }
 }
 
+/// Shares the host's exact admission lock with desktop mailbox migrations.
+pub fn with_admission_lock<T>(
+    mailbox: &Path,
+    work: impl FnOnce() -> Result<T, MailboxError>,
+) -> Result<T, MailboxError> {
+    let _guard = admission_lock(mailbox)?;
+    work()
+}
+
 pub fn write_operations(descriptor: &Descriptor, operations: &[Value]) -> Result<(), MailboxError> {
     let mailbox = descriptor.profile_root.join("mailbox");
     let incoming = mailbox.join("incoming");
