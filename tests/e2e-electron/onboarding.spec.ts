@@ -99,8 +99,8 @@ test("first run: encrypted profile with a confirmed recovery key, onboarding wit
   const onboarding = await windowAt(desktop.app, "onboarding");
   await expect(onboarding.getByTestId("onboarding-login")).toBeVisible();
   await expect(
-    onboarding.getByTestId("onboarding-launch-at-login"),
-  ).toHaveAttribute("aria-checked", "true");
+    onboarding.getByRole("checkbox", { name: "Avvia all'accesso a Windows" }),
+  ).toBeChecked();
   await onboarding.getByTestId("onboarding-next").click();
   await expect(onboarding.getByTestId("onboarding-pairing")).toBeVisible();
   await expect(onboarding.getByTestId("onboarding-next")).toBeDisabled();
