@@ -29,6 +29,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 ### Fixed
 
 - Kept newer local Settings edits when browser storage acknowledges an earlier save, preserving continuous slider and keyboard adjustments.
+- Corrected native slider commit ordering so browser Settings persists the current value rather than the previous step.
 
 ## [0.11.2] - 2026-10-26
 

@@ -4,7 +4,7 @@ import { createClipboardStore, type ClipboardStore, type QuickSlotResponse } fro
 import { createDefaultUserSettings } from "../../../src/shared/data-contracts";
 import type { ClipboardItem } from "../../../src/shared/types";
 import type { QuickSlotView } from "../../../src/shared/quick-armory";
-import { click, input, listboxFor, query, queryAll, renderComponent, settle, text } from "../preact-dom";
+import { click, fire, input, listboxFor, query, queryAll, renderComponent, settle, text } from "../preact-dom";
 
 const mocks = vi.hoisted(() => ({ getAll: vi.fn() }));
 vi.mock("webextension-polyfill", () => ({ default: { commands: { getAll: mocks.getAll } } }));
@@ -149,6 +149,31 @@ describe("SettingsPage Quick Armory", () => {
     expect(store.settings.armoryMode).toBe("assigned");
     expect(store.settings.armoryHistoryLimit).toBe(7);
     expect(store.saveSettings).toHaveBeenCalled();
+  });
+
+  it("commits the current slider value only after its native change event", async () => {
+    const { container, store } = renderSettings();
+    await settle();
+
+    for (const [label, key, value] of [
+      ["Limite cronologia", "historyLimit", 120],
+      ["Conservazione automatica", "retentionDays", 14],
+      ["Limite cronologia Quick Armory", "armoryHistoryLimit", 7],
+    ] as const) {
+      const savedValues: number[] = [];
+      vi.mocked(store.saveSettings).mockImplementation(async () => {
+        savedValues.push(store.settings[key]);
+        return true;
+      });
+      const slider = query<HTMLInputElement>(container, `input[aria-label="${label}"]`);
+      slider.value = String(value);
+      await fire(slider, "input");
+      expect(store.settings[key]).toBe(value);
+      expect(savedValues).toEqual([]);
+
+      await fire(slider, "change");
+      expect(savedValues).toEqual([value]);
+    }
   });
 
   it("edits Tooltip and Popup densities independently", async () => {

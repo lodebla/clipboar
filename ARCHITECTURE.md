@@ -123,6 +123,8 @@ The popup, Settings and onboarding are Preact TSX. `App.tsx` uses the tiny `navi
 
 Local settings edits stay authoritative until storage acknowledges the matching field values. Incoming synchronized settings still update untouched fields, but an earlier save acknowledgment cannot reset a newer slider/keyboard edit. Settings reset uses the same `updateSettings` path.
 
+Sliders update their local setting on `input` and persist only on the native `change` commit, after the current value has been applied.
+
 ### SPA Debug Mode
 
 `npm run dev` starts the plain Vite server on port 9000. The debug `index.html` loads `src/main.ts`, whose first side-effect import installs `src/mock/browser-api.ts` before static app imports evaluate. The mock supplies storage/runtime/tabs/commands APIs and seeds demo data in `localStorage`. Its history-panel ports and query/payload/thumbnail handlers use the same `HistoryQueryService` and `ThumbnailService` as the extension over a local debug repository; `ClipboardStore` retains only settings and bounded Settings slot-picker snapshots. The production `popup.html` / `src/entries/popup.tsx` entry imports no mock. Debug mode does not validate real extension permissions, service-worker behavior, content-script injection, or native messaging.

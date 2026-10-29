@@ -132,10 +132,11 @@ export interface SliderProps extends Omit<JSX.InputHTMLAttributes<HTMLInputEleme
 }
 
 export function Slider({ value, label, className, class: classValue, onValueChange, onCommit, onInput, ...attrs }: SliderProps) {
+  // compat remaps onChange to input; capture keeps the native commit after onInput.
   return <input {...attrs} class={`cb-slider ${className ?? classValue ?? ""}`} type="range" value={value} aria-label={attrs["aria-label"] ?? label} aria-valuenow={value} onInput={event => {
     onValueChange?.(Number(event.currentTarget.value));
     if (typeof onInput === "function") onInput(event);
-  }} onChange={event => onCommit?.(Number(event.currentTarget.value))} />;
+  }} onChangeCapture={event => onCommit?.(Number(event.currentTarget.value))} />;
 }
 
 export function Tooltip({ text, children }: { text: string; children: ComponentChildren }) {

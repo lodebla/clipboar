@@ -178,7 +178,7 @@ Page/component suites below exercise Preact TSX without renaming their `.test.ts
 | `tests/unit/electron/link-preview-ipc.test.ts`                  | `history:get-link-preview` validation and per-surface allow-list   |
 | `tests/unit/pages/desktop-settings-shared-preferences.test.ts`  | Desktop Settings date format, detail date, Armory size, link previews and shared OCR toggle persistence |
 | `tests/unit/components/theme-picker.test.ts`                   | Controlled palette radios, keyboard navigation, disabled state and focus restoration after pending saves |
-| `tests/unit/pages/settings-page-quick-armory.test.ts`           | Browser Settings slots, shared OCR toggle persistence/local copy, snippet triggers and Armory controls |
+| `tests/unit/pages/settings-page-quick-armory.test.ts`           | Browser Settings slots, shared OCR toggle persistence/local copy, snippet triggers, Armory controls and native slider commit ordering |
 | `tests/unit/components/category-rule-editor.test.ts`            | Category rule editor copy and validation                           |
 | `tests/unit/components/settings-select.test.ts`                 | Settings select keyboard/search/descriptions/selection, portaled-menu modal focus, and nonmodal introductory focus |
 | `tests/unit/components/settings-segmented.test.ts`              | Settings segmented control: radio semantics, arrow keys, helper line |
