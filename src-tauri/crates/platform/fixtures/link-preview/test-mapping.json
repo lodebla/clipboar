@@ -1,0 +1,74 @@
+{
+  "rustTestFile": "src-tauri/crates/platform/tests/link_preview.rs",
+  "rustTestCount": 49,
+  "sources": [
+    {
+      "file": "tests/unit/electron/link-preview-service.test.ts",
+      "namedCases": 16,
+      "parameterizedRows": 0,
+      "cases": [
+        {"ts": "returns a saved preview before checking the opt-in setting", "rust": "returns_a_saved_preview_before_checking_the_opt_in_setting"},
+        {"ts": "persists a fetched preview and serves it without another request", "rust": "persists_a_fetched_preview_and_serves_it_without_another_request"},
+        {"ts": "does not persist a network result after the preview generation is cleared", "rust": "does_not_persist_a_network_result_after_the_preview_generation_is_cleared"},
+        {"ts": "does not fetch while disabled, locked, for non-links, or for private hosts", "rust": "does_not_fetch_while_disabled_locked_for_non_links_or_for_private_hosts", "subcases": ["disabled", "settings locked", "non-link", "private IPv6 URL"]},
+        {"ts": "fetches enabled public URLs and creates a bounded JPEG rendition", "rust": "fetches_enabled_public_urls_and_creates_a_bounded_jpeg_rendition", "note": "Uses real PNG input and decodes actual JPEG outputs to assert 640x320 and 64x32; request privacy is also exercised by real_http_omits_cookies_credentials_referrer_and_cached_state."},
+        {"ts": "discards non-HTML response bodies before returning", "rust": "discards_non_html_response_bodies_before_returning"},
+        {"ts": "deduplicates concurrent URL fetches and reuses its cache across clips", "rust": "deduplicates_concurrent_url_fetches_and_reuses_its_cache_across_clips"},
+        {"ts": "rejects image bodies over the shared byte cap before native decoding", "rust": "rejects_image_bodies_over_the_shared_byte_cap_before_native_decoding"},
+        {"ts": "rejects DNS answers containing any private address", "rust": "rejects_dns_answers_containing_any_private_address"},
+        {"ts": "rejects oversized image dimensions before native decoding", "rust": "rejects_oversized_image_dimensions_before_native_decoding"},
+        {"ts": "rejects SVG bodies before reading them on desktop", "rust": "rejects_svg_bodies_before_reading_them_on_desktop"},
+        {"ts": "uses only the origin root for sensitive URLs", "rust": "uses_only_the_origin_root_for_sensitive_urls"},
+        {"ts": "caches deterministic failures for six hours and clears the isolated session", "rust": "caches_deterministic_failures_for_six_hours_and_clears_the_isolated_session"},
+        {"ts": "retries transient network failures after thirty seconds", "rust": "retries_transient_network_failures_after_thirty_seconds"},
+        {"ts": "rechecks the setting after DNS resolution and before fetching", "rust": "rechecks_the_setting_after_dns_resolution_and_before_fetching"},
+        {"ts": "caps desktop icon bodies at 256 KiB before native decoding", "rust": "caps_desktop_icon_bodies_at_256_kib_before_native_decoding"}
+      ]
+    },
+    {
+      "file": "tests/unit/shared/link-preview.test.ts",
+      "namedCases": 7,
+      "scope": "extractLinkMetadata describe block (six cases) and the shared resource-bound case; privacy/parser tests remain owned by desktop-contracts",
+      "parameterizedRows": 0,
+      "cases": [
+        {"ts": "handles reordered attributes, entities and relative image and icon URLs", "rust": "handles_reordered_attributes_entities_and_relative_image_and_icon_urls"},
+        {"ts": "falls back from social titles to title and then to the safe page favicon", "rust": "falls_back_from_social_titles_to_title_and_then_to_the_safe_page_favicon"},
+        {"ts": "ignores unsafe image and icon origins and bounds extracted text", "rust": "ignores_unsafe_image_and_icon_origins_and_bounds_extracted_text"},
+        {"ts": "prefers Open Graph image metadata and twitter image src as a fallback", "rust": "prefers_open_graph_image_metadata_and_twitter_image_src_as_a_fallback"},
+        {"ts": "skips SVG icons and keeps an ordered raster fallback list", "rust": "skips_svg_icons_and_keeps_an_ordered_raster_fallback_list"},
+        {"ts": "ignores metadata after the head and stays linear on malformed tag runs", "rust": "ignores_metadata_after_the_head_and_stays_linear_on_malformed_tag_runs"},
+        {"ts": "publishes the resource bounds used by both fetchers", "rust": "publishes_the_resource_bounds_used_by_both_fetchers"}
+      ]
+    }
+  ],
+  "additionalRustCases": [
+    "metadata_scanner_handles_comments_quotes_duplicates_and_numeric_entities",
+    "metadata_limits_count_utf16_units_without_splitting_surrogate_pairs",
+    "rejects_invalid_item_ids_and_repository_failures_without_network_access",
+    "returns_no_preview_when_repository_declines_persistence",
+    "url_fetcher_requires_opt_in_and_shares_the_positive_cache_for_twenty_four_hours",
+    "lru_cache_evicts_the_oldest_of_two_hundred_entries_and_refreshes_hits",
+    "redirects_are_never_followed_and_use_the_transient_retry_window",
+    "http_status_and_final_url_failures_keep_their_cache_classification",
+    "empty_and_failed_dns_answers_are_transient_and_public_ipv6_is_pinned",
+    "mixed_public_and_private_ipv6_dns_answers_are_rejected_before_network_access",
+    "truncates_html_at_the_byte_cap_and_cancels_the_body",
+    "accepts_an_image_at_the_exact_byte_cap_only_after_eof",
+    "icon_selection_skips_svg_and_ico_and_attempts_only_three_rasters",
+    "a_transient_icon_failure_stops_further_icon_attempts",
+    "times_out_hanging_transports_and_negatively_caches_the_failure",
+    "source_image_dimension_and_pixel_limits_are_checked_without_decoding",
+    "real_renderer_rejects_corrupt_unsupported_and_oversized_sources",
+    "real_renderer_never_upscales_and_returns_none_for_an_impossible_output_cap",
+    "real_http_uses_the_pinned_address_without_a_second_dns_lookup",
+    "real_http_never_follows_a_redirect_even_to_another_local_server",
+    "real_http_omits_cookies_credentials_referrer_and_cached_state",
+    "real_http_fails_closed_for_missing_or_mismatched_pins",
+    "real_socket_pipeline_fetches_html_image_and_icon_into_bounded_jpegs",
+    "real_renderer_uses_png_fallback_then_smaller_renditions_to_meet_the_cap",
+    "real_http_request_timeout_stops_an_unresponsive_server",
+    "clearing_a_live_body_cancels_its_read_without_persisting"
+  ],
+  "persistedValueParser": "desktop-store::parse_saved_link_preview already owns saved-link-preview.ts validation per approved design row 230; no second parser in desktop-platform",
+  "platformSpecificNotes": "This module has no Windows-only implementation. Windows execution and real rustls HTTPS handshakes require the parent verification matrix."
+}
