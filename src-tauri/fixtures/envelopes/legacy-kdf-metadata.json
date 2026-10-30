@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "profileId": "synthetic-profile-🍃",
+  "mode": "encrypted",
+  "keyVersion": 1,
+  "kdf": {
+    "name": "PBKDF2-SHA-256",
+    "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+    "iterations": 17
+  },
+  "wrappingSlots": [
+    {
+      "id": "BAQEBAQEBAQEBAQEBAQEBA",
+      "kind": "passphrase",
+      "wrappedKey": "KioqKioqKioqKioqkwNtfppvD79wMrx5MEocYlLJVFQHrRJXw-2ZYm5_TrFlIImWlSwjAHZCCl2Ihmp0"
+    },
+    {
+      "id": "CAgICAgICAgICAgICAgICA",
+      "kind": "windows-dpapi",
+      "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+    }
+  ],
+  "mailboxKey": {
+    "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+    "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+  }
+}

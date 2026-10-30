@@ -1,0 +1,32 @@
+[
+  {
+    "point": "encryption-after-stage",
+    "profile": "migrations/encryption-after-stage/profile",
+    "expected": "migrations/encryption-after-stage/expected.json",
+    "error": "injected crash at encryption-after-stage"
+  },
+  {
+    "point": "encryption-before-manifest",
+    "profile": "migrations/encryption-before-manifest/profile",
+    "expected": "migrations/encryption-before-manifest/expected.json",
+    "error": "injected crash at encryption-before-manifest"
+  },
+  {
+    "point": "encryption-after-manifest",
+    "profile": "migrations/encryption-after-manifest/profile",
+    "expected": "migrations/encryption-after-manifest/expected.json",
+    "error": "injected crash at encryption-after-manifest"
+  },
+  {
+    "point": "encryption-after-cleanup",
+    "profile": "migrations/encryption-after-cleanup/profile",
+    "expected": "migrations/encryption-after-cleanup/expected.json",
+    "error": "injected crash at encryption-after-cleanup"
+  },
+  {
+    "point": "orphan-stage",
+    "profile": "migrations/orphan-stage/profile",
+    "expected": "migrations/orphan-stage/expected.json",
+    "error": null
+  }
+]

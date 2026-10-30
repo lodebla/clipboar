@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "transactionId": "crash-2",
+  "baseGeneration": "generation-10",
+  "targetGeneration": "generation-11",
+  "createdAt": 1700000000000,
+  "operationIds": [
+    "crash-1"
+  ]
+}

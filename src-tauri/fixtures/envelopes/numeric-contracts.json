@@ -1,0 +1,1443 @@
+{
+  "repositoryCases": [
+    {
+      "label": "above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 4294967296,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "record": {
+        "recordType": "clip",
+        "recordId": "numeric-🍃",
+        "objectRevision": "generation-1",
+        "body": {
+          "content": "JS-number boundaries",
+          "nullable": null
+        }
+      },
+      "file": "numeric-above-u32.envelope",
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6IjNBODBySl9YYkRhVlZJZTUxRWZsZW15Yy1HVHJrTDBHd1VKQktVektxNGciLCJvYmplY3RSZXZpc2lvbiI6ImdlbmVyYXRpb24tMSIsImtleVZlcnNpb24iOjQyOTQ5NjcyOTYsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decodeError": null
+    },
+    {
+      "label": "max-safe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 9007199254740991,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "record": {
+        "recordType": "clip",
+        "recordId": "numeric-🍃",
+        "objectRevision": "generation-1",
+        "body": {
+          "content": "JS-number boundaries",
+          "nullable": null
+        }
+      },
+      "file": "numeric-max-safe.envelope",
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6IjNBODBySl9YYkRhVlZJZTUxRWZsZW15Yy1HVHJrTDBHd1VKQktVektxNGciLCJvYmplY3RSZXZpc2lvbiI6ImdlbmVyYXRpb24tMSIsImtleVZlcnNpb24iOjkwMDcxOTkyNTQ3NDA5OTEsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decodeError": null
+    },
+    {
+      "label": "unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 9007199254740992,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "record": {
+        "recordType": "clip",
+        "recordId": "numeric-🍃",
+        "objectRevision": "generation-1",
+        "body": {
+          "content": "JS-number boundaries",
+          "nullable": null
+        }
+      },
+      "file": "numeric-unsafe.envelope",
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6IjNBODBySl9YYkRhVlZJZTUxRWZsZW15Yy1HVHJrTDBHd1VKQktVektxNGciLCJvYmplY3RSZXZpc2lvbiI6ImdlbmVyYXRpb24tMSIsImtleVZlcnNpb24iOjkwMDcxOTkyNTQ3NDA5OTIsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": false,
+      "decodeError": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "huge-integer",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1e+100,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "record": {
+        "recordType": "clip",
+        "recordId": "numeric-🍃",
+        "objectRevision": "generation-1",
+        "body": {
+          "content": "JS-number boundaries",
+          "nullable": null
+        }
+      },
+      "file": "numeric-huge-integer.envelope",
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6IjNBODBySl9YYkRhVlZJZTUxRWZsZW15Yy1HVHJrTDBHd1VKQktVektxNGciLCJvYmplY3RSZXZpc2lvbiI6ImdlbmVyYXRpb24tMSIsImtleVZlcnNpb24iOjFlKzEwMCwic2NoZW1hVmVyc2lvbiI6MX0",
+      "accepted": false,
+      "decodeError": "AUTHENTICATION_FAILED"
+    }
+  ],
+  "syncCases": [
+    {
+      "label": "key-version-above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 4294967296,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-above-u32",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 4294967296,
+          "nonce": "cnJycnJycnJycnJy",
+          "ciphertext": "v1Xqr5GcplYYHtIuID0W3zcdp9Ofi0WgdMBCS7hVXEybq8TnM-TaxygkcP8yJCPShIaRCwaX3r-qAJ3wE0vxpz7h",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decryptError": null
+    },
+    {
+      "label": "key-version-max-safe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 9007199254740991,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-max-safe",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 9007199254740991,
+          "nonce": "cnJycnJycnJycnJy",
+          "ciphertext": "v1Xqr5GcplYYHtIuID0W3zcdp9Ofi0WgdMBCS7hVXEybq8TnM-TaxygkcP8yJCPShIaRCwaX3r-qAJ3wE0vxpz7h",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decryptError": null
+    },
+    {
+      "label": "key-version-unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 9007199254740992,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-unsafe",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 9007199254740992,
+          "nonce": "cnJycnJycnJycnJy",
+          "ciphertext": "v1Xqr5GcplYYHtIuID0W3zcdp9Ofi0WgdMBCS7hVXEybq8TnM-TaxygkcP8yJCPShIaRCwaX3r-qAJ3wE0vxpz7h",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decryptError": null
+    },
+    {
+      "label": "key-version-huge-integer",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1e+100,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-huge-integer",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1e+100,
+          "nonce": "cnJycnJycnJycnJy",
+          "ciphertext": "v1Xqr5GcplYYHtIuID0W3zcdp9Ofi0WgdMBCS7hVXEybq8TnM-TaxygkcP8yJCPShIaRCwaX3r-qAJ3wE0vxpz7h",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjF9",
+      "accepted": true,
+      "decryptError": null
+    },
+    {
+      "label": "schema-version-above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-schema",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "CgoKCgoKCgoKCgoK",
+          "ciphertext": "l6dPTvGPGkLwl0JR-Wu6wP4LCpodJC78s2EucuAyytAm9SD_N2wp_jkqGSTdYPUXc0d_DmtFUTnitjLvgGRZknWL",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 4294967296
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjQyOTQ5NjcyOTZ9",
+      "accepted": true,
+      "decryptError": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "schema-version-unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-schema",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "CgoKCgoKCgoKCgoK",
+          "ciphertext": "l6dPTvGPGkLwl0JR-Wu6wP4LCpodJC78s2EucuAyytAm9SD_N2wp_jkqGSTdYPUXc0f9H_Tczny6KzzuVLC4CnbX",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 9007199254740992
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjkwMDcxOTkyNTQ3NDA5OTJ9",
+      "accepted": true,
+      "decryptError": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "schema-version-zero",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-schema",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "CgoKCgoKCgoKCgoK",
+          "ciphertext": "l6dPTvGPGkLwl0JR-Wu6wP4LCpodJC78s2EucuAyytAm9SD_N2wp_jkqGSTdYPUXc0fMlmFdqAOnhxImT7k7eSWM",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 0
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjB9",
+      "accepted": false,
+      "decryptError": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "schema-version-negative",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-schema",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "CgoKCgoKCgoKCgoK",
+          "ciphertext": "l6dPTvGPGkLwl0JR-Wu6wP4LCpodJC78s2EucuAyytAm9SD_N2wp_jkqGSTdYPUXc0cp4UUsYKrv8hgXqmabqO2X",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": -1
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOi0xfQ",
+      "accepted": false,
+      "decryptError": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "schema-version-fraction",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "numeric-schema",
+        "actorId": "actor-numeric",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-numeric"
+        },
+        "kind": "clip-upsert",
+        "targetId": "numeric-🍃",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "CgoKCgoKCgoKCgoK",
+          "ciphertext": "l6dPTvGPGkLwl0JR-Wu6wP4LCpodJC78s2EucuAyytAm9SD_N2wp_jkqGSTdYPUXc0dUsaR1fJkNDcx9iKXopXGt",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "numeric-🍃",
+            "schemaVersion": 0.5
+          }
+        }
+      },
+      "body": {
+        "content": "JS-number boundaries",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6Im51bWVyaWMt8J-NgyIsInNjaGVtYVZlcnNpb24iOjAuNX0",
+      "accepted": false,
+      "decryptError": "AUTHENTICATION_FAILED"
+    }
+  ],
+  "metadataCases": [
+    {
+      "label": "keyVersion-zero",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 0,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "keyVersion-negative",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": -1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "keyVersion-fraction",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 0.5,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "keyVersion-above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 4294967296,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    },
+    {
+      "label": "keyVersion-unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 9007199254740992,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    },
+    {
+      "label": "keyVersion-huge-integer",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1e+100,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 210000
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    },
+    {
+      "label": "iterations-zero",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 0
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "iterations-negative",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": -1
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "iterations-fraction",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 0.5
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": false
+    },
+    {
+      "label": "iterations-above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 4294967296
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    },
+    {
+      "label": "iterations-unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 9007199254740992
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    },
+    {
+      "label": "iterations-huge-integer",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 1e+100
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "accepted": true
+    }
+  ],
+  "kdfCases": [
+    {
+      "label": "above-node-max",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 2147483648
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "passphraseResult": {
+        "success": false,
+        "error": "WRONG_PASSPHRASE"
+      },
+      "recoveryResult": {
+        "success": false,
+        "error": "WRONG_RECOVERY_KEY"
+      }
+    },
+    {
+      "label": "above-u32",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 4294967296
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "passphraseResult": {
+        "success": false,
+        "error": "WRONG_PASSPHRASE"
+      },
+      "recoveryResult": {
+        "success": false,
+        "error": "WRONG_RECOVERY_KEY"
+      }
+    },
+    {
+      "label": "max-safe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 9007199254740991
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "passphraseResult": {
+        "success": false,
+        "error": "WRONG_PASSPHRASE"
+      },
+      "recoveryResult": {
+        "success": false,
+        "error": "WRONG_RECOVERY_KEY"
+      }
+    },
+    {
+      "label": "unsafe",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 9007199254740992
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "passphraseResult": {
+        "success": false,
+        "error": "CORRUPT_WRAPPING_SLOT"
+      },
+      "recoveryResult": {
+        "success": false,
+        "error": "CORRUPT_WRAPPING_SLOT"
+      }
+    },
+    {
+      "label": "huge-integer",
+      "metadata": {
+        "schemaVersion": 1,
+        "profileId": "synthetic-profile-🍃",
+        "mode": "encrypted",
+        "keyVersion": 1,
+        "kdf": {
+          "name": "PBKDF2-SHA-256",
+          "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+          "iterations": 1e+100
+        },
+        "wrappingSlots": [
+          {
+            "id": "BAQEBAQEBAQEBAQEBAQEBA",
+            "kind": "passphrase",
+            "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+          },
+          {
+            "id": "BgYGBgYGBgYGBgYGBgYGBg",
+            "kind": "recovery",
+            "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+          },
+          {
+            "id": "CAgICAgICAgICAgICAgICA",
+            "kind": "windows-dpapi",
+            "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+          }
+        ],
+        "mailboxKey": {
+          "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+        }
+      },
+      "passphraseResult": {
+        "success": false,
+        "error": "CORRUPT_WRAPPING_SLOT"
+      },
+      "recoveryResult": {
+        "success": false,
+        "error": "CORRUPT_WRAPPING_SLOT"
+      }
+    }
+  ]
+}

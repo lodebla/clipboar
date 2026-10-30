@@ -1,0 +1,94 @@
+[
+  {
+    "value": "",
+    "segment": "%00"
+  },
+  {
+    "value": ".",
+    "segment": "%2E"
+  },
+  {
+    "value": "..",
+    "segment": ".%2E"
+  },
+  {
+    "value": "Clip",
+    "segment": "%43lip"
+  },
+  {
+    "value": "clip",
+    "segment": "clip"
+  },
+  {
+    "value": "a/b\\c",
+    "segment": "a%2Fb%5Cc"
+  },
+  {
+    "value": "100%",
+    "segment": "100%25"
+  },
+  {
+    "value": "trail.",
+    "segment": "trail%2E"
+  },
+  {
+    "value": "trail ",
+    "segment": "trail%20"
+  },
+  {
+    "value": "CON",
+    "segment": "%43%4F%4E"
+  },
+  {
+    "value": "con",
+    "segment": "%63on"
+  },
+  {
+    "value": "con.txt",
+    "segment": "%63on.txt"
+  },
+  {
+    "value": "prn",
+    "segment": "%70rn"
+  },
+  {
+    "value": "aux",
+    "segment": "%61ux"
+  },
+  {
+    "value": "nul",
+    "segment": "%6Eul"
+  },
+  {
+    "value": "com1",
+    "segment": "%63om1"
+  },
+  {
+    "value": "LPT9",
+    "segment": "%4C%50%549"
+  },
+  {
+    "value": "🍃",
+    "segment": "%F0%9F%8D%83"
+  },
+  {
+    "value": "\ud800",
+    "segment": "%UD800"
+  },
+  {
+    "value": "\udfff",
+    "segment": "%UDFFF"
+  },
+  {
+    "value": "﷐",
+    "segment": "%EF%B7%90"
+  },
+  {
+    "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "segment": "%H9d474fc3540af30898009162e25af4893ba0dbd3708410a25cfc75f664441b4b"
+  },
+  {
+    "value": "🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃🍃",
+    "segment": "%Hca89dfeeaef0e37348e3f9366cd0cdcf6e8166e8ae9bf5e02e9eb2b8e756d409"
+  }
+]

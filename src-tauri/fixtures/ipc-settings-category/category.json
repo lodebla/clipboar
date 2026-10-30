@@ -1,0 +1,544 @@
+{
+  "rules": [
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      }
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "(?<=a)(b)\\1",
+        "flags": "i",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "(?<=a)(b)\\1",
+        "flags": "i",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      }
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{L}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{L}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      }
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "(?<word>x)\\k<word>",
+        "flags": "d",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "(?<word>x)\\k<word>",
+        "flags": "d",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      }
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "(",
+        "flags": "",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "ii",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "v",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "file",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": " ",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "custom",
+        "customCategoryName": " ",
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "text",
+        "customCategoryName": " My category ",
+        "exclusive": true,
+        "extra": "ignored"
+      },
+      "result": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "text",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      }
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "text",
+        "customCategoryName": null,
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "text",
+        "customCategoryName": false,
+        "exclusive": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "hello",
+        "flags": "g",
+        "targetCategory": "text",
+        "customCategoryName": 9,
+        "exclusive": true
+      },
+      "result": null
+    }
+  ],
+  "content": [
+    {
+      "content": "",
+      "language": "text",
+      "category": {
+        "type": "text"
+      },
+      "customCategory": {
+        "type": "text"
+      }
+    },
+    {
+      "content": "hello world",
+      "language": "text",
+      "category": {
+        "type": "text"
+      },
+      "customCategory": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "content": "https://example.com/a",
+      "language": "text",
+      "category": {
+        "type": "link"
+      },
+      "customCategory": {
+        "type": "link"
+      }
+    },
+    {
+      "content": "www.example.com",
+      "language": "text",
+      "category": {
+        "type": "link"
+      },
+      "customCategory": {
+        "type": "link"
+      }
+    },
+    {
+      "content": "data:image/webp;base64,AA==",
+      "language": "text",
+      "category": {
+        "type": "image"
+      },
+      "customCategory": {
+        "type": "image"
+      }
+    },
+    {
+      "content": "const x = 1; console.log(x)",
+      "language": "javascript",
+      "category": {
+        "type": "code",
+        "language": "javascript"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "javascript"
+      }
+    },
+    {
+      "content": "interface Foo { readonly x: string; }",
+      "language": "typescript",
+      "category": {
+        "type": "code",
+        "language": "typescript"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "typescript"
+      }
+    },
+    {
+      "content": "def hello(x):\n  print(x)",
+      "language": "python",
+      "category": {
+        "type": "code",
+        "language": "python"
+      },
+      "customCategory": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "content": "package main\nfunc main() {}",
+      "language": "go",
+      "category": {
+        "type": "code",
+        "language": "go"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "go"
+      }
+    },
+    {
+      "content": "pub struct Point {}\nfn main() { let mut x=1; }",
+      "language": "rust",
+      "category": {
+        "type": "code",
+        "language": "rust"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "rust"
+      }
+    },
+    {
+      "content": "public class Foo { public static void main() {} }",
+      "language": "java",
+      "category": {
+        "type": "code",
+        "language": "java"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "java"
+      }
+    },
+    {
+      "content": "#include <iostream>\nint main() {std::cout << 1;}",
+      "language": "c/c++",
+      "category": {
+        "type": "code",
+        "language": "c/c++"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "c/c++"
+      }
+    },
+    {
+      "content": "SELECT name FROM users JOIN other ON x=y",
+      "language": "sql",
+      "category": {
+        "type": "code",
+        "language": "sql"
+      },
+      "customCategory": {
+        "type": "code",
+        "language": "sql"
+      }
+    },
+    {
+      "content": "{\"hello\":42}",
+      "language": "json",
+      "category": {
+        "type": "code",
+        "language": "json"
+      },
+      "customCategory": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "content": "short",
+      "language": "text",
+      "category": {
+        "type": "text"
+      },
+      "customCategory": {
+        "type": "text"
+      }
+    }
+  ],
+  "repeated": [
+    {
+      "type": "text",
+      "customCategory": "My category",
+      "exclusiveCategory": "My category"
+    },
+    {
+      "type": "text",
+      "customCategory": "My category",
+      "exclusiveCategory": "My category"
+    },
+    {
+      "type": "text",
+      "customCategory": "My category",
+      "exclusiveCategory": "My category"
+    }
+  ],
+  "colors": [
+    {
+      "input": "#abc",
+      "result": true
+    },
+    {
+      "input": "#1234",
+      "result": true
+    },
+    {
+      "input": "#ABCDEF",
+      "result": true
+    },
+    {
+      "input": "#12345678",
+      "result": true
+    },
+    {
+      "input": "rgb(1,2,255)",
+      "result": true
+    },
+    {
+      "input": "rgba(100%, 0%, 1%, 50%)",
+      "result": true
+    },
+    {
+      "input": "hsl(360 100% 50% / .5)",
+      "result": true
+    },
+    {
+      "input": "rgb(256 0 0)",
+      "result": false
+    },
+    {
+      "input": "rgb(1 2% 3)",
+      "result": false
+    },
+    {
+      "input": "hsl(5% 10% 20%)",
+      "result": false
+    },
+    {
+      "input": "rgba(1 2 3 / 1.1)",
+      "result": false
+    },
+    {
+      "input": "rgba(1,2,3,4,5)",
+      "result": false
+    },
+    {
+      "input": "red",
+      "result": false
+    },
+    {
+      "input": " #abc ",
+      "result": true
+    },
+    {
+      "input": "rgb(1 2 3)",
+      "result": true
+    },
+    {
+      "input": "rgb(-1 2 3)",
+      "result": false
+    },
+    {
+      "input": "rgb(1. 2 3)",
+      "result": false
+    }
+  ],
+  "unicode": [
+    {
+      "rule": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{Script=Tai_Yo}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "content": "𞛀",
+      "result": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "rule": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{L}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "content": "𞛀",
+      "result": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "rule": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{L}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "content": "𐵐",
+      "result": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    },
+    {
+      "rule": {
+        "id": "rule-1",
+        "name": " Name ",
+        "regex": "\\p{Script=Tulu_Tigalari}+",
+        "flags": "u",
+        "targetCategory": "custom",
+        "customCategoryName": " My category ",
+        "exclusive": true
+      },
+      "content": "𑎀",
+      "result": {
+        "type": "text",
+        "customCategory": "My category",
+        "exclusiveCategory": "My category"
+      }
+    }
+  ]
+}

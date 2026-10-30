@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "clip",
+    "recordId": "color",
+    "objectRevision": "generation-9"
+  },
+  "body": {
+    "id": "color",
+    "type": "text",
+    "content": "#a1B2c3"
+  }
+}

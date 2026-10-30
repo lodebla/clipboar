@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "search-index",
+    "recordId": "trigram-v2",
+    "objectRevision": "generation-9"
+  },
+  "body": {
+    "version": "trigram-v2",
+    "revision": 7,
+    "documents": [
+      {
+        "id": "code-1",
+        "fullText": "const needle = 'JavaScript';\nconsole.log(needle);",
+        "metadataText": "typescript code desktop Éditeur C:\\Apps\\Editor.EXE Rust Port firma",
+        "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+        "isPinned": true,
+        "timestamp": 1699999999960,
+        "order": 0
+      },
+      {
+        "id": "color",
+        "fullText": "#a1B2c3",
+        "metadataText": "text desktop",
+        "preview": "#a1B2c3",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 1
+      },
+      {
+        "id": "exclusive",
+        "fullText": "private category needle",
+        "metadataText": "text extension Work Work",
+        "preview": "private category needle",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 2
+      },
+      {
+        "id": "Text/🍃\ud800",
+        "fullText": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+        "metadataText": "Ricerche 🍃 example.com text desktop",
+        "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+        "isPinned": false,
+        "timestamp": 1699999999990,
+        "order": 3
+      },
+      {
+        "id": "image-1",
+        "fullText": "Fattura 42 — OCR needle",
+        "metadataText": "image extension",
+        "preview": "",
+        "isPinned": false,
+        "timestamp": 1699999999980,
+        "order": 4
+      },
+      {
+        "id": "link-1",
+        "fullText": "https://example.com/article",
+        "metadataText": "Article metadata example.com link extension",
+        "preview": "https://example.com/article",
+        "isPinned": false,
+        "timestamp": 1699999999970,
+        "order": 5
+      },
+      {
+        "id": "file-1",
+        "fullText": "C:/Docs/a.txt\nC:/Docs/b.png",
+        "metadataText": "file desktop Explorer C:\\Windows\\explorer.exe a.txt .TXT file metadata needle b.png PNG",
+        "preview": "C:/Docs/a.txt\nC:/Docs/b.png",
+        "isPinned": false,
+        "timestamp": 1699999999950,
+        "order": 6
+      }
+    ],
+    "documentsDigest": "0bf7f9e54e669831473e72c141d1d7732df523a61bbfa66c8e62159e3db07e4d"
+  }
+}

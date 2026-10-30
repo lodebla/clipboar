@@ -10,11 +10,9 @@ indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-unicode-normalization.workspace = true
 clipboard-manager-host.workspace = true
 rquickjs.workspace = true
-icu_casemap.workspace = true
-icu_locale_core.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

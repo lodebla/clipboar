@@ -1,0 +1,8 @@
+{
+  "now": 1700000000000.5,
+  "expiresAt": 1700000300000.5,
+  "ttlMs": 300000,
+  "expiredAtBoundary": true,
+  "futureSkewMs": 60000,
+  "replayExpiresAtBoundary": true
+}
