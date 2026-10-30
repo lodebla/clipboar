@@ -9,6 +9,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 - Added the Rust desktop data-core workspace for contracts/validation, profile cryptography, durable history/settings, and desktop link/pairing/sync, while retaining Electron as the runtime during migration.
 - Added production-TypeScript golden fixture generators, bidirectional profile and key-handoff interoperability tests, native-host relay integration, and matched history/query/capture benchmarks.
 
+### Changed
+
+- Optimized the Rust desktop store without changing persisted bytes or durability: validated retention caching, shared/incremental search documents, streamed and overlapped generation writes, and cached trigram top-k queries reduce the matched 10,500-item profile's capture median to 376.82 ms and warm query median to 0.335 ms (TypeScript: 3,933.72 ms and 13.073 ms). The README records each measured stage.
+
 ### Fixed
 
 - Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
