@@ -111,7 +111,7 @@ fn seed_item(
     }
     item
 }
-fn drop_entry(working: &mut WorkingCommit, id: &str) {
+fn drop_entry(working: &mut WorkingCommit, id: &str, preserve_pending: bool) {
     let before = working.catalog.snapshot.entries.len();
     working.catalog.snapshot.entries.retain(|e| e.id != id);
     if before != working.catalog.snapshot.entries.len() {
@@ -121,9 +121,11 @@ fn drop_entry(working: &mut WorkingCommit, id: &str) {
     working.catalog.thumbnail_revisions.shift_remove(id);
     working.catalog.thumbnail_media_revisions.shift_remove(id);
     working.catalog.link_preview_revisions.shift_remove(id);
-    working.payloads.shift_remove(id);
-    working.payload_orders.shift_remove(id);
-    working.thumbnails.shift_remove(id);
+    if !preserve_pending {
+        working.payloads.shift_remove(id);
+        working.payload_orders.shift_remove(id);
+        working.thumbnails.shift_remove(id);
+    }
 }
 pub(crate) fn rebuild_slots(catalog: &mut StoredGenerationCatalog, slots: &mut Vec<QuickSlot>) {
     let mut candidates = Vec::new();
@@ -347,7 +349,7 @@ impl FileHistoryStore {
             is_superseded_by_replacement(registers, &committed.id)
         });
         if superseded {
-            drop_entry(working, &committed.id);
+            drop_entry(working, &committed.id, false);
         } else {
             self.stage_item(working, committed.clone(), raw_item)
                 .await?;
@@ -395,7 +397,7 @@ impl FileHistoryStore {
             if with_registers(&mut working.catalog, |r| {
                 is_superseded_by_replacement(r, &id)
             }) {
-                drop_entry(working, &id);
+                drop_entry(working, &id, false);
             }
         }
         Ok(committed)
@@ -466,7 +468,7 @@ impl FileHistoryStore {
             .field_clocks
             .insert(format!("clip:{from}:delete"), removal.clock.clone());
         working.operations.push(removal);
-        drop_entry(working, from);
+        drop_entry(working, from, false);
         let slots: Vec<_> = working
             .slots
             .iter()
@@ -671,7 +673,7 @@ impl FileHistoryStore {
                             operation.clock.clone(),
                         );
                         working.operations.push(operation);
-                        drop_entry(&mut working, &duplicate.id);
+                        drop_entry(&mut working, &duplicate.id, false);
                     }
                     for slot in &duplicate_slots {
                         let operation = self.local_operation(
@@ -1250,7 +1252,8 @@ impl FileHistoryStore {
             }
         }
         for entry in &entries {
-            drop_entry(working, &entry.id);
+            // Undo may reference objects staged earlier in this same generation.
+            drop_entry(working, &entry.id, true);
             changed(working, &entry.id);
             let operation = self.local_operation(
                 SyncOperationKind::ClipDelete,
@@ -1345,7 +1348,7 @@ impl FileHistoryStore {
                             .get(&format!("clip:{id}:content")),
                     )
                 {
-                    drop_entry(working, id);
+                    drop_entry(working, id, false);
                     working.catalog.field_clocks.insert(key, clock.clone());
                     changed(working, id);
                 }

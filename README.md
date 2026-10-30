@@ -109,6 +109,8 @@ npm ci
 validation, profile crypto, the durable history/settings store, and desktop link/pairing/sync.
 It does not replace the running Electron shell yet. The existing TypeScript implementation is
 the compatibility oracle; fixture producers import the production modules directly.
+Undo tombstones retain payloads and thumbnails staged and deleted in the same transaction,
+including `Put` followed by `Delete` or `Clear`, until restore/expiry.
 
 ```bash
 # A shared target directory avoids compiling the reusable native crates twice.

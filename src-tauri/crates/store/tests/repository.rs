@@ -42,6 +42,69 @@ async fn cross_reads_ts_plain_encrypted_and_legacy_profiles_without_rewriting_va
     }
 }
 #[tokio::test]
+async fn same_transaction_delete_and_clear_keep_undo_payloads_and_thumbnails() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = plain_store(temp.path());
+    store.open().await.unwrap();
+
+    let deleted = store
+        .transact(vec![
+            HistoryCommand::Put(item("put-then-delete", "undo payload")),
+            HistoryCommand::Delete(vec!["put-then-delete".into()]),
+        ])
+        .await
+        .unwrap();
+    assert!(store.get_payload("put-then-delete").await.unwrap().is_none());
+    store
+        .transact(vec![HistoryCommand::Restore(
+            deleted.undo_token.unwrap(),
+        )])
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .get_payload("put-then-delete")
+            .await
+            .unwrap()
+            .unwrap()
+            .content,
+        "undo payload"
+    );
+
+    let mut image = item("put-then-clear", "unused");
+    image.clip_type = ClipboardType::Image;
+    image.content = "data:image/png;base64,AA==".into();
+    let cleared = store
+        .transact(vec![HistoryCommand::Put(image), HistoryCommand::Clear])
+        .await
+        .unwrap();
+    assert!(store.get_payload("put-then-clear").await.unwrap().is_none());
+    let generation = std::fs::read_to_string(&store.layout().current).unwrap();
+    assert!(
+        store
+            .layout()
+            .thumbnail_object("put-then-clear", generation.trim())
+            .is_file(),
+        "the published undo thumbnail must exist before restore can rebuild derived data"
+    );
+    store
+        .transact(vec![HistoryCommand::Restore(
+            cleared.undo_token.unwrap(),
+        )])
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .get_payload("put-then-clear")
+            .await
+            .unwrap()
+            .unwrap()
+            .content,
+        "data:image/png;base64,AA=="
+    );
+    assert!(store.get_thumbnail("put-then-clear").await.unwrap().is_some());
+}
+#[tokio::test]
 async fn complete_history_port_mutations_survive_close_and_reopen() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("profile");
