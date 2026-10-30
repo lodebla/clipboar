@@ -6,6 +6,7 @@ use crate::{
     order::JsonOrder,
     query::HistoryQueryService,
     search::{context_preview, metadata_text},
+    serialization::{CatalogBody, write_plain},
     types::*,
 };
 use async_trait::async_trait;
@@ -95,6 +96,7 @@ pub(crate) struct Inner {
     pub options: StoreOptions,
     pub layout: FileLayout,
     pub state: Mutex<Option<Arc<RepositoryState>>>,
+    pub retained_generations: Mutex<Vec<String>>,
     pub opening: tokio::sync::Mutex<()>,
     pub mutation: tokio::sync::Mutex<()>,
     pub query: HistoryQueryService,
@@ -117,6 +119,40 @@ pub(crate) struct WorkingCommit {
     pub operations: Vec<SyncOperation>,
     pub commit: Commit,
 }
+pub(crate) enum GenerationSearch<'a> {
+    Existing(&'a StoredSearchIndex),
+    Documents {
+        revision: f64,
+        documents: Vec<StoredSearchDocument>,
+    },
+}
+impl<'a> GenerationSearch<'a> {
+    fn into_index(self) -> std::borrow::Cow<'a, StoredSearchIndex> {
+        match self {
+            Self::Existing(index) => std::borrow::Cow::Borrowed(index),
+            Self::Documents {
+                revision,
+                documents,
+            } => std::borrow::Cow::Owned(StoredSearchIndex::new(revision, documents)),
+        }
+    }
+}
+
+fn write_plain_record<T: Serialize + ?Sized>(
+    path: &Path,
+    profile_id: &str,
+    record: (RecordType, &str, &str),
+    body: &T,
+    durability: Option<&mut DirectorySyncBatch>,
+) -> DesktopResult<GenerationFileDigest> {
+    let (kind, id, revision) = record;
+    let write = |file: &mut fs::File| write_plain(file, profile_id, kind, id, revision, body);
+    match durability {
+        Some(batch) => batch.write_with(path, write),
+        None => write_atomic_with(path, write),
+    }
+}
+
 impl FileHistoryStore {
     pub fn new(options: StoreOptions) -> DesktopResult<Self> {
         if options.root.as_os_str().is_empty() || trim_js(&options.actor_id).is_empty() {
@@ -140,6 +176,7 @@ impl FileHistoryStore {
                 options,
                 layout,
                 state: Mutex::new(None),
+                retained_generations: Mutex::new(Vec::new()),
                 opening: tokio::sync::Mutex::new(()),
                 mutation: tokio::sync::Mutex::new(()),
                 query,
@@ -180,6 +217,9 @@ impl FileHistoryStore {
         if let Ok(mut state) = self.inner.state.lock() {
             *state = None;
         }
+        if let Ok(mut retained) = self.inner.retained_generations.lock() {
+            retained.clear();
+        }
         self.inner.query.invalidate();
     }
     pub(crate) async fn ensure_open(&self) -> DesktopResult<()> {
@@ -208,6 +248,9 @@ impl FileHistoryStore {
                 self.clear_state();
                 return Err(error);
             }
+            // Retention is best-effort, as on the commit path; recovery still
+            // validates CURRENT and walks disk evidence independently.
+            let _ = self.cache_retained_generations().await;
             self.record_density_reset().await?;
             let _ = self.prune_link_previews();
         }
@@ -316,6 +359,25 @@ impl FileHistoryStore {
             .await?;
         Ok(Some(parse_thumbnail(value, id)?))
     }
+    async fn write_record<T: Serialize + Sync>(
+        &self,
+        path: &Path,
+        record: (RecordType, &str, &str),
+        body: &T,
+        durability: Option<&mut DirectorySyncBatch>,
+    ) -> DesktopResult<GenerationFileDigest> {
+        let (kind, id, revision) = record;
+        if self.crypto().is_encrypted() {
+            let bytes = self.encode(kind, id, revision, body).await?;
+            match durability {
+                Some(batch) => batch.write_file(path, &bytes)?,
+                None => write_atomic_file(path, &bytes)?,
+            }
+            Ok(GenerationFileDigest::new(&bytes))
+        } else {
+            write_plain_record(path, &self.crypto().profile_id(), record, body, durability)
+        }
+    }
     pub(crate) async fn write_object<T: Serialize + Sync>(
         &self,
         kind: RecordType,
@@ -323,10 +385,14 @@ impl FileHistoryStore {
         revision: &str,
         body: &T,
     ) -> DesktopResult<()> {
-        write_atomic_file(
+        self.write_record(
             &self.object_path(kind, id, revision),
-            &self.encode(kind, id, revision, body).await?,
+            (kind, id, revision),
+            body,
+            None,
         )
+        .await
+        .map(|_| ())
     }
     pub(crate) fn valid_thumbnail(
         &self,
@@ -437,50 +503,54 @@ impl FileHistoryStore {
     ) -> StoredSearchDocument {
         StoredSearchDocument {
             id: entry.id.clone(),
-            full_text: if entry.clip_type == ClipboardType::Image {
-                entry.ocr_text.clone().unwrap_or_default()
+            full_text: Arc::from(if entry.clip_type == ClipboardType::Image {
+                entry.ocr_text.as_deref().unwrap_or("")
             } else {
-                payload.map_or_else(String::new, |p| p.content.clone())
-            },
-            metadata_text: metadata_text(entry),
-            preview: entry.preview.clone(),
+                payload.map_or("", |p| p.content.as_str())
+            }),
+            metadata_text: metadata_text(entry).into(),
+            preview: Arc::from(entry.preview.as_str()),
             is_pinned: entry.is_pinned,
             timestamp: entry.timestamp,
             order,
         }
     }
-    pub(crate) async fn build_search_index(
+    pub(crate) async fn build_search_documents(
         &self,
         catalog: &StoredGenerationCatalog,
         pending: &IndexMap<String, HistoryPayload>,
         previous: Option<&RepositoryState>,
-    ) -> DesktopResult<StoredSearchIndex> {
-        let previous_documents: IndexMap<_, _> = previous
-            .into_iter()
-            .flat_map(|s| &s.loaded.search_index.documents)
-            .map(|d| (d.id.as_str(), d))
-            .collect();
+    ) -> DesktopResult<Vec<StoredSearchDocument>> {
+        let previous_index = previous.map(|state| &state.loaded.search_index);
         let mut documents = Vec::with_capacity(catalog.snapshot.entries.len());
         for (order, entry) in catalog.snapshot.entries.iter().enumerate() {
             if let Some(payload) = pending.get(&entry.id) {
                 documents.push(Self::search_document(entry, Some(payload), order));
                 continue;
             }
-            if let Some(prior) = previous_documents.get(entry.id.as_str()).filter(|_| {
-                previous.is_some_and(|p| {
-                    p.loaded.catalog.payload_revisions.get(&entry.id)
-                        == catalog.payload_revisions.get(&entry.id)
+            if let Some(prior) = previous_index
+                .and_then(|index| index.by_id.get(&entry.id).map(|i| &index.documents[*i]))
+                .filter(|_| {
+                    previous.is_some_and(|p| {
+                        p.loaded.catalog.payload_revisions.get(&entry.id)
+                            == catalog.payload_revisions.get(&entry.id)
+                    })
                 })
-            }) {
-                let mut document = (**prior).clone();
-                document.metadata_text = metadata_text(entry);
-                document.preview = entry.preview.clone();
-                document.is_pinned = entry.is_pinned;
-                document.timestamp = entry.timestamp;
-                document.order = order;
-                if entry.clip_type == ClipboardType::Image {
-                    document.full_text = entry.ocr_text.clone().unwrap_or_default();
+            {
+                let mut document = prior.clone();
+                let unchanged = previous
+                    .and_then(|state| state.loaded.catalog.snapshot.entries.get(prior.order))
+                    .is_some_and(|old| entry.shares_entry(old));
+                if !unchanged {
+                    document.metadata_text = metadata_text(entry).into();
+                    document.preview = Arc::from(entry.preview.as_str());
+                    document.is_pinned = entry.is_pinned;
+                    document.timestamp = entry.timestamp;
+                    if entry.clip_type == ClipboardType::Image {
+                        document.full_text = Arc::from(entry.ocr_text.as_deref().unwrap_or(""));
+                    }
                 }
+                document.order = order;
                 documents.push(document);
                 continue;
             }
@@ -491,26 +561,23 @@ impl FileHistoryStore {
             };
             documents.push(Self::search_document(entry, payload.as_ref(), order));
         }
-        Ok(StoredSearchIndex::new(catalog.snapshot.revision, documents))
+        Ok(documents)
     }
     pub(crate) async fn write_search(
         &self,
         generation: &str,
         index: &StoredSearchIndex,
     ) -> DesktopResult<()> {
-        write_atomic_file(
+        self.write_record(
             &self
                 .layout()
                 .derived_index(SEARCH_ENGINE_VERSION, generation),
-            &self
-                .encode(
-                    RecordType::SearchIndex,
-                    SEARCH_ENGINE_VERSION,
-                    generation,
-                    index,
-                )
-                .await?,
+            (RecordType::SearchIndex, SEARCH_ENGINE_VERSION, generation),
+            index,
+            None,
         )
+        .await
+        .map(|_| ())
     }
     pub(crate) async fn ensure_search(
         &self,
@@ -527,7 +594,7 @@ impl FileHistoryStore {
                 &catalog.generation,
             )
             .await
-            && let Ok(index) = serde_json::from_value::<StoredSearchIndex>(value)
+            && let Ok(mut index) = serde_json::from_value::<StoredSearchIndex>(value)
         {
             let valid = index.version == SEARCH_ENGINE_VERSION
                 && index.revision == catalog.snapshot.revision
@@ -539,22 +606,24 @@ impl FileHistoryStore {
                     .enumerate()
                     .all(|(order, (d, e))| {
                         d.id == e.id
-                            && d.metadata_text == metadata_text(e)
-                            && d.preview == e.preview
+                            && d.metadata_text.as_ref() == metadata_text(e)
+                            && d.preview.as_ref() == e.preview
                             && d.is_pinned == e.is_pinned
                             && d.timestamp == e.timestamp
                             && d.order == order
                             && (e.clip_type != ClipboardType::Image
-                                || d.full_text == e.ocr_text.as_deref().unwrap_or(""))
+                                || d.full_text.as_ref() == e.ocr_text.as_deref().unwrap_or(""))
                     })
                 && StoredSearchIndex::digest(&index.documents) == index.documents_digest;
             if valid {
+                index.rebuild_lookup();
                 return Ok(index);
             }
         }
-        let index = self
-            .build_search_index(catalog, &IndexMap::new(), None)
+        let documents = self
+            .build_search_documents(catalog, &IndexMap::new(), None)
             .await?;
+        let index = StoredSearchIndex::new(catalog.snapshot.revision, documents);
         self.write_search(&catalog.generation, &index)
             .await
             .map_err(|e| {
@@ -595,6 +664,7 @@ impl FileHistoryStore {
         &self,
         operation: &SyncOperation,
         storage_id: Option<&str>,
+        durability: Option<&mut DirectorySyncBatch>,
     ) -> DesktopResult<()> {
         let id = storage_id.unwrap_or(&operation.operation_id);
         let path = self.layout().outgoing_operation(id);
@@ -616,59 +686,146 @@ impl FileHistoryStore {
             }
             return Ok(());
         }
-        if self.crypto().is_encrypted() {
-            write_atomic_file(
-                &path,
-                &self
-                    .crypto()
-                    .encode_mailbox(MailboxRecordType::Operation, id, operation)
-                    .await?,
-            )
+        let bytes = if self.crypto().is_encrypted() {
+            self.crypto()
+                .encode_mailbox(MailboxRecordType::Operation, id, operation)
+                .await?
         } else {
-            write_atomic_json(&path, &serde_json::to_value(operation)?)
+            let mut bytes = clipboard_manager_host::json::bytes(&serde_json::to_value(operation)?);
+            bytes.push(b'\n');
+            bytes
+        };
+        match durability {
+            Some(batch) => batch.write_file(&path, &bytes),
+            None => write_atomic_file(&path, &bytes),
         }
     }
-    pub(crate) async fn write_generation(
+    pub(crate) async fn write_generation<'a>(
         &self,
         catalog: &StoredGenerationCatalog,
         settings: &SharedSettings,
         slots: &[QuickSlot],
-        search: &StoredSearchIndex,
+        search: GenerationSearch<'a>,
         vector: &RevisionVector,
-        defer_marker: bool,
-    ) -> DesktopResult<GenerationCommitMarker> {
+        mut durability: Option<&mut DirectorySyncBatch>,
+    ) -> DesktopResult<(
+        GenerationCommitMarker,
+        std::borrow::Cow<'a, StoredSearchIndex>,
+    )> {
         let generation = &catalog.generation;
         let paths = self.layout().generation(generation);
-        ensure_durable_directory(&paths.root)?;
-        let catalog_body = catalog.ordered_value()?;
-        let catalog_bytes = self
-            .encode(RecordType::Catalog, "catalog", generation, &catalog_body)
-            .await?;
-        let settings_bytes = self
-            .encode(
-                RecordType::SharedSettings,
-                "shared-settings",
-                generation,
-                settings,
+        let (files, search) = if self.crypto().is_encrypted() {
+            let search = search.into_index();
+            let catalog = self
+                .write_record(
+                    &paths.catalog,
+                    (RecordType::Catalog, "catalog", generation),
+                    &CatalogBody(catalog),
+                    durability.as_deref_mut(),
+                )
+                .await?;
+            let shared_settings = self
+                .write_record(
+                    &paths.shared_settings,
+                    (RecordType::SharedSettings, "shared-settings", generation),
+                    settings,
+                    durability.as_deref_mut(),
+                )
+                .await?;
+            let quick_slots = self
+                .write_record(
+                    &paths.quick_slots,
+                    (RecordType::QuickSlots, "quick-slots", generation),
+                    &slots,
+                    durability.as_deref_mut(),
+                )
+                .await?;
+            self.write_record(
+                &self
+                    .layout()
+                    .derived_index(SEARCH_ENGINE_VERSION, generation),
+                (RecordType::SearchIndex, SEARCH_ENGINE_VERSION, generation),
+                search.as_ref(),
+                durability.as_deref_mut(),
             )
             .await?;
-        let slot_bytes = self
-            .encode(RecordType::QuickSlots, "quick-slots", generation, &slots)
-            .await?;
-        write_atomic_file(&paths.catalog, &catalog_bytes)?;
-        write_atomic_file(&paths.shared_settings, &settings_bytes)?;
-        write_atomic_file(&paths.quick_slots, &slot_bytes)?;
-        self.write_search(generation, search).await?;
+            (
+                GenerationFiles {
+                    catalog,
+                    shared_settings,
+                    quick_slots,
+                },
+                search,
+            )
+        } else {
+            let profile_id = self.crypto().profile_id();
+            // Borrow the snapshots rather than copying them into a detached task.
+            // Both streams and all file fsyncs finish before either publication marker.
+            std::thread::scope(|scope| -> DesktopResult<_> {
+                let catalog_writer = scope.spawn(|| -> DesktopResult<_> {
+                    let mut batch = DirectorySyncBatch::default();
+                    let digest = write_plain_record(
+                        &paths.catalog,
+                        &profile_id,
+                        (RecordType::Catalog, "catalog", generation),
+                        &CatalogBody(catalog),
+                        Some(&mut batch),
+                    )?;
+                    Ok((digest, batch))
+                });
+                // Build the byte-identical pretty documents digest while the
+                // independent catalog stream is running on the scoped worker.
+                let search = search.into_index();
+                let other_files = (|| -> DesktopResult<_> {
+                    let shared_settings = write_plain_record(
+                        &paths.shared_settings,
+                        &profile_id,
+                        (RecordType::SharedSettings, "shared-settings", generation),
+                        settings,
+                        durability.as_deref_mut(),
+                    )?;
+                    let quick_slots = write_plain_record(
+                        &paths.quick_slots,
+                        &profile_id,
+                        (RecordType::QuickSlots, "quick-slots", generation),
+                        slots,
+                        durability.as_deref_mut(),
+                    )?;
+                    write_plain_record(
+                        &self
+                            .layout()
+                            .derived_index(SEARCH_ENGINE_VERSION, generation),
+                        &profile_id,
+                        (RecordType::SearchIndex, SEARCH_ENGINE_VERSION, generation),
+                        search.as_ref(),
+                        durability.as_deref_mut(),
+                    )?;
+                    Ok((shared_settings, quick_slots))
+                })();
+                let (catalog, batch) = catalog_writer
+                    .join()
+                    .map_err(|_| DesktopError::new("INTERNAL", "Catalog writer panicked"))??;
+                let (shared_settings, quick_slots) = other_files?;
+                match durability.as_deref_mut() {
+                    Some(parent) => parent.merge(batch),
+                    None => batch.finish()?,
+                }
+                Ok((
+                    GenerationFiles {
+                        catalog,
+                        shared_settings,
+                        quick_slots,
+                    },
+                    search,
+                ))
+            })?
+        };
         let marker = GenerationCommitMarker {
             schema_version: 1,
             generation: generation.clone(),
             previous_generation: catalog.previous_generation.clone(),
             revision: catalog.snapshot.revision,
-            files: GenerationFiles {
-                catalog: GenerationFileDigest::new(&catalog_bytes),
-                shared_settings: GenerationFileDigest::new(&settings_bytes),
-                quick_slots: GenerationFileDigest::new(&slot_bytes),
-            },
+            files,
             counts: GenerationCounts {
                 entries: catalog.snapshot.entries.len(),
                 payloads: catalog.payload_revisions.len(),
@@ -677,27 +834,34 @@ impl FileHistoryStore {
                 slots: slots.len(),
             },
         };
-        self.write_manifest(generation, vector, &self.crypto().metadata())?;
-        if !defer_marker {
+        self.write_manifest(
+            generation,
+            vector,
+            &self.crypto().metadata(),
+            durability.as_deref_mut(),
+        )?;
+        if durability.is_none() {
             write_atomic_json(&paths.commit, &serde_json::to_value(&marker)?)?;
         }
-        Ok(marker)
+        Ok((marker, search))
     }
     pub(crate) fn write_manifest(
         &self,
         generation: &str,
         vector: &RevisionVector,
         metadata: &CryptoProfileMetadata,
+        durability: Option<&mut DirectorySyncBatch>,
     ) -> DesktopResult<()> {
-        write_atomic_json(
-            &self.layout().manifest,
-            &serde_json::to_value(RepositoryManifest::new(
-                &metadata.profile_id,
-                generation,
-                vector.clone(),
-                metadata,
-            ))?,
-        )
+        let value = serde_json::to_value(RepositoryManifest::new(
+            &metadata.profile_id,
+            generation,
+            vector.clone(),
+            metadata,
+        ))?;
+        match durability {
+            Some(batch) => batch.write_json(&self.layout().manifest, &value),
+            None => write_atomic_json(&self.layout().manifest, &value),
+        }
     }
     pub(crate) async fn persist_commit(&self, mut working: WorkingCommit) -> DesktopResult<Commit> {
         let state = self.state()?;
@@ -733,6 +897,7 @@ impl FileHistoryStore {
         };
         write_atomic_file(&self.layout().journal(&transaction_id), &journal)?;
         self.crash(FailPoint::AfterJournal)?;
+        let mut durability = DirectorySyncBatch::default();
         for operation in &working.operations {
             let storage = working
                 .catalog
@@ -740,7 +905,8 @@ impl FileHistoryStore {
                 .iter()
                 .find(|r| r.operation_id == operation.operation_id)
                 .and_then(|r| r.storage_id.as_deref());
-            self.persist_operation(operation, storage).await?;
+            self.persist_operation(operation, storage, Some(&mut durability))
+                .await?;
         }
         self.crash(FailPoint::AfterOperations)?;
         for (id, payload) in &working.payloads {
@@ -749,31 +915,52 @@ impl FileHistoryStore {
                 Some(order) => order.apply(body),
                 None => body,
             };
-            self.write_object(RecordType::Clip, id, &working.generation, &body)
-                .await?;
+            self.write_record(
+                &self.object_path(RecordType::Clip, id, &working.generation),
+                (RecordType::Clip, id, &working.generation),
+                &body,
+                Some(&mut durability),
+            )
+            .await?;
         }
         for (id, thumbnail) in &working.thumbnails {
-            self.write_object(RecordType::Thumbnail, id, &working.generation, thumbnail)
-                .await?;
+            self.write_record(
+                &self.object_path(RecordType::Thumbnail, id, &working.generation),
+                (RecordType::Thumbnail, id, &working.generation),
+                thumbnail,
+                Some(&mut durability),
+            )
+            .await?;
         }
         for (id, preview) in &working.previews {
-            self.write_object(RecordType::LinkPreview, id, &working.generation, preview)
-                .await?;
+            self.write_record(
+                &self.object_path(RecordType::LinkPreview, id, &working.generation),
+                (RecordType::LinkPreview, id, &working.generation),
+                preview,
+                Some(&mut durability),
+            )
+            .await?;
         }
         self.crash(FailPoint::AfterObject)?;
-        let search = self
-            .build_search_index(&working.catalog, &working.payloads, Some(&state))
+        let documents = self
+            .build_search_documents(&working.catalog, &working.payloads, Some(&state))
             .await?;
-        let marker = self
+        let (marker, search) = self
             .write_generation(
                 &working.catalog,
                 &working.settings,
                 &working.slots,
-                &search,
+                GenerationSearch::Documents {
+                    revision: working.catalog.snapshot.revision,
+                    documents,
+                },
                 &working.vector,
-                true,
+                Some(&mut durability),
             )
             .await?;
+        // Every prerequisite file and directory link is durable before either
+        // publication marker. COMMITTED and CURRENT retain their own file+dir barriers.
+        durability.finish()?;
         self.crash(FailPoint::AfterGeneration)?;
         write_atomic_json(
             &self.layout().generation(&working.generation).commit,
@@ -800,10 +987,18 @@ impl FileHistoryStore {
                 catalog: working.catalog,
                 shared_settings: working.settings,
                 quick_slots: working.slots,
-                search_index: search,
+                search_index: search.into_owned(),
                 density_reset: None,
             },
         })?;
+        if let Ok(mut retained) = self.inner.retained_generations.lock() {
+            if retained.first() == Some(&state.generation) {
+                retained.insert(0, working.generation.clone());
+                retained.truncate(3);
+            } else {
+                retained.clear();
+            }
+        }
         self.inner.query.invalidate();
         let _ = self
             .crash(FailPoint::JournalCleanup)
@@ -1112,7 +1307,7 @@ impl HistoryStore for FileHistoryStore {
     }
     async fn get_catalog(&self) -> DesktopResult<HistoryCatalogSnapshot> {
         self.ensure_open().await?;
-        Ok(self.state()?.loaded.catalog.snapshot.clone())
+        Ok((&self.state()?.loaded.catalog.snapshot).into())
     }
     async fn get_shared_settings(&self) -> DesktopResult<SharedSettings> {
         self.ensure_open().await?;

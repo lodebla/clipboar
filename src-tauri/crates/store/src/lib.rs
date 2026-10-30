@@ -10,6 +10,7 @@ pub mod query;
 mod recovery;
 mod repository;
 pub mod search;
+mod serialization;
 pub mod settings;
 mod transaction;
 pub mod types;

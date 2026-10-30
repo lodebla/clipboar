@@ -54,11 +54,15 @@ async fn same_transaction_delete_and_clear_keep_undo_payloads_and_thumbnails() {
         ])
         .await
         .unwrap();
-    assert!(store.get_payload("put-then-delete").await.unwrap().is_none());
+    assert!(
+        store
+            .get_payload("put-then-delete")
+            .await
+            .unwrap()
+            .is_none()
+    );
     store
-        .transact(vec![HistoryCommand::Restore(
-            deleted.undo_token.unwrap(),
-        )])
+        .transact(vec![HistoryCommand::Restore(deleted.undo_token.unwrap())])
         .await
         .unwrap();
     assert_eq!(
@@ -88,9 +92,7 @@ async fn same_transaction_delete_and_clear_keep_undo_payloads_and_thumbnails() {
         "the published undo thumbnail must exist before restore can rebuild derived data"
     );
     store
-        .transact(vec![HistoryCommand::Restore(
-            cleared.undo_token.unwrap(),
-        )])
+        .transact(vec![HistoryCommand::Restore(cleared.undo_token.unwrap())])
         .await
         .unwrap();
     assert_eq!(
@@ -102,7 +104,13 @@ async fn same_transaction_delete_and_clear_keep_undo_payloads_and_thumbnails() {
             .content,
         "data:image/png;base64,AA=="
     );
-    assert!(store.get_thumbnail("put-then-clear").await.unwrap().is_some());
+    assert!(
+        store
+            .get_thumbnail("put-then-clear")
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 #[tokio::test]
 async fn complete_history_port_mutations_survive_close_and_reopen() {

@@ -3,7 +3,7 @@ use crate::{
     atomic::*,
     mailbox::{self, MailboxNamespace},
     migration::*,
-    repository::read_required,
+    repository::{GenerationSearch, read_required},
     types::*,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -135,7 +135,7 @@ impl FileHistoryStore {
                             }
                             let encrypted = seal_migration_operation(&candidate, operation).await?;
                             staged
-                                .persist_operation(&encrypted, Some(&storage_id))
+                                .persist_operation(&encrypted, Some(&storage_id), None)
                                 .await?;
                         }
                         for (namespace, directory) in [
@@ -208,9 +208,9 @@ impl FileHistoryStore {
                                 &catalog,
                                 &state.loaded.shared_settings,
                                 &state.loaded.quick_slots,
-                                &state.loaded.search_index,
+                                GenerationSearch::Existing(&state.loaded.search_index),
                                 &state.vector,
-                                false,
+                                None,
                             )
                             .await?;
                         let encrypted_files: Vec<_> = migration_files(&stage_root)?
@@ -237,7 +237,12 @@ impl FileHistoryStore {
                             )?;
                         }
                         store.crash(FailPoint::EncryptionBeforeManifest)?;
-                        store.write_manifest(&generation, &state.vector, &candidate.metadata())?;
+                        store.write_manifest(
+                            &generation,
+                            &state.vector,
+                            &candidate.metadata(),
+                            None,
+                        )?;
                         store.crypto().install_encryption(&candidate)?;
                         let mut loaded = state.loaded.clone();
                         loaded.catalog = catalog;
@@ -292,7 +297,7 @@ impl FileHistoryStore {
             .prepare_passphrase_rotation(current, replacement)
             .await?;
         self.crash(FailPoint::RotationManifest)?;
-        self.write_manifest(&state.generation, &state.vector, &candidate)?;
+        self.write_manifest(&state.generation, &state.vector, &candidate, None)?;
         self.crash(FailPoint::RotationAfterManifest)?;
         self.crypto().install_rotated_metadata(candidate)
     }
@@ -316,7 +321,7 @@ impl FileHistoryStore {
         self.ensure_open().await?;
         let state = self.state()?;
         self.crash(FailPoint::RotationManifest)?;
-        self.write_manifest(&state.generation, &state.vector, &candidate)?;
+        self.write_manifest(&state.generation, &state.vector, &candidate, None)?;
         self.crash(FailPoint::RotationAfterManifest)?;
         self.crypto().install_rotated_metadata(candidate)
     }

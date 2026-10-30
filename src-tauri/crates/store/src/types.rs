@@ -1,5 +1,5 @@
 //! Durable records and strict readers of the existing schema (no schema upgrade on read).
-use crate::{atomic::pretty_json, layout::is_generation_id, order::JsonOrder};
+use crate::{layout::is_generation_id, order::JsonOrder};
 use desktop_contracts::{
     sync::{CryptoKdf, MailboxKeyMetadata, Revision, WrappingSlot},
     *,
@@ -110,12 +110,64 @@ pub struct OperationReference {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_id: Option<String>,
 }
+/// Catalog entries are immutable between revisions; editing one uses copy-on-write.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SharedCatalogEntry(Arc<HistoryCatalogEntry>);
+impl From<HistoryCatalogEntry> for SharedCatalogEntry {
+    fn from(entry: HistoryCatalogEntry) -> Self {
+        Self(Arc::new(entry))
+    }
+}
+impl AsRef<HistoryCatalogEntry> for SharedCatalogEntry {
+    fn as_ref(&self) -> &HistoryCatalogEntry {
+        &self.0
+    }
+}
+impl std::ops::Deref for SharedCatalogEntry {
+    type Target = HistoryCatalogEntry;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+impl std::ops::DerefMut for SharedCatalogEntry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Arc::make_mut(&mut self.0)
+    }
+}
+impl SharedCatalogEntry {
+    pub(crate) fn shares_entry(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredCatalogSnapshot {
+    pub schema_version: u32,
+    pub revision: f64,
+    pub media_revision: f64,
+    pub entries: Vec<SharedCatalogEntry>,
+}
+impl From<&StoredCatalogSnapshot> for HistoryCatalogSnapshot {
+    fn from(snapshot: &StoredCatalogSnapshot) -> Self {
+        Self {
+            schema_version: snapshot.schema_version,
+            revision: snapshot.revision,
+            media_revision: snapshot.media_revision,
+            entries: snapshot
+                .entries
+                .iter()
+                .map(|e| e.as_ref().clone())
+                .collect(),
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredGenerationCatalog {
     pub generation: String,
     pub previous_generation: Option<String>,
-    pub snapshot: HistoryCatalogSnapshot,
+    pub snapshot: StoredCatalogSnapshot,
     pub payload_revisions: IndexMap<String, String>,
     pub thumbnail_revisions: IndexMap<String, String>,
     #[serde(default)]
@@ -136,7 +188,7 @@ impl StoredGenerationCatalog {
         Self {
             generation: generation.into(),
             previous_generation: None,
-            snapshot: HistoryCatalogSnapshot {
+            snapshot: StoredCatalogSnapshot {
                 schema_version: CATALOG_SCHEMA_VERSION,
                 revision: 0.0,
                 media_revision: 0.0,
@@ -159,6 +211,7 @@ impl StoredGenerationCatalog {
             Arc::make_mut(order).touch(field);
         }
     }
+    #[cfg(test)]
     pub(crate) fn ordered_value(&self) -> DesktopResult<Value> {
         let mut body = serde_json::to_value(self)?;
         for entry in body["snapshot"]["entries"]
@@ -186,9 +239,9 @@ impl StoredGenerationCatalog {
 #[serde(rename_all = "camelCase")]
 pub struct StoredSearchDocument {
     pub id: String,
-    pub full_text: String,
-    pub metadata_text: String,
-    pub preview: String,
+    pub full_text: Arc<str>,
+    pub metadata_text: Arc<str>,
+    pub preview: Arc<str>,
     pub is_pinned: bool,
     pub timestamp: f64,
     pub order: usize,
@@ -200,21 +253,32 @@ pub struct StoredSearchIndex {
     pub revision: f64,
     pub documents: Vec<StoredSearchDocument>,
     pub documents_digest: String,
+    #[serde(skip)]
+    pub(crate) by_id: IndexMap<String, usize>,
 }
 impl StoredSearchIndex {
     pub fn new(revision: f64, documents: Vec<StoredSearchDocument>) -> Self {
         let documents_digest = Self::digest(&documents);
-        Self {
+        let mut index = Self {
             version: SEARCH_ENGINE_VERSION.into(),
             revision,
             documents,
             documents_digest,
-        }
+            by_id: IndexMap::new(),
+        };
+        index.rebuild_lookup();
+        index
+    }
+    pub(crate) fn rebuild_lookup(&mut self) {
+        self.by_id = self
+            .documents
+            .iter()
+            .enumerate()
+            .map(|(index, document)| (document.id.clone(), index))
+            .collect();
     }
     pub fn digest(documents: &[StoredSearchDocument]) -> String {
-        hash(&pretty_json(
-            &serde_json::to_value(documents).expect("search documents"),
-        ))
+        crate::serialization::documents_digest(documents)
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -818,7 +882,7 @@ pub(crate) fn parse_settings(value: Value) -> DesktopResult<SharedSettings> {
 }
 pub(crate) fn parse_slots(
     value: Value,
-    catalog: &HistoryCatalogSnapshot,
+    catalog: &StoredCatalogSnapshot,
 ) -> DesktopResult<Vec<QuickSlot>> {
     let slots: Vec<QuickSlot> = serde_json::from_value(value.clone())?;
     let mut seen = HashSet::new();

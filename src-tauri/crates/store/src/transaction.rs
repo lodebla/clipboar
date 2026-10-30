@@ -18,7 +18,7 @@ use std::{borrow::Cow, collections::HashSet, mem, sync::Arc};
 
 fn with_entry_registers<T>(
     catalog: &mut StoredGenerationCatalog,
-    work: impl FnOnce(&mut SyncRegisters, &[HistoryCatalogEntry]) -> T,
+    work: impl FnOnce(&mut SyncRegisters, &[SharedCatalogEntry]) -> T,
 ) -> T {
     let mut registers = SyncRegisters {
         clocks: mem::take(&mut catalog.field_clocks),
@@ -61,8 +61,10 @@ fn require_entry<'a>(
         .entries
         .iter()
         .find(|e| e.id == id)
+        .map(AsRef::as_ref)
         .ok_or_else(|| DesktopError::invalid("Clipboard item no longer exists"))
 }
+
 fn seed_item(
     catalog: &mut StoredGenerationCatalog,
     mut item: ClipboardItem,
@@ -306,7 +308,7 @@ impl FileHistoryStore {
             working.payload_orders.shift_remove(&item.id);
         }
         working.catalog.snapshot.entries.retain(|e| e.id != item.id);
-        working.catalog.snapshot.entries.push(entry);
+        working.catalog.snapshot.entries.push(entry.into());
         working
             .catalog
             .payload_revisions
@@ -816,7 +818,7 @@ impl FileHistoryStore {
                             .snapshot
                             .entries
                             .retain(|e| e.id != entry.id);
-                        working.catalog.snapshot.entries.push(entry);
+                        working.catalog.snapshot.entries.push(entry.into());
                         working
                             .catalog
                             .payload_revisions
@@ -1205,7 +1207,11 @@ impl FileHistoryStore {
         working.commit.reason = reason.into();
         rebuild_slots(&mut working.catalog, &mut working.slots);
         working.catalog.snapshot.revision += 1.0;
-        working.catalog.snapshot.entries.sort_by(compare_entries);
+        working
+            .catalog
+            .snapshot
+            .entries
+            .sort_by(|a, b| compare_entries(a, b));
         self.seal_operations(&mut working.operations).await?;
         Self::record_operations(&mut working);
         Ok(Some(working))
@@ -1229,7 +1235,7 @@ impl FileHistoryStore {
                 deleted.insert(
                     entry.id.clone(),
                     StoredUndoItem {
-                        entry: entry.clone(),
+                        entry: entry.as_ref().clone(),
                         payload_revision: revision.clone(),
                         thumbnail_revision: working
                             .catalog
@@ -1509,7 +1515,11 @@ impl FileHistoryStore {
         resolve_tags(&mut working);
         rebuild_slots(&mut working.catalog, &mut working.slots);
         working.catalog.snapshot.revision += 1.0;
-        working.catalog.snapshot.entries.sort_by(compare_entries);
+        working
+            .catalog
+            .snapshot
+            .entries
+            .sort_by(|a, b| compare_entries(a, b));
         working.commit.reason = "native-sync".into();
         Ok(working)
     }

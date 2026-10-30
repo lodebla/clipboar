@@ -1,7 +1,7 @@
 //! HistoryQueryService parity: filters/facets, stale-offset reset and contextual previews.
 use crate::{
-    search::{TextRules, TrigramIndex, ordinal_sort},
-    types::{StoredSearchIndex, compare_entries},
+    search::{TextRules, TrigramIndex, ordinal_sort, top_k},
+    types::{SharedCatalogEntry, StoredCatalogSnapshot, StoredSearchIndex, compare_entries},
 };
 use desktop_contracts::*;
 use indexmap::IndexMap;
@@ -10,25 +10,42 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+struct EligibilityCache {
+    category: String,
+    filters: HistoryFilters,
+    date_start: f64,
+    entries: Vec<bool>,
+}
+struct FacetCache {
+    filters: HistoryFilters,
+    date_start: f64,
+    value: HistoryFacets,
+}
+struct RevisionCache {
+    revision: f64,
+    engine: Option<TrigramIndex>,
+    eligibility: Option<EligibilityCache>,
+    facets: Option<FacetCache>,
+}
 pub struct HistoryQueryService {
     pub(crate) rules: Arc<TextRules>,
-    engine: Mutex<Option<(f64, TrigramIndex)>>,
+    cache: Mutex<Option<RevisionCache>>,
 }
 impl HistoryQueryService {
     pub fn new(locale: &str) -> DesktopResult<Self> {
         Ok(Self {
             rules: Arc::new(TextRules::new(locale)?),
-            engine: Mutex::new(None),
+            cache: Mutex::new(None),
         })
     }
     pub fn invalidate(&self) {
-        if let Ok(mut engine) = self.engine.lock() {
-            *engine = None;
+        if let Ok(mut cache) = self.cache.lock() {
+            *cache = None;
         }
     }
     pub fn query(
         &self,
-        snapshot: &HistoryCatalogSnapshot,
+        snapshot: &StoredCatalogSnapshot,
         index: &StoredSearchIndex,
         request: HistoryQuery,
         now: f64,
@@ -46,61 +63,107 @@ impl HistoryQueryService {
         let offset = if reset { 0 } else { query.offset as usize };
         let limit = query.limit as usize;
         let start = date_start(&query.filters.date, now)?;
-        let eligible: Vec<_> = snapshot
-            .entries
-            .iter()
-            .filter(|e| {
-                matches_category(e, &query.category) && matches_filters(e, &query.filters, start)
-            })
-            .collect();
+        let cached_start = if query.filters.date == "all" {
+            0.0
+        } else {
+            start
+        };
+        let mut guard = self
+            .cache
+            .lock()
+            .map_err(|_| DesktopError::new("INTERNAL", "Search cache lock poisoned"))?;
+        if guard
+            .as_ref()
+            .is_none_or(|cache| cache.revision != snapshot.revision)
+        {
+            *guard = Some(RevisionCache {
+                revision: snapshot.revision,
+                engine: None,
+                eligibility: None,
+                facets: None,
+            });
+        }
+        let cache = guard.as_mut().expect("created revision cache");
+        if cache.eligibility.as_ref().is_none_or(|cached| {
+            cached.category != query.category
+                || cached.filters != query.filters
+                || cached.date_start != cached_start
+        }) {
+            cache.eligibility = Some(EligibilityCache {
+                category: query.category.clone(),
+                filters: query.filters.clone(),
+                date_start: cached_start,
+                entries: snapshot
+                    .entries
+                    .iter()
+                    .map(|entry| {
+                        matches_category(entry, &query.category)
+                            && matches_filters(entry, &query.filters, start)
+                    })
+                    .collect(),
+            });
+        }
+        let eligible = &cache
+            .eligibility
+            .as_ref()
+            .expect("created eligibility")
+            .entries;
         let (items, has_more) = if query.query.is_empty() {
-            let mut ordered = eligible;
-            ordered.sort_by(|a, b| compare_entries(a, b));
-            let retained: Vec<_> = ordered.into_iter().skip(offset).take(limit + 1).collect();
-            let has_more = retained.len() > limit;
+            let mut ordered: Vec<_> = eligible
+                .iter()
+                .enumerate()
+                .filter_map(|(index, eligible)| eligible.then_some(index))
+                .collect();
+            top_k(
+                &mut ordered,
+                offset.saturating_add(limit).saturating_add(1),
+                |a, b| compare_entries(&snapshot.entries[*a], &snapshot.entries[*b]).then(a.cmp(b)),
+            );
+            let has_more = ordered.len().saturating_sub(offset) > limit;
             (
-                retained
+                ordered
                     .into_iter()
+                    .skip(offset)
                     .take(limit)
-                    .cloned()
+                    .map(|index| snapshot.entries[index].as_ref().clone())
                     .collect::<Vec<_>>(),
                 has_more,
             )
         } else {
-            let mut cache = self
+            let engine = cache
                 .engine
-                .lock()
-                .map_err(|_| DesktopError::new("INTERNAL", "Search cache lock poisoned"))?;
-            if cache
-                .as_ref()
-                .is_none_or(|(revision, _)| *revision != snapshot.revision)
-            {
-                *cache = Some((
-                    snapshot.revision,
-                    TrigramIndex::new(&index.documents, &self.rules),
-                ));
-            }
-            let eligible: HashSet<_> = eligible.into_iter().map(|e| e.id.as_str()).collect();
-            let (ids, has_more) = cache.as_ref().expect("created index").1.search(
+                .get_or_insert_with(|| TrigramIndex::new(&index.documents, &self.rules));
+            let (ids, has_more) = engine.search(
                 &query.query,
                 self.rules.normalized_code_points(&query.query) < 4,
-                &eligible,
+                eligible,
                 offset,
                 limit,
                 &self.rules,
             );
-            let by_id: IndexMap<_, _> = snapshot
-                .entries
-                .iter()
-                .map(|e| (e.id.as_str(), e))
-                .collect();
             (
                 ids.into_iter()
-                    .filter_map(|id| by_id.get(id.as_str()).map(|e| (*e).clone()))
+                    .filter_map(|id| {
+                        index
+                            .by_id
+                            .get(&id)
+                            .map(|index| snapshot.entries[*index].as_ref().clone())
+                    })
                     .collect(),
                 has_more,
             )
         };
+        let mut facet_filters = query.filters.clone();
+        facet_filters.language.clear();
+        if cache.facets.as_ref().is_none_or(|cached| {
+            cached.filters != facet_filters || cached.date_start != cached_start
+        }) {
+            cache.facets = Some(FacetCache {
+                filters: facet_filters,
+                date_start: cached_start,
+                value: create_facets(&snapshot.entries, &query.filters, start, &self.rules),
+            });
+        }
         Ok(HistoryPage {
             success: true,
             items,
@@ -108,7 +171,7 @@ impl HistoryQueryService {
             token: query.token,
             has_more,
             reset,
-            facets: create_facets(&snapshot.entries, &query.filters, start, &self.rules),
+            facets: cache.facets.as_ref().expect("created facets").value.clone(),
             stale: None,
             error: None,
         })
@@ -189,7 +252,7 @@ fn date_start(filter: &str, now: f64) -> DesktopResult<f64> {
     })
 }
 fn create_facets(
-    entries: &[HistoryCatalogEntry],
+    entries: &[SharedCatalogEntry],
     filters: &HistoryFilters,
     start: f64,
     rules: &TextRules,

@@ -146,16 +146,36 @@ Measured on Linux x64, Intel i7-4510U, Node 24.22.1 and Rust 1.99.1, with `TZ=UT
 
 | Data-core operation | TypeScript (ms) | Rust release (ms) | Rust comparison |
 |---|---:|---:|---|
-| Open the 10,500-item profile | 4,785.61 | 1,742.56 | 2.75× faster |
-| Query `benchmark needle`, page limit 30 | 13.83 | 16.90 | 22.2% slower |
-| Commit one new text capture | 3,996.68 | 3,638.82 | 1.10× faster |
+| Open the 10,500-item profile | 5,862.28 | 1,700.50 | 3.45× faster |
+| Query `benchmark needle`, page limit 30 | 13.073 | 0.335 | 39.01× faster |
+| Commit one new text capture | 3,933.72 | 376.82 | 10.44× faster |
 
 Each implementation uses an independent copy of the same real TS-written plain profile.
 Preparation, copying and compilation are excluded; the filesystem cache is warm.
 Results are upper-middle sample medians: five fresh-store opens, twenty queries after one
 warm-up query, and five individual durable commits. These measure repository operations,
-not application startup or OS clipboard latency. The query result is a measured performance
-gap, not a blanket Rust speedup claim.
+not application startup or OS clipboard latency. These are matched data-core measurements,
+not a blanket Rust speedup claim.
+
+The ordered Rust optimization run used the same prepared source profile and methodology:
+
+| Cumulative Rust stage | Open (ms) | Warm query (ms) | Capture (ms) |
+|---|---:|---:|---:|
+| Before optimizations | 1,700.40 | 17.784 | 3,424.02 |
+| 1. Cache validated retained-generation chain | 1,786.38 | 18.624 | 1,160.98 |
+| 2. Share catalog entries/search text; update changed documents | 1,714.79 | 18.351 | 1,138.02 |
+| 3. Stream byte-compatible JSON and digests | 1,654.44 | 20.714 | 551.78 |
+| 4. Batch directory fsyncs before publication | 2,210.86 | 19.862 | 533.33 |
+| 5. Intersect postings; cache eligibility/facets; select top-k | 3,109.44 | 0.314 | 531.09 |
+| Stream independent catalog/search files concurrently | 1,647.15 | 0.338 | 472.38 |
+| Overlap documents digest with catalog stream (final) | 1,700.50 | 0.335 | 376.82 |
+
+The final five capture samples were 394.31, 367.80, 371.64, 396.55 and 376.82 ms.
+Full catalogs/search snapshots are still written in the existing format; fixture-profile tests
+compare the streamed bytes and documents digest with the previous Value-based encoder.
+Every file fsync is retained. The journal is durable before staged writes, each affected
+directory (including new ancestor links) is flushed before `COMMITTED`, and `COMMITTED`
+and `CURRENT` each retain their final file/parent-directory fsyncs.
 
 The checked corpus contains 1,895 TS-produced files, all 61 IPC channels and seven events,
 31 search-page vectors, and plain/encrypted/legacy profile generations. Opt-in reverse tests

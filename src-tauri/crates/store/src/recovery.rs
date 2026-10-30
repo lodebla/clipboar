@@ -3,7 +3,7 @@ use crate::{
     atomic::*,
     layout::{FileLayout, is_canonical_generation, is_generation_id, safe_segment},
     migration::recover_encryption_migration,
-    repository::read_required,
+    repository::{GenerationSearch, read_required},
     types::*,
 };
 use desktop_contracts::{sync::compare_hybrid_logical_clock, *};
@@ -186,8 +186,15 @@ impl FileHistoryStore {
         let slots = vec![];
         let search = StoredSearchIndex::new(0.0, vec![]);
         let vector = IndexMap::new();
-        self.write_generation(&catalog, &settings, &slots, &search, &vector, false)
-            .await?;
+        self.write_generation(
+            &catalog,
+            &settings,
+            &slots,
+            GenerationSearch::Existing(&search),
+            &vector,
+            None,
+        )
+        .await?;
         write_atomic_file(&self.layout().current, b"generation-1\n")?;
         self.install_state(RepositoryState {
             generation: "generation-1".into(),
@@ -249,7 +256,7 @@ impl FileHistoryStore {
             if reference.storage_id.is_none() && self.crypto().is_encrypted() {
                 reference.storage_id = Some(uuid::Uuid::new_v4().to_string());
             }
-            self.persist_operation(&operation, reference.storage_id.as_deref())
+            self.persist_operation(&operation, reference.storage_id.as_deref(), None)
                 .await?;
         }
         for reference in &catalog.operation_log {
@@ -396,20 +403,60 @@ impl FileHistoryStore {
         self.crash(FailPoint::RecoveryRepair)?;
         let state = self.state()?;
         self.archive_recovery(reason, current, &state.generation, error)?;
-        self.write_manifest(&state.generation, &state.vector, &self.crypto().metadata())?;
+        self.write_manifest(
+            &state.generation,
+            &state.vector,
+            &self.crypto().metadata(),
+            None,
+        )?;
         write_atomic_file(
             &self.layout().current,
             format!("{}\n", state.generation).as_bytes(),
         )
     }
-    pub(crate) async fn prune_generations(&self, current: &str) -> DesktopResult<()> {
-        let mut retained = HashSet::new();
-        let mut generation = Some(current.to_owned());
-        while let Some(id) = generation {
-            if retained.len() >= 3 || !retained.insert(id.clone()) {
+    pub(crate) async fn cache_retained_generations(&self) -> DesktopResult<()> {
+        let state = self.state()?;
+        let mut retained = vec![state.generation.clone()];
+        let mut previous = state.loaded.catalog.previous_generation.clone();
+        while let Some(generation) = previous {
+            if retained.len() == 3 || retained.contains(&generation) {
                 break;
             }
-            generation = self.previous_generation(&id).await?;
+            retained.push(generation.clone());
+            if retained.len() == 3 {
+                break;
+            }
+            previous = self.previous_generation(&generation).await?;
+        }
+        *self
+            .inner
+            .retained_generations
+            .lock()
+            .map_err(|_| DesktopError::new("INTERNAL", "Retention cache lock poisoned"))? =
+            retained;
+        Ok(())
+    }
+    pub(crate) async fn prune_generations(&self, current: &str) -> DesktopResult<()> {
+        let cached = self
+            .inner
+            .retained_generations
+            .lock()
+            .map_err(|_| DesktopError::new("INTERNAL", "Retention cache lock poisoned"))?
+            .clone();
+        let mut retained = HashSet::new();
+        if cached
+            .first()
+            .is_some_and(|generation| generation == current)
+        {
+            retained.extend(cached);
+        } else {
+            let mut generation = Some(current.to_owned());
+            while let Some(id) = generation {
+                if retained.len() >= 3 || !retained.insert(id.clone()) {
+                    break;
+                }
+                generation = self.previous_generation(&id).await?;
+            }
         }
         for candidate in list(&self.layout().generations, true)? {
             if !is_canonical_generation(&candidate) || retained.contains(&candidate) {

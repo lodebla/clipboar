@@ -15,7 +15,8 @@ icu_collator.workspace = true
 icu_locale_core.workspace = true
 indexmap.workspace = true
 rquickjs.workspace = true
-serde.workspace = true
+ryu-js = "1"
+serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true
