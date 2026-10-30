@@ -1,0 +1,26 @@
+[package]
+name = "desktop-sync"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+clipboard-manager-host.workspace = true
+desktop-contracts = { path = "../contracts" }
+desktop-crypto = { path = "../crypto" }
+desktop-store = { path = "../store" }
+indexmap.workspace = true
+native-dpapi.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+aes-gcm.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
