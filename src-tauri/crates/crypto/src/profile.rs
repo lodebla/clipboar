@@ -65,6 +65,8 @@ struct State {
 pub struct ProfileCrypto {
     state: Mutex<State>,
     entropy: Arc<dyn CryptoEntropy>,
+    #[cfg(test)]
+    lock_after_sealed_parse: std::sync::atomic::AtomicBool,
 }
 /// A bounded-lifetime key copy. Drop zeroizes it; callers must validate generation
 /// immediately before returning a handoff result (lock invalidates snapshots).
@@ -113,6 +115,8 @@ impl ProfileCrypto {
                 generation: 0,
             }),
             entropy,
+            #[cfg(test)]
+            lock_after_sealed_parse: std::sync::atomic::AtomicBool::new(false),
         })
     }
     pub async fn create_encrypted(
@@ -207,6 +211,8 @@ impl ProfileCrypto {
                 generation: 0,
             }),
             entropy,
+            #[cfg(test)]
+            lock_after_sealed_parse: std::sync::atomic::AtomicBool::new(false),
         })
     }
     pub fn metadata(&self) -> CryptoProfileMetadata {
@@ -552,7 +558,9 @@ impl ProfileCrypto {
                 let RepositoryEnvelope::Encrypted { aad, .. } = &envelope else {
                     unreachable!()
                 };
-                decode_inner(&plaintext, aad, expected.record_id.as_deref())
+                let result = decode_inner(&plaintext, aad, expected.record_id.as_deref())?;
+                self.ensure_generation(snapshot.generation)?;
+                Ok(result)
             }
         }
     }
@@ -698,7 +706,9 @@ impl ProfileCrypto {
         let RepositoryEnvelope::Encrypted { aad, .. } = &envelope else {
             return Err(authentication_failed());
         };
-        Ok(decode_inner::<T>(&plaintext, aad, record_id)?.body)
+        let result = decode_inner::<T>(&plaintext, aad, record_id)?.body;
+        self.ensure_generation(key.generation)?;
+        Ok(result)
     }
     pub async fn mailbox_sealing_public_key(&self) -> DesktopResult<[u8; 32]> {
         let key = self.mailbox_key().await?;
@@ -712,7 +722,16 @@ impl ProfileCrypto {
         let plaintext = mailbox_seal::open_mailbox_record(&self.profile_id(), &keys, bytes)?;
         tokio::task::yield_now().await;
         self.ensure_generation(key.generation)?;
-        json::parse(&plaintext).map_err(|_| authentication_failed())
+        let result = json::parse(&plaintext).map_err(|_| authentication_failed())?;
+        #[cfg(test)]
+        if self
+            .lock_after_sealed_parse
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            self.lock();
+        }
+        self.ensure_generation(key.generation)?;
+        Ok(result)
     }
     pub async fn encrypt_sync_body(
         &self,
@@ -896,4 +915,33 @@ fn map_key_store_error(e: desktop_contracts::DesktopError) -> desktop_contracts:
     } else {
         "CORRUPT_WRAPPING_SLOT"
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_lock_after_sealed_mailbox_parsing_invalidates_the_result() {
+        let metadata = json::parse(include_bytes!(
+            "../../../fixtures/sealed-mailbox/metadata.json"
+        ))
+        .unwrap();
+        let profile = ProfileCrypto::load(
+            serde_json::from_value(metadata).unwrap(),
+            Arc::new(UnavailableKeyStore),
+            Arc::new(OsEntropy),
+        )
+        .unwrap();
+        profile.state().mailbox = Some(Zeroizing::new([2; 32]));
+        profile
+            .lock_after_sealed_parse
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let result = profile
+            .open_sealed_mailbox(include_bytes!(
+                "../../../fixtures/sealed-mailbox/operation.sealed"
+            ))
+            .await;
+        assert_eq!(result.unwrap_err().code, "PROFILE_LOCKED");
+    }
 }

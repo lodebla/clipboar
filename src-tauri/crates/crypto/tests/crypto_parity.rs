@@ -11,15 +11,70 @@ use desktop_crypto::{
     MailboxRecordType, ProfileCrypto, RecordExpectation, SensitiveRecord, UnlockSecret,
     decode_base64_url, encode_base64_url, passphrase_policy::*, repository_envelope::*,
 };
-use serde::Deserialize;
+use serde::{Deserialize, de::Deserializer};
 use serde_json::Value;
 use std::{
+    cell::RefCell,
     future::Future,
     pin::pin,
     sync::Arc,
     task::{Context, Poll, Waker},
 };
 use tokio::sync::Notify;
+
+thread_local! {
+    static LOCK_DURING_DESERIALIZE: RefCell<Option<Arc<ProfileCrypto>>> = const { RefCell::new(None) };
+}
+
+struct LockingBody;
+impl<'de> Deserialize<'de> for LockingBody {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let _: Value = Deserialize::deserialize(deserializer)?;
+        if let Some(profile) = LOCK_DURING_DESERIALIZE.with(|slot| slot.borrow_mut().take()) {
+            profile.lock();
+        }
+        Ok(Self)
+    }
+}
+
+#[tokio::test]
+async fn a_lock_during_deserialization_invalidates_record_results() {
+    let profile = Arc::new(loaded_profile().await);
+    let case = &vectors().cases[0];
+    let encoded = bytes(&format!("envelopes/{}", case.encrypted_file));
+    LOCK_DURING_DESERIALIZE.with(|slot| *slot.borrow_mut() = Some(profile.clone()));
+    let result = profile
+        .decode_record::<LockingBody>(&encoded, &expectation(&case.record))
+        .await;
+    assert_eq!(
+        result.err().expect("stale record must fail").code,
+        "PROFILE_LOCKED"
+    );
+}
+
+#[tokio::test]
+async fn a_lock_during_deserialization_invalidates_mailbox_results() {
+    let profile = Arc::new(
+        ProfileCrypto::load(
+            model("sealed-mailbox/metadata.json"),
+            Arc::new(FixtureKeyStore),
+            Arc::new(SequenceEntropy::new(10)),
+        )
+        .unwrap(),
+    );
+    LOCK_DURING_DESERIALIZE.with(|slot| *slot.borrow_mut() = Some(profile.clone()));
+    let result = profile
+        .decode_mailbox::<LockingBody>(
+            &bytes("sealed-mailbox/locked-operation.envelope"),
+            MailboxRecordType::Operation,
+            Some("actor/op"),
+        )
+        .await;
+    assert_eq!(
+        result.err().expect("stale mailbox must fail").code,
+        "PROFILE_LOCKED"
+    );
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

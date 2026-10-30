@@ -9,6 +9,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 - Added the Rust desktop data-core workspace for contracts/validation, profile cryptography, durable history/settings, and desktop link/pairing/sync, while retaining Electron as the runtime during migration.
 - Added production-TypeScript golden fixture generators, bidirectional profile and key-handoff interoperability tests, native-host relay integration, and matched history/query/capture benchmarks.
 
+### Fixed
+
+- Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
+
 ## [0.12.0] - 2026-10-29
 
 ### Changed
