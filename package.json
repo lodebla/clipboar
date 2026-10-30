@@ -1,6 +1,6 @@
 {
   "name": "clipboard-manager",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Clipboar: clipboard history for your browser and Windows desktop, with encrypted local sync",
   "productName": "ClipBoard Manager",
   "author": "Lorenzo De Blasiis",
