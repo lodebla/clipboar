@@ -184,11 +184,15 @@ export function Select<Value extends string = string>(props: SelectProps<Value>)
       closeTimerRef.current = undefined;
     }
     ensurePortal();
+    if (props.searchable) {
+      if (searchInputRef.current) searchInputRef.current.value = "";
+      props.onSearch?.("");
+    }
     focusOnOpenRef.current = true;
     setActiveIndex(selectedIndex);
     setClosing(false);
     setOpen(true);
-  }, [ensurePortal, props.disabled, props.options.length, props.searchable, selectedIndex]);
+  }, [ensurePortal, props.disabled, props.onSearch, props.options.length, props.searchable, selectedIndex]);
 
   useLayoutEffect(() => {
     if (!open || !portalNode) return;

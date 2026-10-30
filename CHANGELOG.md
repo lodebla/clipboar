@@ -15,6 +15,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - Kept newer local Settings edits when browser storage acknowledges an earlier save, preserving continuous slider and keyboard adjustments.
 - Corrected native slider commit ordering so browser Settings persists the current value rather than the previous step.
+- Preserve numeric desktop Settings drafts until native change or blur instead of saving each keystroke.
+- Reset searchable selects to their default results whenever they reopen.
+- Focus non-modal introductory dialogs on open and restore the opener on close without trapping focus.
 
 ## [0.12.0] - 2026-10-29
 

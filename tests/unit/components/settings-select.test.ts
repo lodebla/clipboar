@@ -90,17 +90,26 @@ describe("SettingsSelect", () => {
     expect(document.activeElement).toBe(query(dialog, "#last-modal-control"));
   });
 
-  it("allows focus outside nonmodal introductory dialogs", async () => {
-    function Introduction() {
+  it("focuses nonmodal introductory dialogs, permits leaving them, and restores their opener", async () => {
+    function Introduction({ open }: { open: boolean }) {
       return h("div", {}, [
         h("button", { id: "outside-tour", type: "button" }, "Impostazioni"),
-        h(Dialog, { open: true, modal: false, title: "Introduzione", onClose: () => undefined, children: h("button", { type: "button" }, "Avanti") }),
+        h(Dialog, { open, modal: false, title: "Introduzione", onClose: () => undefined, children: h("button", { type: "button" }, "Avanti") }),
       ]);
     }
-    renderComponent(Introduction);
+    const { rerender } = renderComponent(Introduction, { open: false });
     const outside = query(document, "#outside-tour");
     await act(async () => outside.focus());
+    await rerender({ open: true });
+    const dialog = query(document, '[role="dialog"]');
+    const next = query(dialog, "button");
+    expect(document.activeElement).toBe(next);
+    expect(dialog.hasAttribute("aria-modal")).toBe(false);
+
+    await act(async () => outside.focus());
     expect(document.activeElement).toBe(outside);
-    expect(query(document, '[role="dialog"]').hasAttribute("aria-modal")).toBe(false);
+    await act(async () => next.focus());
+    await rerender({ open: false });
+    expect(document.activeElement).toBe(outside);
   });
 });

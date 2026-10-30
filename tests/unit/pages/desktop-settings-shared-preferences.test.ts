@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
 import DesktopSettingsPage from "../../../src/pages/DesktopSettingsPage";
 import { createDefaultDesktopSettings, splitUserSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
 import { createDefaultUserSettings } from "../../../src/shared/data-contracts";
-import { click, input, query, queryAll, renderComponent, settle, text } from "../preact-dom";
+import { click, fire, input, query, queryAll, renderComponent, settle, text } from "../preact-dom";
 
 vi.mock("../../../src/components/CategoryRuleEditor", () => ({ default: () => null }));
 vi.mock("../../../src/components/DesktopBrowserPairing", () => ({ default: () => null }));
@@ -168,5 +169,55 @@ describe("desktop shared display preferences", () => {
     desktop.invalidateSettings();
     await settle();
     expect(toggle.checked).toBe(true);
+  });
+
+  it.each([
+    ["Numero massimo di clip", "historyLimit", 80, "shared"],
+    ["Conservazione (giorni, 0 = illimitata)", "retentionDays", 7, "shared"],
+    ["Clip cronologiche (1–20)", "armoryHistoryLimit", 12, "shared"],
+    ["Ritardo incolla (ms)", "pasteDelayMs", 250, "surface"],
+  ] as const)("keeps %s as a text draft until native change, without saving again on blur", async (label, key, value, scope) => {
+    const { desktop, container } = renderSettings();
+    await settle();
+    const control = queryAll(container, ".cb-text-field").find(candidate =>
+      text(query(candidate, ".cb-text-field__label")) === label,
+    )!;
+    const field = query<HTMLInputElement>(control, 'input[type="number"]');
+    const update = scope === "shared" ? desktop.updateSharedSettings : desktop.updateDesktopSettings;
+
+    await act(async () => {
+      field.focus();
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(field.value).toBe("");
+
+    await act(async () => {
+      field.value = String(value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(field.value).toBe(String(value));
+
+    await fire(field, "change");
+    await act(async () => field.blur());
+    await settle();
+    expect(update).toHaveBeenCalledExactlyOnceWith({ [key]: value });
+  });
+
+  it("commits a numeric draft once on blur even without a change event", async () => {
+    const { desktop, container } = renderSettings();
+    await settle();
+    const field = queryAll<HTMLInputElement>(container, 'input[type="number"]')[2]!;
+    await act(async () => {
+      field.focus();
+      field.value = "14";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(desktop.updateSharedSettings).not.toHaveBeenCalled();
+    await act(async () => field.blur());
+    await settle();
+    expect(desktop.updateSharedSettings).toHaveBeenCalledExactlyOnceWith({ armoryHistoryLimit: 14 });
   });
 });

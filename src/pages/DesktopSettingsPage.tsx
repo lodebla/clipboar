@@ -31,6 +31,38 @@ import "./DesktopSettingsPage.css";
 type ShortcutKey = keyof DesktopSurfaceSettings["shortcuts"];
 type SlotChoice = { label: string; value: string };
 
+interface NumericSettingFieldProps {
+  value: number;
+  label: string;
+  min: number;
+  max?: number;
+  onCommit: (value: number) => void;
+}
+
+function NumericSettingField({ value, onCommit, ...props }: NumericSettingFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const commit = (event: JSX.TargetedEvent<HTMLInputElement>) => {
+    if (!dirty.current) return;
+    const next = Number(event.currentTarget.value);
+    dirty.current = false;
+    setDraft(null);
+    onCommit(next);
+  };
+  return <TextField
+    {...props}
+    type="number"
+    value={draft ?? value}
+    onValueChange={text => {
+      dirty.current = true;
+      setDraft(text);
+    }}
+    // compat maps onChange to input; capture preserves the native commit event.
+    onChangeCapture={commit}
+    onBlur={commit}
+  />;
+}
+
 interface SettingsState {
   shared: SharedSettings | null;
   surface: DesktopSurfaceSettings | null;
@@ -830,29 +862,17 @@ export default function DesktopSettingsPage() {
           <>
             <section aria-labelledby="settings-history">
               <h2 id="settings-history">Cronologia</h2>
-              <TextField
+              <NumericSettingField
                 value={shared.historyLimit}
-                type="number"
                 label="Numero massimo di clip"
                 min={1}
-                onInput={(event) =>
-                  editShared({ historyLimit: Number(event.currentTarget.value) })
-                }
-                onChange={(event) =>
-                  void saveShared({ historyLimit: Number(event.currentTarget.value) })
-                }
+                onCommit={(value) => changeShared({ historyLimit: value })}
               />
-              <TextField
+              <NumericSettingField
                 value={shared.retentionDays}
-                type="number"
                 label="Conservazione (giorni, 0 = illimitata)"
                 min={0}
-                onInput={(event) =>
-                  editShared({ retentionDays: Number(event.currentTarget.value) })
-                }
-                onChange={(event) =>
-                  void saveShared({ retentionDays: Number(event.currentTarget.value) })
-                }
+                onCommit={(value) => changeShared({ retentionDays: value })}
               />
               <SettingsSegmented
                 modelValue={shared.tooltipDensity}
@@ -940,18 +960,12 @@ export default function DesktopSettingsPage() {
                   changeShared({ armoryMode: value as SharedSettings["armoryMode"] })
                 }
               />
-              <TextField
+              <NumericSettingField
                 value={shared.armoryHistoryLimit}
-                type="number"
                 label="Clip cronologiche (1–20)"
                 min={1}
                 max={20}
-                onInput={(event) =>
-                  editShared({ armoryHistoryLimit: Number(event.currentTarget.value) })
-                }
-                onChange={(event) =>
-                  void saveShared({ armoryHistoryLimit: Number(event.currentTarget.value) })
-                }
+                onCommit={(value) => changeShared({ armoryHistoryLimit: value })}
               />
               <SettingsSegmented
                 modelValue={shared.armorySize}
@@ -1043,18 +1057,12 @@ export default function DesktopSettingsPage() {
                 label="Incolla automaticamente nella destinazione"
                 onChange={(value) => changeSurface({ autoPasteEnabled: value })}
               />
-              <TextField
+              <NumericSettingField
                 value={surface.pasteDelayMs}
-                type="number"
                 label="Ritardo incolla (ms)"
                 min={0}
                 max={2000}
-                onInput={(event) =>
-                  editSurface({ pasteDelayMs: Number(event.currentTarget.value) })
-                }
-                onChange={(event) =>
-                  void saveSurface({ pasteDelayMs: Number(event.currentTarget.value) })
-                }
+                onCommit={(value) => changeSurface({ pasteDelayMs: value })}
               />
               <Toggle
                 className="settings-toggle"

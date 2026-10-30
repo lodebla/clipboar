@@ -33,7 +33,7 @@ export function Dialog({ open, onClose, title, persistent, modal = true, classNa
   close.current = onClose;
   const id = useId();
   useLayoutEffect(() => {
-    if (!open || !modal) return;
+    if (!open) return;
     const panel = content.current;
     if (!panel) return;
     const doc = panel.ownerDocument;
@@ -54,12 +54,16 @@ export function Dialog({ open, onClose, title, persistent, modal = true, classNa
       const controls = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(control => !control.hidden && control.getAttribute("aria-hidden") !== "true");
       ((backwards ? controls[controls.length - 1] : controls[0]) ?? panel).focus({ preventScroll: true });
     };
-    doc.addEventListener("keydown", trackTab, true);
-    doc.addEventListener("focusin", containFocus);
+    if (modal) {
+      doc.addEventListener("keydown", trackTab, true);
+      doc.addEventListener("focusin", containFocus);
+    }
     (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
     return () => {
-      doc.removeEventListener("keydown", trackTab, true);
-      doc.removeEventListener("focusin", containFocus);
+      if (modal) {
+        doc.removeEventListener("keydown", trackTab, true);
+        doc.removeEventListener("focusin", containFocus);
+      }
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, [open, modal]);
