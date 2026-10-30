@@ -20,13 +20,16 @@ use std::{
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    sync::{mpsc, watch},
+    sync::{Semaphore, mpsc, watch},
     task::{JoinHandle, JoinSet},
 };
 use zeroize::Zeroizing;
 
 pub const LINK_AUTH_TIMEOUT: Duration = Duration::from_secs(5);
 pub const MAX_LINK_FRAME_BYTES: usize = protocol::MAX_LINK_FRAME;
+// Each admitted input and queued output is capped by MAX_LINK_FRAME_BYTES.
+pub const MAX_IN_FLIGHT_REQUESTS: usize = 4;
+const OUTGOING_FRAME_CAPACITY: usize = 4;
 
 fn exact(value: &Value, keys: &[&str]) -> bool {
     value
@@ -119,7 +122,7 @@ pub struct LocalServerOptions {
 
 struct ConnectionControl {
     session: LinkSession,
-    outgoing: mpsc::UnboundedSender<Arc<[u8]>>,
+    outgoing: mpsc::Sender<Arc<[u8]>>,
     cancel: watch::Sender<bool>,
     authenticated: AtomicBool,
 }
@@ -243,7 +246,7 @@ impl LocalIpcServer {
             .cloned()
             .collect();
         for connection in connections {
-            if to(&connection.session) && connection.outgoing.send(frame.clone()).is_err() {
+            if to(&connection.session) && connection.outgoing.try_send(frame.clone()).is_err() {
                 let _ = connection.cancel.send(true);
             }
         }
@@ -356,7 +359,7 @@ impl<R: AsyncRead + Unpin> io::Read for BlockingReader<R> {
 }
 async fn write_frames<W: AsyncWrite + Unpin>(
     mut writer: W,
-    mut frames: mpsc::UnboundedReceiver<Arc<[u8]>>,
+    mut frames: mpsc::Receiver<Arc<[u8]>>,
     mut cancel: watch::Receiver<bool>,
 ) {
     loop {
@@ -376,10 +379,23 @@ async fn write_frames<W: AsyncWrite + Unpin>(
 }
 
 async fn send(control: &ConnectionControl, value: Value) -> bool {
+    let mut cancel = control.cancel.subscribe();
+    if *cancel.borrow() {
+        return false;
+    }
+    let slot = tokio::select! {
+        biased;
+        _ = cancel.changed() => return false,
+        slot = control.outgoing.reserve() => match slot {
+            Ok(slot) => slot,
+            Err(_) => return false,
+        },
+    };
     let Some(frame) = protocol::encode_frame(&value, MAX_LINK_FRAME_BYTES) else {
         return false;
     };
-    control.outgoing.send(frame.into()).is_ok()
+    slot.send(frame.into());
+    true
 }
 
 async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
@@ -389,7 +405,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
 ) {
     let id = inner.next_id.fetch_add(1, Ordering::Relaxed);
     let (cancel, mut stopped) = watch::channel(false);
-    let (outgoing, output) = mpsc::unbounded_channel();
+    let (outgoing, output) = mpsc::channel(OUTGOING_FRAME_CAPACITY);
     let control = Arc::new(ConnectionControl {
         session: LinkSession::default(),
         outgoing,
@@ -420,10 +436,29 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         runtime: tokio::runtime::Handle::current(),
         cancel: control.cancel.subscribe(),
     };
+    let admission = Arc::new(Semaphore::new(MAX_IN_FLIGHT_REQUESTS));
+    // Acquire before FrameReader allocates/decodes the next body. The token stays
+    // with the request until its response has entered the bounded output queue.
+    let runtime = tokio::runtime::Handle::current();
+    let mut reader_stop = control.cancel.subscribe();
     let reader_task = tokio::task::spawn_blocking(move || {
         let mut reader = FrameReader::new(reader, MAX_LINK_FRAME_BYTES);
-        while let Ok(Some(Ok(frame))) = reader.next_frame() {
-            if !valid_link_message(&frame) || input.blocking_send(frame).is_err() {
+        loop {
+            let permit = runtime.block_on(async {
+                if *reader_stop.borrow() {
+                    return None;
+                }
+                tokio::select! {
+                    biased;
+                    _ = reader_stop.changed() => None,
+                    permit = admission.clone().acquire_owned() => permit.ok(),
+                }
+            });
+            let Some(permit) = permit else { break };
+            let Ok(Some(Ok(frame))) = reader.next_frame() else {
+                break;
+            };
+            if !valid_link_message(&frame) || input.blocking_send((permit, frame)).is_err() {
                 break;
             }
         }
@@ -440,7 +475,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
             tokio::select! {
                 biased;
                 _ = stopped.changed() => None,
-                auth = tokio::time::timeout(LINK_AUTH_TIMEOUT, frames.recv()) => auth.ok().flatten(),
+                auth = tokio::time::timeout(LINK_AUTH_TIMEOUT, frames.recv()) => auth.ok().flatten().map(|(_, auth)| auth),
             }
         } else {
             None
@@ -471,8 +506,13 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
                         _ = stopped.changed() => break,
                         Some(_) = requests.join_next(), if !requests.is_empty() => {},
                         frame = frames.recv() => {
-                            let Some(frame) = frame.filter(|v| v["type"] == "request") else { break; };
-                            requests.spawn(dispatch(inner.clone(), control.clone(), frame));
+                            let Some((permit, frame)) = frame.filter(|(_, v)| v["type"] == "request") else { break; };
+                            let inner = inner.clone();
+                            let control = control.clone();
+                            requests.spawn(async move {
+                                let _permit = permit;
+                                dispatch(inner, control, frame).await;
+                            });
                         }
                     }
                 }

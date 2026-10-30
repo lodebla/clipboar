@@ -16,8 +16,9 @@ use desktop_sync::{DesktopSync, endpoint};
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
+use tokio::sync::Notify;
 
 fn push(operation: &SyncOperation) -> Value {
     message(
@@ -31,6 +32,156 @@ fn pull() -> Value {
     json!({"protocolVersion":1,"id":"native-pull01","type":"PULL_OPERATIONS","since":{},"limit":256})
 }
 
+struct AdmissionGate {
+    store: Arc<FileHistoryStore>,
+    entered: Notify,
+    release: Notify,
+    calls: AtomicUsize,
+    lock_held: AtomicBool,
+    root: std::path::PathBuf,
+}
+#[async_trait]
+impl MailboxStorage for AdmissionGate {
+    async fn persist_mailbox_operation(
+        &self,
+        operation: &SyncOperation,
+        namespace: MailboxNamespace,
+    ) -> DesktopResult<String> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            self.lock_held.store(
+                self.root.join("mailbox/.admission.lock").is_file(),
+                Ordering::SeqCst,
+            );
+            self.entered.notify_one();
+            self.release.notified().await;
+        }
+        self.store
+            .persist_mailbox_operation(operation, namespace)
+            .await
+    }
+    async fn persist_mailbox_acknowledgement(
+        &self,
+        actor: &str,
+        vector: &RevisionVector,
+    ) -> DesktopResult<String> {
+        self.store
+            .persist_mailbox_acknowledgement(actor, vector)
+            .await
+    }
+    async fn current_revision_vector(&self) -> DesktopResult<RevisionVector> {
+        self.store.current_revision_vector().await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn locked_mailbox_batch_admission_excludes_concurrent_desktop_and_native_writers() {
+    let env = Environment::encrypted().await;
+    let pairing = env.pairing();
+    let browser = handoff::generate_identity_key_pair(env.entropy.as_ref()).unwrap();
+    let (pairing_id, _) = pair(&pairing, &browser, "Chrome").await;
+    let gate = Arc::new(AdmissionGate {
+        store: env.store.clone(),
+        entered: Notify::new(),
+        release: Notify::new(),
+        calls: AtomicUsize::new(0),
+        lock_held: AtomicBool::new(false),
+        root: env.root.clone(),
+    });
+    let mut options = env.sync_options(Some(pairing));
+    options.mailbox = gate.clone();
+    let service = DesktopSync::start(options).await.unwrap();
+    service.drain_mailbox().await.unwrap();
+    let mut peers = Vec::new();
+    for index in 0..2 {
+        let mut peer = LinkPeer::for_config(&env.config).await;
+        let session = handoff::create_key_session_request(
+            "fixture-profile",
+            &pairing_id,
+            &browser.private_key,
+            env.entropy.as_ref(),
+        )
+        .unwrap();
+        let response = peer
+            .request(
+                &format!("quota-key-{index:02}"),
+                env.clock.now_ms() + 1000.0,
+                message(
+                    "OPEN_KEY_SESSION",
+                    "quota-key001",
+                    "session",
+                    serde_json::to_value(session.request).unwrap(),
+                ),
+            )
+            .await;
+        assert_eq!(response["type"], "OPEN_KEY_SESSION");
+        peers.push(peer);
+    }
+    let mut operation = fixture_operation();
+    let SyncEnvelope::Plain { body } = &mut operation.encrypted_body else {
+        unreachable!()
+    };
+    body["item"]["content"] = "x".repeat(64 * 1024).into();
+    operation.encrypted_body = env
+        .crypto
+        .encrypt_sync_body(operation.kind, &operation.target_id, body)
+        .await
+        .unwrap();
+    let bytes = clipboard_manager_host::json::bytes(&serde_json::to_value(&operation).unwrap());
+    let estimate = std::str::from_utf8(&bytes).unwrap().encode_utf16().count() as u64 * 2 + 1024;
+    env.crypto.lock();
+    let reserve = env.root.join("mailbox/incoming/quota.reserve");
+    std::fs::File::create(&reserve)
+        .unwrap()
+        .set_len(endpoint::MAILBOX_QUOTA_BYTES - estimate)
+        .unwrap();
+    let mut first = peers.remove(0);
+    let deadline = env.clock.now_ms() + 1000.0;
+    let first_push = push(&operation);
+    let first =
+        tokio::spawn(async move { first.request("quota-first01", deadline, first_push).await });
+    gate.entered.notified().await;
+    let descriptor = endpoint::read_desktop_endpoint(&env.config).unwrap();
+    let mut native_operation = operation.clone();
+    native_operation.operation_id = "quota-native-op".into();
+    let host_started = Arc::new(Notify::new());
+    let started = host_started.clone();
+    let host = tokio::task::spawn_blocking(move || {
+        started.notify_one();
+        mailbox::write_incoming_operations(&descriptor, &[native_operation])
+    });
+    host_started.notified().await;
+    let mut second = peers.remove(0);
+    operation.operation_id = "quota-second-op".into();
+    let second = tokio::spawn(async move {
+        second
+            .request("quota-second1", deadline, push(&operation))
+            .await
+    });
+    let admitted_concurrently = tokio::time::timeout(
+        std::time::Duration::from_millis(250),
+        wait_until(|| gate.calls.load(Ordering::SeqCst) > 1 || host.is_finished()),
+    )
+    .await
+    .is_ok();
+    gate.release.notify_one();
+    let first = first.await.unwrap();
+    let second = second.await.unwrap();
+    let host = host.await.unwrap();
+    service.stop().await.unwrap();
+    assert!(
+        gate.lock_held.load(Ordering::SeqCst),
+        "publication must hold the host lock"
+    );
+    assert!(
+        !admitted_concurrently,
+        "another writer bypassed whole-batch admission"
+    );
+    assert_eq!(first["type"], "ACK");
+    assert_eq!(second["error"]["code"], "MAILBOX_FULL");
+    assert_eq!(host.unwrap_err().code, "MAILBOX_FULL");
+    assert!(mailbox::incoming_mailbox_bytes(&env.root).unwrap() <= endpoint::MAILBOX_QUOTA_BYTES);
+    env.store.close().await.unwrap();
+}
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn authenticated_push_pull_ack_and_duplicate_delivery_use_the_real_history_store() {
     let env = Environment::plain().await;

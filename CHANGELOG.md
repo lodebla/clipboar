@@ -12,6 +12,11 @@ All notable changes to this project are documented here. Versions follow [Semant
 ### Fixed
 
 - Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
+- Bound each desktop-link connection to four admitted requests and four queued output frames, backpressuring requests and closing stalled broadcast consumers.
+- Batch desktop sync pulls by serialized response bytes, preserving operation order and returning `RESPONSE_TOO_LARGE` for an operation that cannot fit alone.
+- Hold the native host's shared mailbox admission lock across locked-push quota checks and durable publication, using the same lock order as encryption migration.
+- Retire a completed mailbox drain before waking receipt waiters, so an immediate retry starts fresh instead of reusing the previous drain result.
+- Preserve payloads and thumbnails staged and then deleted or cleared within one transaction, so the resulting undo tombstones can restore them.
 
 ## [0.12.0] - 2026-10-29
 

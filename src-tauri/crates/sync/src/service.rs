@@ -4,7 +4,7 @@ use crate::{
     pairing::{KeySessionOutcome, PairRequest, PairingService},
 };
 use async_trait::async_trait;
-use clipboard_manager_host::{endpoint::Descriptor, json};
+use clipboard_manager_host::{endpoint::Descriptor, json, protocol};
 use desktop_contracts::{
     Commit, DesktopError, DesktopResult, MailboxDrainResult, RevisionVector, SyncOperation,
     ports::{Clock, CryptoEntropy, HistoryStore, IdSource},
@@ -51,6 +51,16 @@ pub struct SyncOptions {
 
 struct DrainOutcome(Result<MailboxDrainResult, &'static str>);
 type DrainReceiver = watch::Receiver<Option<Arc<DrainOutcome>>>;
+fn finish_drain(
+    draining: &Mutex<Option<DrainReceiver>>,
+    complete: &watch::Sender<Option<Arc<DrainOutcome>>>,
+    outcome: Arc<DrainOutcome>,
+) {
+    // A woken caller may immediately request another drain.
+    *draining.lock().expect("drain lock") = None;
+    let _ = complete.send(Some(outcome));
+}
+
 struct State {
     options: SyncOptions,
     mode: String,
@@ -137,18 +147,33 @@ impl State {
                     operations.iter().map(|o| o.operation_id.clone()).collect();
                 if locked {
                     let root = self.options.profile_root.clone();
-                    let queued =
-                        tokio::task::spawn_blocking(move || mailbox::incoming_mailbox_bytes(&root))
-                            .await
-                            .map_err(|_| internal())??;
-                    if queued.saturating_add(estimate) > MAILBOX_QUOTA_BYTES {
+                    let storage = self.options.mailbox.clone();
+                    let runtime = tokio::runtime::Handle::current();
+                    let admitted = tokio::task::spawn_blocking(move || {
+                        // Match encryption migration's lock order: host admission
+                        // first, then the repository mutation queue inside storage.
+                        mailbox::with_admission_lock(&root.join("mailbox"), || {
+                            runtime.block_on(async {
+                                let queued = mailbox::incoming_mailbox_bytes(&root)?;
+                                if queued.saturating_add(estimate) > MAILBOX_QUOTA_BYTES {
+                                    return Ok(false);
+                                }
+                                for operation in &operations {
+                                    storage
+                                        .persist_mailbox_operation(
+                                            operation,
+                                            MailboxNamespace::Incoming,
+                                        )
+                                        .await?;
+                                }
+                                Ok(true)
+                            })
+                        })
+                    })
+                    .await
+                    .map_err(|_| internal())??;
+                    if !admitted {
                         return Ok(self.failure("MAILBOX_FULL", false));
-                    }
-                    for operation in &operations {
-                        self.options
-                            .mailbox
-                            .persist_mailbox_operation(operation, MailboxNamespace::Incoming)
-                            .await?;
                     }
                     let mut message = self.message("ACK");
                     message["ack"] = value!({"actorId":self.options.actor_id,"vector":{},"operationIds":operation_ids});
@@ -185,9 +210,7 @@ impl State {
                     .store
                     .export_operations(since, Some(limit))
                     .await?;
-                let mut message = self.message("PUSH_OPERATIONS");
-                message["operations"] = serde_json::to_value(operations)?;
-                Ok(message)
+                pull_response(self.message("PUSH_OPERATIONS"), operations)
             }
             "ACK" => {
                 let actor = request["ack"]["actorId"]
@@ -258,8 +281,7 @@ impl State {
                     mailbox::drain_mailbox(&state.options.profile_root, state.as_ref(), 256).await
                 };
             let outcome = Arc::new(DrainOutcome(result.map_err(|e| e.code)));
-            let _ = complete.send(Some(outcome));
-            *state.draining.lock().expect("drain lock") = None;
+            finish_drain(&state.draining, &complete, outcome);
         });
         receiver
     }
@@ -272,6 +294,9 @@ impl RequestHandler for WeakHandler {
         Ok(match state.handle_request(request, session).await {
             Ok(reply) => reply,
             Err(error) if error.code == "PROFILE_LOCKED" => state.failure("PROFILE_LOCKED", true),
+            Err(error) if error.code == "RESPONSE_TOO_LARGE" => {
+                state.failure("RESPONSE_TOO_LARGE", false)
+            }
             Err(error) if error.code == "DESKTOP_UNAVAILABLE" => {
                 state.failure("DESKTOP_UNAVAILABLE", true)
             }
@@ -326,6 +351,38 @@ impl MailboxDrainTarget for State {
             callback(reason);
         }
     }
+}
+
+fn pull_response(mut message: Value, operations: Vec<SyncOperation>) -> DesktopResult<Value> {
+    // The native host adds a validated (at most 64-byte) replyTo before CHUNK
+    // serialization. Its transfer cap is tighter than MAX_LINK_FRAME, whose
+    // additional 64 KiB covers the local response wrapper.
+    const BUDGET: usize = protocol::MAX_TRANSFER - (b",\"replyTo\":\"\"".len() + 64);
+    message["operations"] = value!([]);
+    let mut size = json::bytes(&message).len();
+    let mut prefix = Vec::with_capacity(operations.len());
+    let mut encoded = Vec::new();
+    for operation in operations {
+        let operation = serde_json::to_value(operation)?;
+        encoded.clear();
+        json::append(&operation, &mut encoded);
+        let next_size = size
+            .saturating_add(encoded.len())
+            .saturating_add(usize::from(!prefix.is_empty()));
+        if next_size > BUDGET {
+            if prefix.is_empty() {
+                return Err(DesktopError::new(
+                    "RESPONSE_TOO_LARGE",
+                    "A sync operation exceeds the response byte budget",
+                ));
+            }
+            break;
+        }
+        size = next_size;
+        prefix.push(operation);
+    }
+    message["operations"] = Value::Array(prefix);
+    Ok(message)
 }
 
 pub use desktop_store::mailbox::acknowledgement_vectors;
@@ -515,4 +572,120 @@ async fn await_drain(mut receiver: DrainReceiver) -> DesktopResult<MailboxDrainR
 }
 fn internal() -> DesktopError {
     DesktopError::new("INTERNAL", "Internal sync error")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clipboard_manager_host::protocol;
+
+    fn operation(index: usize, bytes: usize) -> SyncOperation {
+        let mut operation: SyncOperation = serde_json::from_value(
+            json::parse(include_bytes!(
+                "../../../fixtures/sync-link/operations.json"
+            ))
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .remove(0),
+        )
+        .unwrap();
+        operation.operation_id = format!("operation-{index:08}");
+        operation.clock.counter = index as f64;
+        let desktop_contracts::sync::SyncEnvelope::Plain { body } = &mut operation.encrypted_body
+        else {
+            unreachable!();
+        };
+        body["item"]["content"] = "x".repeat(bytes).into();
+        operation
+    }
+
+    fn message() -> Value {
+        value!({"protocolVersion":1,"id":"pull-response01","type":"PUSH_OPERATIONS"})
+    }
+
+    #[test]
+    fn pulls_return_the_largest_ordered_prefix_within_the_serialized_frame_budget() {
+        let operations = (0..80).map(|index| operation(index, 1024 * 1024)).collect();
+        let response = pull_response(message(), operations).unwrap();
+        let operations = response["operations"].as_array().unwrap();
+        assert_eq!(operations.len(), 63);
+        for (index, operation) in operations.iter().enumerate() {
+            assert_eq!(operation["operationId"], format!("operation-{index:08}"));
+        }
+        let relay = value!({
+            "link":1,"type":"response","requestId":"r".repeat(64),"message":response
+        });
+        assert!(protocol::encode_frame(&relay, protocol::MAX_LINK_FRAME).is_some());
+        let mut browser_reply = relay["message"].clone();
+        browser_reply["replyTo"] = "n".repeat(64).into();
+        assert!(json::bytes(&browser_reply).len() <= protocol::MAX_TRANSFER);
+        browser_reply["operations"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::to_value(operation(63, 1024 * 1024)).unwrap());
+        assert!(json::bytes(&browser_reply).len() > protocol::MAX_TRANSFER);
+        let remaining = (63..80)
+            .map(|index| operation(index, 1024 * 1024))
+            .collect();
+        let response = pull_response(message(), remaining).unwrap();
+        assert_eq!(response["operations"].as_array().unwrap().len(), 17);
+        assert_eq!(
+            response["operations"][0]["operationId"],
+            "operation-00000063"
+        );
+    }
+
+    #[test]
+    fn a_single_operation_larger_than_the_response_budget_returns_an_explicit_error() {
+        let result = pull_response(message(), vec![operation(0, protocol::MAX_LINK_FRAME)]);
+        let Err(error) = result else {
+            panic!("oversized operation must fail");
+        };
+        assert_eq!(error.code, "RESPONSE_TOO_LARGE");
+    }
+
+    #[test]
+    fn completed_drain_receipts_never_wake_callers_while_the_old_flight_is_reusable() {
+        use std::{
+            future::Future,
+            pin::pin,
+            task::{Context, Wake, Waker},
+        };
+
+        struct ObserveCompletion {
+            draining: Arc<Mutex<Option<DrainReceiver>>>,
+            cleared_before_wake: AtomicBool,
+        }
+        impl Wake for ObserveCompletion {
+            fn wake(self: Arc<Self>) {
+                self.cleared_before_wake
+                    .store(self.draining.lock().unwrap().is_none(), Ordering::SeqCst);
+            }
+        }
+
+        let (complete, mut receiver) = watch::channel(None);
+        let draining = Arc::new(Mutex::new(Some(receiver.clone())));
+        let observer = Arc::new(ObserveCompletion {
+            draining: draining.clone(),
+            cleared_before_wake: AtomicBool::new(false),
+        });
+        let waker = Waker::from(observer.clone());
+        let mut changed = pin!(receiver.changed());
+        assert!(
+            changed
+                .as_mut()
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        finish_drain(
+            &draining,
+            &complete,
+            Arc::new(DrainOutcome(Ok(MailboxDrainResult::default()))),
+        );
+        assert!(
+            observer.cleared_before_wake.load(Ordering::SeqCst),
+            "a woken caller can otherwise reuse the completed old drain"
+        );
+    }
 }

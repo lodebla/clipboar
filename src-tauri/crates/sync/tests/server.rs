@@ -7,7 +7,7 @@ use desktop_sync::local_link::{LinkSession, LocalIpcServer, LocalServerOptions, 
 use serde_json::{Value, json};
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use tokio::{io::AsyncWriteExt, sync::Notify};
 use zeroize::Zeroizing;
@@ -16,7 +16,7 @@ struct Handler {
     calls: AtomicUsize,
     entered: Notify,
     release: Notify,
-    gated: bool,
+    gated: AtomicBool,
 }
 #[async_trait]
 impl RequestHandler for Handler {
@@ -25,9 +25,12 @@ impl RequestHandler for Handler {
         if let Some(id) = request["ack"]["actorId"].as_str() {
             session.bind(id);
         }
-        if self.gated {
+        let release = self.release.notified();
+        tokio::pin!(release);
+        release.as_mut().enable();
+        if self.gated.load(Ordering::SeqCst) {
             self.entered.notify_one();
-            self.release.notified().await;
+            release.await;
         }
         Ok(
             json!({"protocolVersion":1,"id":"response-0001","type":"STATUS","status":{"hostVersion":"test","desktop":"live","mailbox":"available","profile":"plain"}}),
@@ -53,7 +56,7 @@ async fn setup(
         calls: AtomicUsize::new(0),
         entered: Notify::new(),
         release: Notify::new(),
-        gated,
+        gated: AtomicBool::new(gated),
     });
     let server = LocalIpcServer::start(LocalServerOptions {
         endpoint: endpoint.clone(),
@@ -71,6 +74,69 @@ async fn setup(
 }
 fn lock_request() -> Value {
     json!({"protocolVersion":1,"id":"request-lock","type":"LOCK"})
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_flood_applies_backpressure_before_retaining_unbounded_batches() {
+    let (_root, server, handler, _clock, endpoint) = setup(true).await;
+    let mut peer = LinkPeer::connect(&endpoint).await;
+    peer.authenticate(&[1; 32]).await;
+    let flood = tokio::spawn(async move {
+        for index in 0..32 {
+            let mut operation = serde_json::to_value(fixture_operation()).unwrap();
+            operation["encryptedBody"]["body"]["item"]["content"] = "x".repeat(1024 * 1024).into();
+            peer.send(json!({
+                "link":1,"type":"request","requestId":format!("flood-{index:08}"),
+                "deadline":2000,"message":{
+                    "protocolVersion":1,"id":"flood-push01","type":"PUSH_OPERATIONS",
+                    "operations":[operation]
+                }
+            }))
+            .await;
+        }
+        peer
+    });
+    wait_until(|| handler.calls.load(Ordering::SeqCst) >= 4).await;
+    let over_capacity = tokio::time::timeout(
+        std::time::Duration::from_millis(250),
+        wait_until(|| handler.calls.load(Ordering::SeqCst) > 4),
+    )
+    .await
+    .is_ok();
+    handler.gated.store(false, Ordering::SeqCst);
+    handler.release.notify_waiters();
+    let mut peer = flood.await.unwrap();
+    for _ in 0..32 {
+        assert_eq!(peer.receive().await["type"], "response");
+    }
+    server.close().await.unwrap();
+    assert!(
+        !over_capacity,
+        "more than four request batches were retained"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stalled_broadcast_consumers_cannot_accumulate_an_unbounded_output_queue() {
+    let (_root, server, _handler, _clock, endpoint) = setup(false).await;
+    let mut peer = LinkPeer::connect(&endpoint).await;
+    peer.authenticate(&[1; 32]).await;
+    wait_until(|| server.sessions() == 1).await;
+    let message = json!({
+        "protocolVersion":1,"id":"broadcast-01","type":"LOCK",
+        "reason":"x".repeat(1024 * 1024)
+    });
+    for _ in 0..32 {
+        server.broadcast(message.clone(), |_| true);
+    }
+    let closed = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        wait_until(|| server.sessions() == 0),
+    )
+    .await
+    .is_ok();
+    server.close().await.unwrap();
+    assert!(closed, "stalled consumer kept an unbounded broadcast queue");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
