@@ -1,0 +1,40 @@
+[package]
+name = "desktop-services"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["slice-history", "slice-settings", "slice-windows", "slice-runtime"]
+# Development slices (removed once the slices are integrated).
+slice-history = []
+slice-settings = []
+slice-windows = []
+slice-runtime = ["slice-history", "slice-settings", "slice-windows"]
+# Test-only seams (fake paste target, E2E hooks). Never enabled for a release build.
+e2e = ["desktop-platform/e2e"]
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+clipboard-manager-host.workspace = true
+desktop-contracts = { path = "../contracts" }
+desktop-crypto = { path = "../crypto" }
+desktop-platform = { path = "../platform" }
+desktop-store = { path = "../store" }
+desktop-sync = { path = "../sync" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

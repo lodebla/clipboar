@@ -21,3 +21,6 @@ native-host/manifest.json
 .pi
 .env
 .env.*
+
+# Tauri generated schemas
+src-tauri/gen/

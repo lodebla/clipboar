@@ -1,6 +1,67 @@
 [workspace]
 resolver = "2"
-members = ["crates/*"]
+members = [".", "crates/*"]
+
+[package]
+name = "clipboard-desktop"
+version = "0.12.1"
+description = "ClipBoard Manager desktop application"
+edition = "2024"
+license = "MIT"
+default-run = "clipboard-desktop"
+
+[lib]
+name = "clipboard_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clipboard-desktop"
+path = "src/main.rs"
+
+[features]
+default = ["dev-ipc", "dev-shell", "dev-ocr"]
+# Development slices of the shell (removed once the slices are integrated).
+dev-ipc = []
+dev-shell = []
+dev-ocr = []
+# Test-only hooks (fake paste target, control socket, isolated profile override).
+# Never enabled for a release build.
+e2e = ["desktop-services/e2e", "desktop-platform/e2e"]
+
+[build-dependencies]
+tauri-build = "2.7"
+
+[dependencies]
+clipboard-manager-host.workspace = true
+desktop-contracts = { path = "crates/contracts" }
+desktop-platform = { path = "crates/platform" }
+# Core only while the shell and the services slices are developed in parallel; the
+# integration step enables the full default feature set.
+desktop-services = { path = "crates/services", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.12", features = ["tray-icon", "image-png", "image-ico"] }
+tauri-plugin-dialog = "2.8"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-single-instance = "2.5"
+tokio.workspace = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[profile.dev]
+# Line tables keep backtraces useful; full debuginfo made each test binary 60-136 MB.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
 
 [workspace.package]
 edition = "2024"
