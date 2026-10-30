@@ -103,10 +103,74 @@ npm ci
 
 `npm run build:electron` first compiles the standalone Rust host (`scripts/build-native-host.mjs --target win-x64`). To register it for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
 
+### Rust desktop data core
+
+`src-tauri/` contains the runtime-independent data core for the Tauri migration: contracts and
+validation, profile crypto, the durable history/settings store, and desktop link/pairing/sync.
+It does not replace the running Electron shell yet. The existing TypeScript implementation is
+the compatibility oracle; fixture producers import the production modules directly.
+
+```bash
+# A shared target directory avoids compiling the reusable native crates twice.
+export CARGO_TARGET_DIR="$PWD/native/target"
+export CARGO_BUILD_JOBS=2
+export TZ=UTC # Pin the golden calendar-query boundary, not the production app's timezone.
+nice -n 10 cargo build --manifest-path native/Cargo.toml -p clipboard-manager-host
+nice -n 10 cargo test --manifest-path native/Cargo.toml --workspace
+export CLIPBOARD_NATIVE_HOST_BINARY="$CARGO_TARGET_DIR/debug/clipboard-manager-host"
+npx tsx scripts/rust-fixtures/generate.ts --check
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml --workspace
+nice -n 10 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
+# These opt-in tests actually start Node and open Rust output with the TS repository/crypto.
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml -p desktop-store --test ts_interop -- --ignored
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml -p desktop-crypto --test handoff rust_reply_is_verified_and_opened_by_real_ts -- --ignored
+```
+
+Regenerate fixtures deliberately with `npx tsx scripts/rust-fixtures/generate.ts --write`.
+`--check` regenerates into a temporary directory, verifies frozen randomized signatures
+semantically, and rejects changed fixture bytes or oracle provenance. Fixture keys and secrets
+are deterministic test data, never real user credentials. Live Electron SafeStorage/DPAPI
+interoperability additionally requires Windows under the same user account.
+
+For matched profile benchmarks (10,000 text items and 500 deterministic 96×96 PNGs):
+
+```bash
+npx tsx scripts/rust-fixtures/benchmark.ts --prepare /tmp/clipboard-core-bench
+npx tsx scripts/rust-fixtures/benchmark.ts --run /tmp/clipboard-core-bench
+nice -n 10 cargo run --release --manifest-path src-tauri/Cargo.toml -p desktop-store --example benchmark -- /tmp/clipboard-core-bench
+```
+
+Measured on Linux x64, Intel i7-4510U, Node 24.22.1 and Rust 1.99.1, with `TZ=UTC`:
+
+| Data-core operation | TypeScript (ms) | Rust release (ms) | Rust comparison |
+|---|---:|---:|---|
+| Open the 10,500-item profile | 4,785.61 | 1,742.56 | 2.75× faster |
+| Query `benchmark needle`, page limit 30 | 13.83 | 16.90 | 22.2% slower |
+| Commit one new text capture | 3,996.68 | 3,638.82 | 1.10× faster |
+
+Each implementation uses an independent copy of the same real TS-written plain profile.
+Preparation, copying and compilation are excluded; the filesystem cache is warm.
+Results are upper-middle sample medians: five fresh-store opens, twenty queries after one
+warm-up query, and five individual durable commits. These measure repository operations,
+not application startup or OS clipboard latency. The query result is a measured performance
+gap, not a blanket Rust speedup claim.
+
+The checked corpus contains 1,895 TS-produced files, all 61 IPC channels and seven events,
+31 search-page vectors, and plain/encrypted/legacy profile generations. Opt-in reverse tests
+open new and mutated Rust-written plain/encrypted generations with the real TS repository,
+write back from TS, and reopen in Rust. The sync test starts the actual native host and
+exercises authentication, PUSH/PULL/ACK and oversized CHUNK relay into the durable store.
+
+Remaining validation limits are explicit: the corpus pins `en-US`/UTC/Unicode 17 and is not
+an exhaustive locale/timezone proof; real Windows named-pipe, CurrentUser DPAPI and Electron
+SafeStorage execution still require Windows validation. The frozen TS/native protocol also
+accepts fractional operation HLC times while requiring safe-integer ACK-vector times.
+Both domains are covered separately; the host protocol is not relaxed to hide that constraint.
+
 ## Tests
 
 ```bash
-cargo test --manifest-path native/Cargo.toml
+cargo test --manifest-path native/Cargo.toml --workspace
 cargo clippy --manifest-path native/Cargo.toml -- -D warnings
 npx vitest run                         # unit, security, integration (≈2000 tests)
 # Vitest global setup builds the Rust host before binary integration tests.
@@ -124,6 +188,7 @@ Windows-only gates (real paste matrix, installer smoke test) are described in [d
 | `src-bex/` | Browser extension: manifest, background service worker, content script, Tooltip, Quick Armory |
 | `src-electron/` | Electron main process: clipboard watcher, encrypted repository, paste runtime, sync, shortcuts |
 | `native/` | Rust workspace: standalone native messaging host and reusable Windows DPAPI crate |
+| `src-tauri/` | Rust desktop data-core workspace and TS-generated compatibility fixtures |
 | `scripts/` | Build, version and native-host install scripts |
 | `tests/` | Vitest and Playwright suites |
 
