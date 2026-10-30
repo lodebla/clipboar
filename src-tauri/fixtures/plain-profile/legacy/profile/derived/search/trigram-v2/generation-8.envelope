@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "search-index",
+    "recordId": "trigram-v2",
+    "objectRevision": "generation-8"
+  },
+  "body": {
+    "version": "trigram-v2",
+    "revision": 6,
+    "documents": [
+      {
+        "id": "code-1",
+        "fullText": "const needle = 'JavaScript';\nconsole.log(needle);",
+        "metadataText": "typescript code desktop Éditeur C:\\Apps\\Editor.EXE Rust Port firma",
+        "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+        "isPinned": true,
+        "timestamp": 1699999999960,
+        "order": 0
+      },
+      {
+        "id": "Text/🍃\ud800",
+        "fullText": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+        "metadataText": "Ricerche 🍃 example.com text desktop",
+        "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+        "isPinned": false,
+        "timestamp": 1699999999990,
+        "order": 1
+      },
+      {
+        "id": "image-1",
+        "fullText": "Fattura 42 — OCR needle",
+        "metadataText": "image extension",
+        "preview": "",
+        "isPinned": false,
+        "timestamp": 1699999999980,
+        "order": 2
+      },
+      {
+        "id": "link-1",
+        "fullText": "https://example.com/article",
+        "metadataText": "Article metadata example.com link extension",
+        "preview": "https://example.com/article",
+        "isPinned": false,
+        "timestamp": 1699999999970,
+        "order": 3
+      },
+      {
+        "id": "file-1",
+        "fullText": "C:/Docs/a.txt\nC:/Docs/b.png",
+        "metadataText": "file desktop Explorer C:\\Windows\\explorer.exe a.txt .TXT file metadata needle b.png PNG",
+        "preview": "C:/Docs/a.txt\nC:/Docs/b.png",
+        "isPinned": false,
+        "timestamp": 1699999999950,
+        "order": 4
+      }
+    ],
+    "documentsDigest": "45cdb799a55f88f62539b9cb33f924075640214f05ab7232a2797e38f7e57fe9"
+  }
+}

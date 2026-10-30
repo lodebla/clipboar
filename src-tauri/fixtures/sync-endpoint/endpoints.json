@@ -1,0 +1,26 @@
+[
+  {
+    "platform": "linux",
+    "configDir": "/fixture/cfg",
+    "profileRoot": "/fixture/Profile/../profile",
+    "endpoint": "/fixture/cfg/desktop-1c34ea9e.sock"
+  },
+  {
+    "platform": "linux",
+    "configDir": "/fixture/cfg",
+    "profileRoot": "/fixture/PROFILE",
+    "endpoint": "/fixture/cfg/desktop-3fd4fe34.sock"
+  },
+  {
+    "platform": "linux",
+    "configDir": "/fixture/cfg",
+    "profileRoot": "/fixture/è-😀",
+    "endpoint": "/fixture/cfg/desktop-481cdf15.sock"
+  },
+  {
+    "platform": "win32",
+    "configDir": "/fixture/cfg",
+    "profileRoot": "/fixture/profile",
+    "endpoint": "\\\\.\\pipe\\clipboard-manager-1c34ea9ed7cb75ce"
+  }
+]

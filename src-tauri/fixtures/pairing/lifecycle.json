@@ -1,0 +1,86 @@
+{
+  "now": 1000000,
+  "wrappingKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+  "masterKey": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",
+  "browserIdentityKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEb_A7lJJBzh2t1DUZ5pYOCoW0GmmgXDKBA6orzhWUyhY8T3U6Vb8B3FP2wLDH7ueLQMb_fSWpbiKCuYnO9xwUSg",
+  "browserPrivateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQGhRANCAARv8DuUkkHOHa3UNRnmlg4KhbQaaaBcMoEDqivOFZTKFjxPdTpVvwHcU_bAsMfu54tAxv99JaluIoK5ic73HBRK",
+  "browserEphemeralPrivateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwOhRANCAARZGrdx67z9bZy5CU0QZSit0aadRMLB9ifwiexYucYa359Oar8NBFwMaTo8aK18l8pyvmTe9KJv7NJj3ZipJ4Dw",
+  "code": {
+    "code": "XYZ01234",
+    "expiresAt": 1300000
+  },
+  "pairRequest": {
+    "browserIdentityKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEb_A7lJJBzh2t1DUZ5pYOCoW0GmmgXDKBA6orzhWUyhY8T3U6Vb8B3FP2wLDH7ueLQMb_fSWpbiKCuYnO9xwUSg",
+    "browserLabel": "Chrome fixture",
+    "pairingCode": "XYZ01234"
+  },
+  "pending": {
+    "status": "pending",
+    "pairingId": "00000000-0000-4000-8000-000000000003",
+    "desktopIdentityKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVQ9HEAPz35fD31Bqx5f2ch-xoft7j2-D0iRJimXIjiQTYJPXAS5QmnNxXL0LAKPMD_S1wBs_-hlqsfsycDa45g",
+    "expiresAt": 1300000
+  },
+  "pendingState": {
+    "available": true,
+    "desktopFingerprint": "B83T-E8Y7-JNM3-1BHE",
+    "code": null,
+    "pending": [
+      {
+        "pairingId": "00000000-0000-4000-8000-000000000003",
+        "label": "Chrome fixture",
+        "fingerprint": "Z1BT-WKPP-WD73-6XGT",
+        "expiresAt": 1300000
+      }
+    ],
+    "paired": []
+  },
+  "approved": {
+    "status": "approved",
+    "pairingId": "00000000-0000-4000-8000-000000000003",
+    "desktopIdentityKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVQ9HEAPz35fD31Bqx5f2ch-xoft7j2-D0iRJimXIjiQTYJPXAS5QmnNxXL0LAKPMD_S1wBs_-hlqsfsycDa45g",
+    "pairingGeneration": 0,
+    "profileId": "fixture-profile"
+  },
+  "approvedState": {
+    "available": true,
+    "desktopFingerprint": "B83T-E8Y7-JNM3-1BHE",
+    "code": null,
+    "pending": [],
+    "paired": [
+      {
+        "pairingId": "00000000-0000-4000-8000-000000000003",
+        "label": "Chrome fixture",
+        "fingerprint": "Z1BT-WKPP-WD73-6XGT",
+        "pairedAt": 1000000
+      }
+    ]
+  },
+  "sessionRequest": {
+    "profileId": "fixture-profile",
+    "pairingId": "00000000-0000-4000-8000-000000000003",
+    "browserEphemeralKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWRq3ceu8_W2cuQlNEGUordGmnUTCwfYn8InsWLnGGt-fTmq_DQRcDGk6PGitfJfKcr5k3vSib-zSY92YqSeA8A",
+    "nonce": "JSYnKCkqKywtLi8wMTIzNA",
+    "browserSignature": "PLz8PW8fTDQfgV3z2Wljt-K3X04SijugDLR_ygicn1Hrh_KzvGzPsvGr7qJA1je4Z8yT5liwzjgd3lHt2ZWqVA"
+  },
+  "sessionReply": {
+    "desktopEphemeralKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcxA-wws8z1fargjpNTSu8USjWUDPa7uhKgz3y9XWWmTYLIyZ6dPEX5JFupsnmCya6o7B25SxnER5WULA6yKqMg",
+    "wrappedKey": "NTY3ODk6Ozw9Pj9Aywj9NMe792k-8IQvt8eTVuF_OOhXNHFboPdLG5adTXS93yCQqbfDQwuDl5yMxAuz",
+    "signature": "QF65pwcnl5GPdu3h2jXYLEZpepdXO64VBHUNsQJu2jHCPzgKCI8lFjthIu5BsxgNUI4DchDZLoUI8-5qqfuwsA",
+    "expiresAt": 1300000
+  },
+  "replay": {
+    "ok": false,
+    "code": "INVALID_MESSAGE"
+  },
+  "revokedState": {
+    "available": true,
+    "desktopFingerprint": "B83T-E8Y7-JNM3-1BHE",
+    "code": null,
+    "pending": [],
+    "paired": []
+  },
+  "revokedSession": {
+    "ok": false,
+    "code": "NOT_PAIRED"
+  }
+}

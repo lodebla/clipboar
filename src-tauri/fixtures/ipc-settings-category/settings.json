@@ -1,0 +1,537 @@
+{
+  "shared": {
+    "historyLimit": 0,
+    "retentionDays": 30,
+    "tooltipDensity": "compact",
+    "themeName": "midnight",
+    "categoryRules": [],
+    "armoryMode": "chronological",
+    "armoryHistoryLimit": 20,
+    "armorySize": "standard",
+    "dateFormat": "relative",
+    "showAbsoluteDateInDetail": true,
+    "linkPreviews": false,
+    "ocrEnabled": true,
+    "colorCategory": false,
+    "multiPasteSeparator": "newline"
+  },
+  "desktop": {
+    "launchAtLogin": true,
+    "watcherPaused": false,
+    "autoPasteEnabled": true,
+    "pasteDelayMs": 100,
+    "armoryRetainConfirmedItemInClipboard": true,
+    "tooltipPlacement": "active-monitor-center",
+    "armoryPlacement": "bottom-center",
+    "tooltipPinned": false,
+    "tooltipBoundsByDisplay": {},
+    "ignoredApps": [],
+    "shortcuts": {
+      "toggleTooltip": "CommandOrControl+Shift+V",
+      "toggleArmory": "CommandOrControl+Shift+K",
+      "pauseWatcher": "CommandOrControl+Shift+P",
+      "pasteItem1": "Control+Alt+1",
+      "pasteItem2": "Control+Alt+2",
+      "pasteItem3": "Control+Alt+3",
+      "pasteItem4": "Control+Alt+4",
+      "pasteItem5": "Control+Alt+5",
+      "pasteItem6": "Control+Alt+6",
+      "pasteItem7": "Control+Alt+7",
+      "pasteItem8": "Control+Alt+8",
+      "pasteItem9": "Control+Alt+9"
+    }
+  },
+  "sharedCases": [
+    {
+      "patch": {
+        "historyLimit": 3.9,
+        "retentionDays": 2.8,
+        "armoryHistoryLimit": 999
+      },
+      "result": {
+        "historyLimit": 3,
+        "retentionDays": 2,
+        "tooltipDensity": "compact",
+        "themeName": "midnight",
+        "categoryRules": [],
+        "armoryMode": "chronological",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "newline"
+      },
+      "syncPatch": {
+        "historyLimit": 3.9,
+        "retentionDays": 2.8,
+        "armoryHistoryLimit": 999
+      }
+    },
+    {
+      "patch": {
+        "tooltipDensity": "cards",
+        "themeName": "phosphor",
+        "armoryMode": "mixed",
+        "multiPasteSeparator": "none"
+      },
+      "result": {
+        "historyLimit": 0,
+        "retentionDays": 30,
+        "tooltipDensity": "cards",
+        "themeName": "phosphor",
+        "categoryRules": [],
+        "armoryMode": "mixed",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "none"
+      },
+      "syncPatch": {
+        "tooltipDensity": "cards",
+        "themeName": "phosphor",
+        "armoryMode": "mixed",
+        "multiPasteSeparator": "none"
+      }
+    },
+    {
+      "patch": {
+        "categoryRules": [
+          {
+            "id": "r",
+            "name": "custom",
+            "regex": "(?<=a)(b)\\1",
+            "flags": "g",
+            "targetCategory": "custom",
+            "customCategoryName": "Mine",
+            "exclusive": true
+          }
+        ]
+      },
+      "result": {
+        "historyLimit": 0,
+        "retentionDays": 30,
+        "tooltipDensity": "compact",
+        "themeName": "midnight",
+        "categoryRules": [
+          {
+            "id": "r",
+            "name": "custom",
+            "regex": "(?<=a)(b)\\1",
+            "flags": "g",
+            "targetCategory": "custom",
+            "customCategoryName": "Mine",
+            "exclusive": true
+          }
+        ],
+        "armoryMode": "chronological",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "newline"
+      },
+      "syncPatch": {
+        "categoryRules": [
+          {
+            "id": "r",
+            "name": "custom",
+            "regex": "(?<=a)(b)\\1",
+            "flags": "g",
+            "targetCategory": "custom",
+            "customCategoryName": "Mine",
+            "exclusive": true
+          }
+        ]
+      }
+    },
+    {
+      "patch": {
+        "categoryRules": [
+          {
+            "id": "bad",
+            "regex": "(",
+            "flags": "g"
+          }
+        ],
+        "watcherPaused": true
+      },
+      "result": {
+        "historyLimit": 0,
+        "retentionDays": 30,
+        "tooltipDensity": "compact",
+        "themeName": "midnight",
+        "categoryRules": [],
+        "armoryMode": "chronological",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "newline"
+      },
+      "syncPatch": {
+        "categoryRules": [
+          {
+            "id": "bad",
+            "regex": "(",
+            "flags": "g"
+          }
+        ],
+        "watcherPaused": true
+      }
+    },
+    {
+      "patch": {
+        "historyLimit": -1,
+        "retentionDays": null,
+        "ocrEnabled": "yes",
+        "themeName": "unknown"
+      },
+      "result": {
+        "historyLimit": 0,
+        "retentionDays": 30,
+        "tooltipDensity": "compact",
+        "themeName": "midnight",
+        "categoryRules": [],
+        "armoryMode": "chronological",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "newline"
+      },
+      "syncPatch": {
+        "historyLimit": -1,
+        "retentionDays": null,
+        "ocrEnabled": "yes",
+        "themeName": "unknown"
+      }
+    },
+    {
+      "patch": {
+        "historyViewDensity": "cards"
+      },
+      "result": {
+        "historyLimit": 0,
+        "retentionDays": 30,
+        "tooltipDensity": "compact",
+        "themeName": "midnight",
+        "categoryRules": [],
+        "armoryMode": "chronological",
+        "armoryHistoryLimit": 20,
+        "armorySize": "standard",
+        "dateFormat": "relative",
+        "showAbsoluteDateInDetail": true,
+        "linkPreviews": false,
+        "ocrEnabled": true,
+        "colorCategory": false,
+        "multiPasteSeparator": "newline"
+      },
+      "syncPatch": {
+        "tooltipDensity": "cards"
+      }
+    }
+  ],
+  "desktopCases": [
+    {
+      "patch": {
+        "pasteDelayMs": 9.9,
+        "watcherPaused": true,
+        "shortcuts": {
+          "pasteItem1": "Alt+1"
+        }
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": true,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 9,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {},
+        "ignoredApps": [],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    },
+    {
+      "patch": {
+        "ignoredApps": [
+          " C:\\Foo.EXE ",
+          "c:/foo.exe",
+          "/BIN/Editor"
+        ]
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {},
+        "ignoredApps": [
+          "c:/foo.exe",
+          "/bin/editor"
+        ],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    },
+    {
+      "patch": {
+        "ignoredApps": [
+          "C:\\apps\\\udc0aΣ",
+          "C:\\apps\\﷐dc0aΣ",
+          "C:\\apps\\😀Σ"
+        ]
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {},
+        "ignoredApps": [
+          "c:/apps/\udc0aσ",
+          "c:/apps/﷐dc0aς",
+          "c:/apps/😀σ"
+        ],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    },
+    {
+      "patch": {
+        "tooltipBoundsByDisplay": {
+          "monitor": {
+            "x": -100,
+            "y": 2,
+            "width": 300,
+            "height": 400
+          }
+        }
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {
+          "monitor": {
+            "x": -100,
+            "y": 2,
+            "width": 300,
+            "height": 400
+          }
+        },
+        "ignoredApps": [],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    },
+    {
+      "patch": {
+        "launchAtLogin": 0,
+        "shortcuts": {
+          "toggleArmory": " "
+        },
+        "ignoredApps": [
+          "bad\u0000path"
+        ]
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {},
+        "ignoredApps": [],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    },
+    {
+      "base": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {
+          "old": {
+            "x": 1,
+            "y": 2,
+            "width": 300,
+            "height": 200
+          }
+        },
+        "ignoredApps": [],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      },
+      "patch": {
+        "tooltipBoundsByDisplay": {
+          "new": {
+            "x": 3,
+            "y": 4,
+            "width": 500,
+            "height": 600,
+            "ignored": true
+          },
+          " ": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          },
+          "bad": {
+            "x": 0,
+            "y": 0,
+            "width": -1,
+            "height": 1
+          }
+        }
+      },
+      "result": {
+        "launchAtLogin": true,
+        "watcherPaused": false,
+        "autoPasteEnabled": true,
+        "pasteDelayMs": 100,
+        "armoryRetainConfirmedItemInClipboard": true,
+        "tooltipPlacement": "active-monitor-center",
+        "armoryPlacement": "bottom-center",
+        "tooltipPinned": false,
+        "tooltipBoundsByDisplay": {
+          "new": {
+            "x": 3,
+            "y": 4,
+            "width": 500,
+            "height": 600
+          }
+        },
+        "ignoredApps": [],
+        "shortcuts": {
+          "toggleTooltip": "CommandOrControl+Shift+V",
+          "toggleArmory": "CommandOrControl+Shift+K",
+          "pauseWatcher": "CommandOrControl+Shift+P",
+          "pasteItem1": "Control+Alt+1",
+          "pasteItem2": "Control+Alt+2",
+          "pasteItem3": "Control+Alt+3",
+          "pasteItem4": "Control+Alt+4",
+          "pasteItem5": "Control+Alt+5",
+          "pasteItem6": "Control+Alt+6",
+          "pasteItem7": "Control+Alt+7",
+          "pasteItem8": "Control+Alt+8",
+          "pasteItem9": "Control+Alt+9"
+        }
+      }
+    }
+  ]
+}

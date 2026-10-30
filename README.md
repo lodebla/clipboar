@@ -110,10 +110,96 @@ npm ci
 
 The production extension entry is `popup.html`, emitted as `www/index.html` in each extension output; only the debug `index.html` installs mocked browser APIs. Desktop UI builds contain separate `tooltip.html`, `armory.html`, `settings.html`, and `first-run.html` surfaces.
 
+### Rust desktop data core
+
+`src-tauri/` contains the runtime-independent data core for the Tauri migration: contracts and
+validation, profile crypto, the durable history/settings store, and desktop link/pairing/sync.
+It does not replace the running Electron shell yet. The existing TypeScript implementation is
+the compatibility oracle; fixture producers import the production modules directly.
+Undo tombstones retain payloads and thumbnails staged and deleted in the same transaction,
+including `Put` followed by `Delete` or `Clear`, until restore/expiry.
+
+```bash
+# A shared target directory avoids compiling the reusable native crates twice.
+export CARGO_TARGET_DIR="$PWD/native/target"
+export CARGO_BUILD_JOBS=2
+export TZ=UTC # Pin the golden calendar-query boundary, not the production app's timezone.
+nice -n 10 cargo build --manifest-path native/Cargo.toml -p clipboard-manager-host
+nice -n 10 cargo test --manifest-path native/Cargo.toml --workspace
+export CLIPBOARD_NATIVE_HOST_BINARY="$CARGO_TARGET_DIR/debug/clipboard-manager-host"
+npx tsx scripts/rust-fixtures/generate.ts --check
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml --workspace
+nice -n 10 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
+# These opt-in tests actually start Node and open Rust output with the TS repository/crypto.
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml -p desktop-store --test ts_interop -- --ignored
+nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml -p desktop-crypto --test handoff rust_reply_is_verified_and_opened_by_real_ts -- --ignored
+```
+
+Regenerate fixtures deliberately with `npx tsx scripts/rust-fixtures/generate.ts --write`.
+`--check` regenerates into a temporary directory, verifies frozen randomized signatures
+semantically, and rejects changed fixture bytes or oracle provenance. Fixture keys and secrets
+are deterministic test data, never real user credentials. Live Electron SafeStorage/DPAPI
+interoperability additionally requires Windows under the same user account.
+
+For matched profile benchmarks (10,000 text items and 500 deterministic 96×96 PNGs):
+
+```bash
+npx tsx scripts/rust-fixtures/benchmark.ts --prepare /tmp/clipboard-core-bench
+npx tsx scripts/rust-fixtures/benchmark.ts --run /tmp/clipboard-core-bench
+nice -n 10 cargo run --release --manifest-path src-tauri/Cargo.toml -p desktop-store --example benchmark -- /tmp/clipboard-core-bench
+```
+
+Measured on Linux x64, Intel i7-4510U, Node 24.22.1 and Rust 1.99.1, with `TZ=UTC`:
+
+| Data-core operation | TypeScript (ms) | Rust release (ms) | Rust comparison |
+|---|---:|---:|---|
+| Open the 10,500-item profile | 5,862.28 | 1,700.50 | 3.45× faster |
+| Query `benchmark needle`, page limit 30 | 13.073 | 0.335 | 39.01× faster |
+| Commit one new text capture | 3,933.72 | 376.82 | 10.44× faster |
+
+Each implementation uses an independent copy of the same real TS-written plain profile.
+Preparation, copying and compilation are excluded; the filesystem cache is warm.
+Results are upper-middle sample medians: five fresh-store opens, twenty queries after one
+warm-up query, and five individual durable commits. These measure repository operations,
+not application startup or OS clipboard latency. These are matched data-core measurements,
+not a blanket Rust speedup claim.
+
+The ordered Rust optimization run used the same prepared source profile and methodology:
+
+| Cumulative Rust stage | Open (ms) | Warm query (ms) | Capture (ms) |
+|---|---:|---:|---:|
+| Before optimizations | 1,700.40 | 17.784 | 3,424.02 |
+| 1. Cache validated retained-generation chain | 1,786.38 | 18.624 | 1,160.98 |
+| 2. Share catalog entries/search text; update changed documents | 1,714.79 | 18.351 | 1,138.02 |
+| 3. Stream byte-compatible JSON and digests | 1,654.44 | 20.714 | 551.78 |
+| 4. Batch directory fsyncs before publication | 2,210.86 | 19.862 | 533.33 |
+| 5. Intersect postings; cache eligibility/facets; select top-k | 3,109.44 | 0.314 | 531.09 |
+| Stream independent catalog/search files concurrently | 1,647.15 | 0.338 | 472.38 |
+| Overlap documents digest with catalog stream (final) | 1,700.50 | 0.335 | 376.82 |
+
+The final five capture samples were 394.31, 367.80, 371.64, 396.55 and 376.82 ms.
+Full catalogs/search snapshots are still written in the existing format; fixture-profile tests
+compare the streamed bytes and documents digest with the previous Value-based encoder.
+Every file fsync is retained. The journal is durable before staged writes, each affected
+directory (including new ancestor links) is flushed before `COMMITTED`, and `COMMITTED`
+and `CURRENT` each retain their final file/parent-directory fsyncs.
+
+The checked corpus contains 1,895 TS-produced files, all 61 IPC channels and seven events,
+31 search-page vectors, and plain/encrypted/legacy profile generations. Opt-in reverse tests
+open new and mutated Rust-written plain/encrypted generations with the real TS repository,
+write back from TS, and reopen in Rust. The sync test starts the actual native host and
+exercises authentication, PUSH/PULL/ACK and oversized CHUNK relay into the durable store.
+
+Remaining validation limits are explicit: the corpus pins `en-US`/UTC/Unicode 17 and is not
+an exhaustive locale/timezone proof; real Windows named-pipe, CurrentUser DPAPI and Electron
+SafeStorage execution still require Windows validation. The frozen TS/native protocol also
+accepts fractional operation HLC times while requiring safe-integer ACK-vector times.
+Both domains are covered separately; the host protocol is not relaxed to hide that constraint.
+
 ## Tests
 
 ```bash
-cargo test --manifest-path native/Cargo.toml
+cargo test --manifest-path native/Cargo.toml --workspace
 cargo clippy --manifest-path native/Cargo.toml -- -D warnings
 npx vitest run                         # unit, security, integration (≈2000 tests)
 # Vitest global setup builds the Rust host before binary integration tests.
@@ -131,6 +217,7 @@ Windows-only gates (real paste matrix, installer smoke test) are described in [d
 | `src-bex/` | Browser extension: manifest, background service worker, content script, Tooltip, Quick Armory |
 | `src-electron/` | Electron main process: clipboard watcher, encrypted repository, paste runtime, sync, shortcuts |
 | `native/` | Rust workspace: standalone native messaging host and reusable Windows DPAPI crate |
+| `src-tauri/` | Rust desktop data-core workspace and TS-generated compatibility fixtures |
 | `scripts/` | Build, version and native-host install scripts |
 | `tests/` | Vitest and Playwright suites |
 

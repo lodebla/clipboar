@@ -1,0 +1,3196 @@
+{
+  "locale": "en-US",
+  "now": 1700000000000,
+  "catalog": {
+    "schemaVersion": 2,
+    "revision": 2,
+    "mediaRevision": 1,
+    "entries": [
+      {
+        "id": "exact-pinned",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": true,
+        "source": "desktop",
+        "preview": "alphabet soup",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "code",
+        "timestamp": 1700000000000,
+        "type": "code",
+        "language": "rust",
+        "isPinned": false,
+        "source": "desktop",
+        "sourceApp": {
+          "name": "Zulu",
+          "executable": "C:\\Apps\\Editor.EXE"
+        },
+        "preview": "pub fn alphabet() {}",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "code-two",
+        "timestamp": 1700000000000,
+        "type": "code",
+        "language": "javascript",
+        "isPinned": false,
+        "source": "desktop",
+        "sourceApp": {
+          "name": "Éditeur",
+          "executable": "c:/apps/editor.exe"
+        },
+        "preview": "const alphabet = 2;",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "color",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "rgb(10 20 30 / 50%)",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "context",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix p",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "custom",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "customCategory": "Work",
+        "preview": "alphabet custom",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "exact-a",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "alphabet quick brown fox",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "exact-b",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "alphabet quick brown fox",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "exclusive",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "customCategory": "Work",
+        "exclusiveCategory": "Only",
+        "preview": "alphabet exclusive",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "files",
+        "timestamp": 1700000000000,
+        "type": "file",
+        "isPinned": false,
+        "source": "desktop",
+        "files": [
+          {
+            "path": "C:/Docs/report.txt",
+            "name": "report.txt",
+            "size": 21,
+            "extension": ".TXT",
+            "preview": {
+              "kind": "text",
+              "text": "alphabet file preview"
+            }
+          }
+        ],
+        "sourceApp": {
+          "name": "Alpha",
+          "executable": "C:/Windows/explorer.exe"
+        },
+        "preview": "C:/Docs/report.txt",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "fuzzy-a",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "alphxabet and alpabet",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "image",
+        "timestamp": 1700000000000,
+        "type": "image",
+        "isPinned": false,
+        "source": "desktop",
+        "ocrText": "invoice alphabet 42",
+        "preview": "",
+        "hasPayload": true,
+        "thumbnailState": "ready"
+      },
+      {
+        "id": "nfkc",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "short",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "cat dog",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "unicode",
+        "timestamp": 1700000000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "week",
+        "timestamp": 1699654400000,
+        "type": "text",
+        "isPinned": false,
+        "source": "extension",
+        "preview": "alphabet week",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      },
+      {
+        "id": "old",
+        "timestamp": 1696544000000,
+        "type": "text",
+        "isPinned": false,
+        "source": "desktop",
+        "preview": "alphabet old",
+        "hasPayload": true,
+        "thumbnailState": "missing"
+      }
+    ]
+  },
+  "index": {
+    "version": "trigram-v2",
+    "revision": 2,
+    "documents": [
+      {
+        "id": "exact-pinned",
+        "fullText": "alphabet soup",
+        "metadataText": "text desktop",
+        "preview": "alphabet soup",
+        "isPinned": true,
+        "timestamp": 1700000000000,
+        "order": 0
+      },
+      {
+        "id": "code",
+        "fullText": "pub fn alphabet() {}",
+        "metadataText": "rust code desktop Zulu C:\\Apps\\Editor.EXE",
+        "preview": "pub fn alphabet() {}",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 1
+      },
+      {
+        "id": "code-two",
+        "fullText": "const alphabet = 2;",
+        "metadataText": "javascript code desktop Éditeur c:/apps/editor.exe",
+        "preview": "const alphabet = 2;",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 2
+      },
+      {
+        "id": "color",
+        "fullText": "rgb(10 20 30 / 50%)",
+        "metadataText": "text desktop",
+        "preview": "rgb(10 20 30 / 50%)",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 3
+      },
+      {
+        "id": "context",
+        "fullText": "prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix context needle  suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix",
+        "metadataText": "text desktop",
+        "preview": "prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix p",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 4
+      },
+      {
+        "id": "custom",
+        "fullText": "alphabet custom",
+        "metadataText": "text desktop Work",
+        "preview": "alphabet custom",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 5
+      },
+      {
+        "id": "exact-a",
+        "fullText": "alphabet quick brown fox",
+        "metadataText": "text desktop",
+        "preview": "alphabet quick brown fox",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 6
+      },
+      {
+        "id": "exact-b",
+        "fullText": "alphabet quick brown fox",
+        "metadataText": "text desktop",
+        "preview": "alphabet quick brown fox",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 7
+      },
+      {
+        "id": "exclusive",
+        "fullText": "alphabet exclusive",
+        "metadataText": "text desktop Work Only",
+        "preview": "alphabet exclusive",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 8
+      },
+      {
+        "id": "files",
+        "fullText": "C:/Docs/report.txt",
+        "metadataText": "file desktop Alpha C:/Windows/explorer.exe report.txt .TXT alphabet file preview",
+        "preview": "C:/Docs/report.txt",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 9
+      },
+      {
+        "id": "fuzzy-a",
+        "fullText": "alphxabet and alpabet",
+        "metadataText": "text desktop",
+        "preview": "alphxabet and alpabet",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 10
+      },
+      {
+        "id": "image",
+        "fullText": "invoice alphabet 42",
+        "metadataText": "image desktop",
+        "preview": "",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 11
+      },
+      {
+        "id": "nfkc",
+        "fullText": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+        "metadataText": "text desktop",
+        "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 12
+      },
+      {
+        "id": "short",
+        "fullText": "cat dog",
+        "metadataText": "text desktop",
+        "preview": "cat dog",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 13
+      },
+      {
+        "id": "unicode",
+        "fullText": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+        "metadataText": "text desktop",
+        "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+        "isPinned": false,
+        "timestamp": 1700000000000,
+        "order": 14
+      },
+      {
+        "id": "week",
+        "fullText": "alphabet week",
+        "metadataText": "text extension",
+        "preview": "alphabet week",
+        "isPinned": false,
+        "timestamp": 1699654400000,
+        "order": 15
+      },
+      {
+        "id": "old",
+        "fullText": "alphabet old",
+        "metadataText": "text desktop",
+        "preview": "alphabet old",
+        "isPinned": false,
+        "timestamp": 1696544000000,
+        "order": 16
+      }
+    ],
+    "documentsDigest": "171a7ae4fb799a8feddc1a26edb7bb52b386703f1667a8435a41ac8780eda3e9"
+  },
+  "cases": [
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 0,
+        "query": "",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 3
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 0,
+        "hasMore": true,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 1,
+        "query": "",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 3,
+        "limit": 3
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "color",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "rgb(10 20 30 / 50%)",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "context",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix p",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 1,
+        "hasMore": true,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 2,
+        "query": "",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 9,
+        "limit": 3,
+        "expectedRevision": -1
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 2,
+        "hasMore": true,
+        "reset": true,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 3,
+        "query": "cat",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "short",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "cat dog",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 3,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 4,
+        "query": "cxt",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 2,
+        "token": 4,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 5,
+        "query": "alph",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "fuzzy-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphxabet and alpabet",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          },
+          {
+            "id": "week",
+            "timestamp": 1699654400000,
+            "type": "text",
+            "isPinned": false,
+            "source": "extension",
+            "preview": "alphabet week",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "old",
+            "timestamp": 1696544000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet old",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 5,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 6,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 3
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 6,
+        "hasMore": true,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 7,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 3,
+        "limit": 3
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 7,
+        "hasMore": true,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 8,
+        "query": "alphxbet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "fuzzy-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphxabet and alpabet",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "old",
+            "timestamp": 1696544000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet old",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          },
+          {
+            "id": "week",
+            "timestamp": 1699654400000,
+            "type": "text",
+            "isPinned": false,
+            "source": "extension",
+            "preview": "alphabet week",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 8,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 9,
+        "query": "FULLWIDTH",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "nfkc",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 9,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 10,
+        "query": "fiancée",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "nfkc",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 10,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 11,
+        "query": "kelvin",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "nfkc",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 11,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 12,
+        "query": "①",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "color",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "rgb(10 20 30 / 50%)",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "nfkc",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 12,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 13,
+        "query": "株式会社",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "nfkc",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "ＦＵＬＬＷＩＤＴＨ ﬁancée Kelvin ① ㍿",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 13,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 14,
+        "query": "İstanbul",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "unicode",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 14,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 15,
+        "query": "ΣΟΣ",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "unicode",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 15,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 16,
+        "query": "Straße",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "unicode",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 16,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 17,
+        "query": "😀\ud800",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "unicode",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 17,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 18,
+        "query": "context needle",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "context",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "…ix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix prefix context needle  suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix suffix s…",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 18,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 19,
+        "query": "alphabet",
+        "category": "image",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          }
+        ],
+        "revision": 2,
+        "token": 19,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 20,
+        "query": "alphabet",
+        "category": "Work",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 20,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 21,
+        "query": "alphabet",
+        "category": "Only",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exclusive",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "exclusiveCategory": "Only",
+            "preview": "alphabet exclusive",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 21,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 22,
+        "query": "",
+        "category": "color",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "color",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "rgb(10 20 30 / 50%)",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 22,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 23,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "pinned",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 23,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 1,
+            "text": 1,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0,
+            "Work": 0,
+            "Only": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 24,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "extension",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "week",
+            "timestamp": 1699654400000,
+            "type": "text",
+            "isPinned": false,
+            "source": "extension",
+            "preview": "alphabet week",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 24,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 1,
+            "text": 1,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0,
+            "Work": 0,
+            "Only": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 25,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "rust",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 25,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 16,
+            "text": 12,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 26,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "c:/apps/editor.exe",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 26,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 2,
+            "text": 0,
+            "link": 0,
+            "code": 2,
+            "image": 0,
+            "file": 0,
+            "color": 0,
+            "Work": 0,
+            "Only": 0
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 27,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": "txt"
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 27,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 1,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 1,
+            "color": 0,
+            "Work": 0,
+            "Only": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 28,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "today",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          },
+          {
+            "id": "fuzzy-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphxabet and alpabet",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 28,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 14,
+            "text": 10,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 29,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "7d",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          },
+          {
+            "id": "week",
+            "timestamp": 1699654400000,
+            "type": "text",
+            "isPinned": false,
+            "source": "extension",
+            "preview": "alphabet week",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "fuzzy-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphxabet and alpabet",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 29,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 15,
+            "text": 11,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "search-fixture",
+        "token": 30,
+        "query": "alphabet",
+        "category": "all",
+        "filters": {
+          "date": "30d",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [
+          {
+            "id": "exact-pinned",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "alphabet soup",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            },
+            "preview": "pub fn alphabet() {}",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "code-two",
+            "timestamp": 1700000000000,
+            "type": "code",
+            "language": "javascript",
+            "isPinned": false,
+            "source": "desktop",
+            "sourceApp": {
+              "name": "Éditeur",
+              "executable": "c:/apps/editor.exe"
+            },
+            "preview": "const alphabet = 2;",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "custom",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Work",
+            "preview": "alphabet custom",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "exact-b",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphabet quick brown fox",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "files",
+            "timestamp": 1700000000000,
+            "type": "file",
+            "isPinned": false,
+            "source": "desktop",
+            "files": [
+              {
+                "path": "C:/Docs/report.txt",
+                "name": "report.txt",
+                "size": 21,
+                "extension": ".TXT",
+                "preview": {
+                  "kind": "text",
+                  "text": "alphabet file preview"
+                }
+              }
+            ],
+            "sourceApp": {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            "preview": "C:/Docs/report.txt",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "image",
+            "timestamp": 1700000000000,
+            "type": "image",
+            "isPinned": false,
+            "source": "desktop",
+            "ocrText": "invoice alphabet 42",
+            "preview": "",
+            "hasPayload": true,
+            "thumbnailState": "ready"
+          },
+          {
+            "id": "week",
+            "timestamp": 1699654400000,
+            "type": "text",
+            "isPinned": false,
+            "source": "extension",
+            "preview": "alphabet week",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "fuzzy-a",
+            "timestamp": 1700000000000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "alphxabet and alpabet",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ],
+        "revision": 2,
+        "token": 30,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [
+            {
+              "name": "Alpha",
+              "executable": "C:/Windows/explorer.exe"
+            },
+            {
+              "name": "Zulu",
+              "executable": "C:\\Apps\\Editor.EXE"
+            }
+          ],
+          "formats": [
+            "txt"
+          ],
+          "tabCounts": {
+            "all": 15,
+            "text": 11,
+            "link": 0,
+            "code": 2,
+            "image": 1,
+            "file": 1,
+            "color": 1,
+            "Work": 1,
+            "Only": 1
+          },
+          "languages": [
+            "javascript",
+            "rust"
+          ]
+        }
+      }
+    }
+  ]
+}

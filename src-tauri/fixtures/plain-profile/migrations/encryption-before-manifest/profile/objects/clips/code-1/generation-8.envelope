@@ -1,0 +1,1 @@
+{"schemaVersion":1,"mode":"none","authentication":{"profileId":"synthetic-profile-🍃","recordType":"clip","recordId":"code-1","objectRevision":"generation-8"},"body":{"id":"code-1","type":"code","content":"const needle = 'JavaScript';\nconsole.log(needle);"}}

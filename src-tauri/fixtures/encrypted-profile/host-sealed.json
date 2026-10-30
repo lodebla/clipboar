@@ -1,0 +1,28 @@
+{
+  "name": "JydstuDMrIOykonYiIb-JMbkcaWjRFE0MtRPLx9jEzM.sealed",
+  "bytes": "eyJmb3JtYXQiOiJjbGlwYm9hcmQtbWFuYWdlci1zZWFsZWQtbWFpbGJveCIsInZlcnNpb24iOjEsInByb2ZpbGVJZCI6InN5bnRoZXRpYy1wcm9maWxlLfCfjYMiLCJlcGhlbWVyYWxLZXkiOiJwMk1ybXRWc2N1SXY3cENvSGsycXZIR0tCUzdpeWlzQzNQeVVma0w3RUQ0Iiwibm9uY2UiOiJIeDhmSHg4Zkh4OGZIeDhmIiwiY2lwaGVydGV4dCI6ImNxbFNlUEZBTFpBLUtmbDhySzZuWEM4U0dLaVVnX3RGdmVGS2wxWHEzR2pBNVN0aUFfZHpFU1ltMW1RRlQ2Z3l5NENWMmhWWERIRGFEN1owc0hhX3ZiT3otMjhOclktb202WXQwVjBtZkl5UjM2Q1pyZEFRQmxmb1hQSURhWUFOclFsSEE4WWJ4S3FDeS1NQzY4ZnpKNU85TlBfOWJ3bDFrT1MzLWo1Wm1QeW1URUl4c2JnQVlHVXZZaEpLVERwcUNWTVFEYjJuMzY1N0VtSGpGb1MyaGNnalZBdklCUjZsSlZ0SE9FZ2NZdFZuR282MTh0dmxlVjZqcFRtR3RzSFFwOHhSaENIejY5WEkwZ2dwTnVmc3BRaTk3LUJueUtkTmVISkdHOEYyQnRkMTRVaTh6djBQYlVMQ00xaGZSM0c4YzU4Sy1na2tHbDF3S2NWdm9qV0Z5aWVpN0hJMlU4NXkwMXMwVU1oT1Z0QlhBaTZGSWRDd09lTV83WXJ3cnBaTXQxLWlWTm9zME85cG94V3FvS0pIbkpYZ3B5akR4N1VHYUUtb1VhLUpoR0pHMFY2OFVnZjN4aDJROW9uU1BqdGRGUUhWU0dGeW9BaEZYUW5uRTVQRFdiYm9KZ2Faa0xkXzhwR1J5M0JHY0JOSWxuWU9JN25SYll2ZmxjV0JlNTJnendrdnpPZFkzYmhIVjljako0eXN3eVBNWllmSFJrcGVlSXRSUUJVZnVzSUFOM0RUMzRPRTNZS2NGdkVPakJkY1ZGTmpNNjR3ZTZfTGRsRjFvOWxpZzZSYyJ9",
+  "operation": {
+    "schemaVersion": 1,
+    "operationId": "locked-operation",
+    "actorId": "browser-locked",
+    "clock": {
+      "wallTime": 1700000000005,
+      "counter": 0,
+      "actorId": "browser-locked"
+    },
+    "kind": "pin-set",
+    "targetId": "link-1",
+    "encryptedBody": {
+      "mode": "aes-256-gcm",
+      "keyVersion": 1,
+      "nonce": "Z2dnZ2dnZ2dnZ2dn",
+      "ciphertext": "OhSsaJrSzLueA-C1jS4vLDttES2jFUBE8LXiiR6fYwhy",
+      "aad": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "clip",
+        "recordId": "link-1",
+        "schemaVersion": 1
+      }
+    }
+  }
+}

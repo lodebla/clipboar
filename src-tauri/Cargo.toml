@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+async-trait = "0.1"
+aes-gcm = "0.10"
+base64 = "0.22"
+hkdf = "0.12"
+hmac = "0.12"
+clipboard-manager-host = { path = "../native/host" }
+rquickjs = "0.14"
+icu_casemap = "2"
+icu_locale_core = "2"
+native-dpapi = { path = "../native/dpapi" }
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+libc = "0.2"
+icu_collator = "2"
+indexmap = { version = "2", features = ["serde"] }
+p256 = { version = "0.13", features = ["ecdsa", "ecdh", "pkcs8"] }
+pbkdf2 = "0.12"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "unbounded_depth"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+unicode-normalization = "0.1"
+url = "2"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

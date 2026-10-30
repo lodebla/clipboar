@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "clip",
+    "recordId": "Text/🍃\ud800",
+    "objectRevision": "generation-2"
+  },
+  "body": {
+    "id": "Text/🍃\ud800",
+    "type": "text",
+    "content": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße"
+  }
+}

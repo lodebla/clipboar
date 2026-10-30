@@ -3,6 +3,7 @@ node_modules/
 dist/
 tsconfig.tsbuildinfo
 native/target/
+src-tauri/target/
 
 # Test output
 test-results/

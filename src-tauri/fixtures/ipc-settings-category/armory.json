@@ -1,0 +1,2426 @@
+{
+  "cases": [
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "chronological",
+      "historyLimit": 1,
+      "colorCategory": true,
+      "result": {
+        "mode": "chronological",
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "chronological",
+      "historyLimit": 3,
+      "colorCategory": true,
+      "result": {
+        "mode": "chronological",
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "preview": "content 1",
+            "isPinned": true
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "preview": "content 3",
+            "isPinned": false
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "chronological",
+      "historyLimit": 20,
+      "colorCategory": true,
+      "result": {
+        "mode": "chronological",
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "preview": "content 1",
+            "isPinned": true
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "preview": "content 3",
+            "isPinned": false
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "preview": "#abc",
+            "isPinned": false,
+            "customCategory": "Named"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "preview": "content 6",
+            "isPinned": false
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "preview": "content 7",
+            "isPinned": false
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              },
+              {
+                "id": "clip-5",
+                "timestamp": 995,
+                "type": "text",
+                "preview": "content 5",
+                "isPinned": false,
+                "slot": 1
+              },
+              {
+                "id": "clip-6",
+                "timestamp": 994,
+                "type": "text",
+                "preview": "content 6",
+                "isPinned": false
+              },
+              {
+                "id": "clip-7",
+                "timestamp": 993,
+                "type": "text",
+                "preview": "content 7",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "assigned",
+      "historyLimit": 1,
+      "colorCategory": true,
+      "result": {
+        "mode": "assigned",
+        "entries": [
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-5"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "assigned",
+      "historyLimit": 3,
+      "colorCategory": true,
+      "result": {
+        "mode": "assigned",
+        "entries": [
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-5"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "assigned",
+      "historyLimit": 20,
+      "colorCategory": true,
+      "result": {
+        "mode": "assigned",
+        "entries": [
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              },
+              {
+                "id": "clip-5",
+                "timestamp": 995,
+                "type": "text",
+                "preview": "content 5",
+                "isPinned": false,
+                "slot": 1
+              },
+              {
+                "id": "clip-6",
+                "timestamp": 994,
+                "type": "text",
+                "preview": "content 6",
+                "isPinned": false
+              },
+              {
+                "id": "clip-7",
+                "timestamp": 993,
+                "type": "text",
+                "preview": "content 7",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-5"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "mixed",
+      "historyLimit": 1,
+      "colorCategory": true,
+      "result": {
+        "mode": "mixed",
+        "entries": [
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "mixed",
+      "historyLimit": 3,
+      "colorCategory": true,
+      "result": {
+        "mode": "mixed",
+        "entries": [
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "preview": "content 1",
+            "isPinned": true
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "preview": "content 3",
+            "isPinned": false
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    },
+    {
+      "snapshot": {
+        "schemaVersion": 2,
+        "revision": 1,
+        "mediaRevision": 0,
+        "entries": [
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 0",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "isPinned": true,
+            "source": "desktop",
+            "preview": "content 1",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "language": "rust",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 2",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "exclusiveCategory": "Hidden",
+            "preview": "content 3",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "customCategory": "Named",
+            "preview": "#abc",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 5",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 6",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "isPinned": false,
+            "source": "desktop",
+            "preview": "content 7",
+            "hasPayload": true,
+            "thumbnailState": "missing"
+          }
+        ]
+      },
+      "slots": [
+        {
+          "slot": 1,
+          "itemId": "clip-5"
+        },
+        {
+          "slot": 2,
+          "itemId": "clip-2"
+        },
+        {
+          "slot": 1,
+          "itemId": "clip-0"
+        },
+        {
+          "slot": 3,
+          "itemId": "missing"
+        },
+        {
+          "slot": 4,
+          "itemId": "clip-5"
+        }
+      ],
+      "mode": "mixed",
+      "historyLimit": 20,
+      "colorCategory": true,
+      "result": {
+        "mode": "mixed",
+        "entries": [
+          {
+            "id": "clip-2",
+            "timestamp": 998,
+            "type": "code",
+            "preview": "content 2",
+            "isPinned": false,
+            "language": "rust",
+            "slot": 2
+          },
+          {
+            "id": "clip-5",
+            "timestamp": 995,
+            "type": "text",
+            "preview": "content 5",
+            "isPinned": false,
+            "slot": 1
+          },
+          {
+            "id": "clip-0",
+            "timestamp": 1000,
+            "type": "text",
+            "preview": "content 0",
+            "isPinned": false
+          },
+          {
+            "id": "clip-1",
+            "timestamp": 999,
+            "type": "text",
+            "preview": "content 1",
+            "isPinned": true
+          },
+          {
+            "id": "clip-3",
+            "timestamp": 997,
+            "type": "text",
+            "preview": "content 3",
+            "isPinned": false
+          },
+          {
+            "id": "clip-4",
+            "timestamp": 996,
+            "type": "text",
+            "preview": "#abc",
+            "isPinned": false,
+            "customCategory": "Named"
+          },
+          {
+            "id": "clip-6",
+            "timestamp": 994,
+            "type": "text",
+            "preview": "content 6",
+            "isPinned": false
+          },
+          {
+            "id": "clip-7",
+            "timestamp": 993,
+            "type": "text",
+            "preview": "content 7",
+            "isPinned": false
+          }
+        ],
+        "lanes": [
+          {
+            "key": "code",
+            "label": "Codice",
+            "entries": [
+              {
+                "id": "clip-2",
+                "timestamp": 998,
+                "type": "code",
+                "preview": "content 2",
+                "isPinned": false,
+                "language": "rust",
+                "slot": 2
+              }
+            ]
+          },
+          {
+            "key": "text",
+            "label": "Testo",
+            "entries": [
+              {
+                "id": "clip-0",
+                "timestamp": 1000,
+                "type": "text",
+                "preview": "content 0",
+                "isPinned": false
+              },
+              {
+                "id": "clip-1",
+                "timestamp": 999,
+                "type": "text",
+                "preview": "content 1",
+                "isPinned": true
+              },
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              },
+              {
+                "id": "clip-5",
+                "timestamp": 995,
+                "type": "text",
+                "preview": "content 5",
+                "isPinned": false,
+                "slot": 1
+              },
+              {
+                "id": "clip-6",
+                "timestamp": 994,
+                "type": "text",
+                "preview": "content 6",
+                "isPinned": false
+              },
+              {
+                "id": "clip-7",
+                "timestamp": 993,
+                "type": "text",
+                "preview": "content 7",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "color",
+            "label": "Colori",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          },
+          {
+            "key": "custom:Hidden",
+            "label": "Hidden",
+            "entries": [
+              {
+                "id": "clip-3",
+                "timestamp": 997,
+                "type": "text",
+                "preview": "content 3",
+                "isPinned": false
+              }
+            ]
+          },
+          {
+            "key": "custom:Named",
+            "label": "Named",
+            "entries": [
+              {
+                "id": "clip-4",
+                "timestamp": 996,
+                "type": "text",
+                "preview": "#abc",
+                "isPinned": false,
+                "customCategory": "Named"
+              }
+            ]
+          }
+        ],
+        "slots": [
+          {
+            "slot": 1,
+            "item": {
+              "id": "clip-5",
+              "timestamp": 995,
+              "type": "text",
+              "preview": "content 5",
+              "isPinned": false,
+              "slot": 1
+            }
+          },
+          {
+            "slot": 2,
+            "item": {
+              "id": "clip-2",
+              "timestamp": 998,
+              "type": "code",
+              "preview": "content 2",
+              "isPinned": false,
+              "language": "rust",
+              "slot": 2
+            }
+          }
+        ],
+        "selectedId": "clip-0"
+      }
+    }
+  ]
+}

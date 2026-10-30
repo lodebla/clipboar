@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Added the Rust desktop data-core workspace for contracts/validation, profile cryptography, durable history/settings, and desktop link/pairing/sync, while retaining Electron as the runtime during migration.
+- Added production-TypeScript golden fixture generators, bidirectional profile and key-handoff interoperability tests, native-host relay integration, and matched history/query/capture benchmarks.
+
+### Changed
+
+- Optimized the Rust desktop store without changing persisted bytes or durability: validated retention caching, shared/incremental search documents, streamed and overlapped generation writes, and cached trigram top-k queries reduce the matched 10,500-item profile's capture median to 376.82 ms and warm query median to 0.335 ms (TypeScript: 3,933.72 ms and 13.073 ms). The README records each measured stage.
+
+### Fixed
+
+- Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
+- Bound each desktop-link connection to four admitted requests and four queued output frames, backpressuring requests and closing stalled broadcast consumers.
+- Batch desktop sync pulls by serialized response bytes, preserving operation order and returning `RESPONSE_TOO_LARGE` for an operation that cannot fit alone.
+- Hold the native host's shared mailbox admission lock across locked-push quota checks and durable publication, using the same lock order as encryption migration.
+- Retire a completed mailbox drain before waking receipt waiters, so an immediate retry starts fresh instead of reusing the previous drain result.
+- Preserve payloads and thumbnails staged and then deleted or cleared within one transaction, so the resulting undo tombstones can restore them.
+
 ## [0.12.1] - 2026-10-29
 
 ### Changed

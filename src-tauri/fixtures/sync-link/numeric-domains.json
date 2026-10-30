@@ -1,0 +1,94 @@
+[
+  {
+    "operation": {
+      "schemaVersion": 1,
+      "operationId": "operation-fixture",
+      "actorId": "browser-fixture",
+      "clock": {
+        "wallTime": 42.5,
+        "counter": 0,
+        "actorId": "browser-fixture"
+      },
+      "kind": "clip-upsert",
+      "targetId": "fixture-clip",
+      "encryptedBody": {
+        "mode": "none",
+        "body": {
+          "item": {
+            "id": "fixture-clip",
+            "type": "text",
+            "content": "Fixture è 😀",
+            "timestamp": 42.5,
+            "isPinned": false,
+            "source": "extension"
+          }
+        }
+      }
+    },
+    "operationAccepted": true,
+    "ack": {
+      "protocolVersion": 1,
+      "id": "ack-domain-01",
+      "type": "ACK",
+      "ack": {
+        "actorId": "browser-fixture",
+        "vector": {
+          "browser-fixture": {
+            "wallTime": 42.5,
+            "counter": 0
+          }
+        },
+        "operationIds": [
+          "operation-fixture"
+        ]
+      }
+    },
+    "ackAccepted": false
+  },
+  {
+    "operation": {
+      "schemaVersion": 1,
+      "operationId": "operation-fixture",
+      "actorId": "browser-fixture",
+      "clock": {
+        "wallTime": 42,
+        "counter": 0,
+        "actorId": "browser-fixture"
+      },
+      "kind": "clip-upsert",
+      "targetId": "fixture-clip",
+      "encryptedBody": {
+        "mode": "none",
+        "body": {
+          "item": {
+            "id": "fixture-clip",
+            "type": "text",
+            "content": "Fixture è 😀",
+            "timestamp": 42.5,
+            "isPinned": false,
+            "source": "extension"
+          }
+        }
+      }
+    },
+    "operationAccepted": true,
+    "ack": {
+      "protocolVersion": 1,
+      "id": "ack-domain-01",
+      "type": "ACK",
+      "ack": {
+        "actorId": "browser-fixture",
+        "vector": {
+          "browser-fixture": {
+            "wallTime": 42,
+            "counter": 0
+          }
+        },
+        "operationIds": [
+          "operation-fixture"
+        ]
+      }
+    },
+    "ackAccepted": true
+  }
+]

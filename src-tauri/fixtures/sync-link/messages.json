@@ -1,0 +1,145 @@
+[
+  {
+    "input": {
+      "link": 1,
+      "type": "challenge",
+      "nonce": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "auth",
+      "clientNonce": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+      "proof": "zPH8q3hpNQVYRgCfrn8TPKJ_TJImLv5wkdhFPyTLC04"
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "ready",
+      "proof": "D1fVwpgJlL0etxiJYCscaYY7G90yezyWWDj2OCx_LwE",
+      "profileMode": "plain"
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "request",
+      "requestId": "request-0001",
+      "deadline": 1000001,
+      "message": {
+        "protocolVersion": 1,
+        "id": "pull-000001",
+        "type": "PULL_OPERATIONS",
+        "since": {},
+        "limit": 1
+      }
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "response",
+      "requestId": "request-0001",
+      "message": null
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "event",
+      "message": {
+        "arbitrary": "é😀\ud800﷐"
+      }
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "request",
+      "requestId": "request-0001",
+      "deadline": -1,
+      "message": {
+        "protocolVersion": 1,
+        "id": "pull-000001",
+        "type": "PULL_OPERATIONS",
+        "since": {},
+        "limit": 1
+      }
+    },
+    "valid": true
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "request",
+      "requestId": "request-0001",
+      "deadline": 1.5,
+      "message": {
+        "protocolVersion": 1,
+        "id": "pull-000001",
+        "type": "PULL_OPERATIONS",
+        "since": {},
+        "limit": 1
+      }
+    },
+    "valid": false
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "request",
+      "requestId": "request-0001",
+      "deadline": 9007199254740992,
+      "message": {
+        "protocolVersion": 1,
+        "id": "pull-000001",
+        "type": "PULL_OPERATIONS",
+        "since": {},
+        "limit": 1
+      }
+    },
+    "valid": false
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "request",
+      "requestId": "request-0001",
+      "deadline": 1000001,
+      "message": {
+        "protocolVersion": 1,
+        "id": "pull-000001",
+        "type": "PULL_OPERATIONS",
+        "since": {},
+        "limit": 1
+      },
+      "extra": true
+    },
+    "valid": false
+  },
+  {
+    "input": {
+      "link": 1,
+      "type": "auth",
+      "clientNonce": "bad",
+      "proof": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+    },
+    "valid": false
+  },
+  {
+    "input": {
+      "link": 2,
+      "type": "event",
+      "message": null
+    },
+    "valid": false
+  }
+]

@@ -1,7 +1,7 @@
 use crate::endpoint::Descriptor;
 use crate::protocol::{encode_base64, new_id};
 use aes_gcm::{
-    Aes256Gcm, KeyInit, Nonce,
+    Aes256Gcm, KeyInit,
     aead::{Aead, Payload},
 };
 use hkdf::Hkdf;
@@ -127,7 +127,7 @@ pub fn seal_record(
     crate::json::feed_utf8(profile, |bytes| aad.extend_from_slice(bytes));
     let ciphertext = cipher
         .encrypt(
-            Nonce::from_slice(&nonce),
+            (&nonce).into(),
             Payload {
                 msg: plaintext,
                 aad: &aad,
@@ -307,6 +307,15 @@ fn admission_lock(mailbox: &Path) -> Result<AdmissionLock, MailboxError> {
             Err(e) => return Err(e.into()),
         }
     }
+}
+
+/// Shares the host's exact admission lock with desktop mailbox migrations.
+pub fn with_admission_lock<T>(
+    mailbox: &Path,
+    work: impl FnOnce() -> Result<T, MailboxError>,
+) -> Result<T, MailboxError> {
+    let _guard = admission_lock(mailbox)?;
+    work()
 }
 
 pub fn write_operations(descriptor: &Descriptor, operations: &[Value]) -> Result<(), MailboxError> {
