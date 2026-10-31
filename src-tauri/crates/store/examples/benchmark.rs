@@ -1,4 +1,15 @@
-//! Run after `npm exec tsx -- scripts/rust-fixtures/benchmark.ts --prepare <root>`.
+//! Run after `npm exec tsx -- scripts/rust-fixtures/benchmark.ts --prepare <root>`, or prepare an
+//! equivalent root without Node using the Rust seeder. It writes the TypeScript script's item mix
+//! (10,000 text clips, every third containing "benchmark needle" and every 101st pinned, plus 500
+//! image clips) as a plain profile in `<root>/profile`:
+//!
+//! ```text
+//! cargo run --release -p desktop-e2e-tools --bin seed-profile -- --print-example 3 > benchmark-spec.json
+//! cargo run --release -p desktop-e2e-tools --bin seed-profile -- --user-data <root> --spec benchmark-spec.json --verbose
+//! ```
+//!
+//! The seeded image clips are 1x1 PNG bodies padded to about 28 KB (the script writes 96x96 noise
+//! PNGs), so compare timings only between roots prepared the same way.
 use desktop_contracts::{
     ports::{Clock, HistoryStore, IdSource},
     *,
