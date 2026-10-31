@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ocr-runtime",
+  "description": "The hidden OCR window: its completion command and nothing else (no events, no window or plugin permissions, no renderer channels).",
+  "local": true,
+  "windows": ["ocr-runtime"],
+  "permissions": [
+    "allow-ocr-complete"
+  ]
+}

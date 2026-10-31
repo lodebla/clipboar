@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "armory",
+  "description": "The quick armory overlay: the renderer channels of SURFACE_IPC for the armory and event listening. Nothing else.",
+  "local": true,
+  "windows": ["armory"],
+  "permissions": [
+    "allow-history-get-link-preview",
+    "allow-history-get-thumbnail",
+    "allow-history-get-app-icon",
+    "allow-history-get-file-availability",
+    "allow-history-get-armory-session",
+    "allow-settings-get-shared",
+    "allow-paste-execute",
+    "allow-overlay-hide-armory",
+    "allow-overlay-get-state",
+    "allow-sync-get-status",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

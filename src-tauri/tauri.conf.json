@@ -9,7 +9,12 @@
   },
   "app": {
     "withGlobalTauri": false,
-    "windows": []
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "capabilities": ["tooltip", "armory", "settings", "profile-setup", "ocr-runtime"]
+    }
   },
   "bundle": {
     "active": true,
