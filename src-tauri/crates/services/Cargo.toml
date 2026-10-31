@@ -23,6 +23,7 @@ desktop-crypto = { path = "../crypto" }
 desktop-platform = { path = "../platform" }
 desktop-store = { path = "../store" }
 desktop-sync = { path = "../sync" }
+indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -33,6 +34,7 @@ uuid.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
