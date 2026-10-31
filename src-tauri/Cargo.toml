@@ -32,6 +32,8 @@ e2e = ["desktop-services/e2e", "desktop-platform/e2e"]
 tauri-build = "2.7"
 
 [dependencies]
+async-trait.workspace = true
+base64.workspace = true
 clipboard-manager-host.workspace = true
 desktop-contracts = { path = "crates/contracts" }
 desktop-platform = { path = "crates/platform" }
@@ -45,6 +47,20 @@ tauri-plugin-dialog = "2.8"
 tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-single-instance = "2.5"
 tokio.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Layered-window alpha, ShellExecuteExW and COM for opening links; windows-registry is the safe
+# Run-key API behind launch-at-login (no autostart plugin: exact value name and quoting).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-registry = "0.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# GTK window opacity; the same gtk-rs version tauri's GTK window type comes from.
+gtk = "0.18"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tauri = { version = "2.12", features = ["test"] }
 
 [lints.rust]
 unsafe_code = "deny"
