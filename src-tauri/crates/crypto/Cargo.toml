@@ -12,7 +12,6 @@ clipboard-manager-host.workspace = true
 desktop-contracts = { path = "../contracts" }
 hkdf.workspace = true
 hmac.workspace = true
-native-dpapi.workspace = true
 p256.workspace = true
 pbkdf2.workspace = true
 rand.workspace = true

@@ -1064,9 +1064,9 @@ app.whenReady().then(() => {
       [
         "test",
         "-p",
-        "desktop-crypto",
+        "desktop-platform",
         "--test",
-        "mailbox_and_safestorage",
+        "windows_key_store",
         "--",
         "--ignored",
       ],

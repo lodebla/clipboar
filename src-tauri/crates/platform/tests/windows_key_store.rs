@@ -48,6 +48,7 @@ struct FixtureDpapi {
     fail_protect: AtomicBool,
     fail_unprotect: AtomicBool,
     protected: AtomicUsize,
+    unprotected: AtomicUsize,
 }
 impl Dpapi for FixtureDpapi {
     fn available(&self) -> bool {
@@ -66,6 +67,7 @@ impl Dpapi for FixtureDpapi {
     }
 
     fn unprotect(&self, value: &[u8]) -> DesktopResult<Vec<u8>> {
+        self.unprotected.fetch_add(1, Ordering::SeqCst);
         if self.fail_unprotect.load(Ordering::SeqCst) {
             return Err(secret_error());
         }
@@ -397,6 +399,9 @@ fn existing_missing_or_corrupt_local_state_is_never_created_or_replaced() {
         );
     }
     assert_eq!(dpapi.protected.load(Ordering::SeqCst), 0);
+    // Moved from the removed desktop-crypto unwrap test: DPAPI is only asked to
+    // unprotect a key that Local State holds as a well-formed `DPAPI`-prefixed value.
+    assert_eq!(dpapi.unprotected.load(Ordering::SeqCst), 0);
 }
 
 #[test]
