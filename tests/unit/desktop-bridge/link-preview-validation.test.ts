@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseLinkPreviewRequest,
   parseLinkPreviewResponse,
-} from "../../../src-electron/ipc/validate";
+} from "../../../src/desktop-bridge/validation";
 import { LINK_PREVIEW_LIMITS } from "../../../src/shared/link-preview";
 
 describe("link preview IPC validation", () => {

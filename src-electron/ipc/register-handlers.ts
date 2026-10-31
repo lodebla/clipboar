@@ -3,8 +3,8 @@ import type { IpcMainInvokeEvent } from "electron";
 import {
   DESKTOP_IPC_CHANNELS,
   DESKTOP_IPC_EVENTS,
-} from "./channels";
-import type { DesktopIpcChannel } from "./channels";
+} from "../../src/desktop-bridge/channels";
+import type { DesktopIpcChannel } from "../../src/desktop-bridge/channels";
 import type {
   DesktopSurfaceSettings,
   SharedSettings,
@@ -106,7 +106,7 @@ import {
   parseOnboardingCompleteRequest,
   type OnboardingStateResponse,
   type DesktopSettingsPatch,
-} from "./validate";
+} from "../../src/desktop-bridge/validation";
 
 /**
  * Typed controller contracts served behind the desktop IPC bridge. The IPC

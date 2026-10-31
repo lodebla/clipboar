@@ -1,14 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { DESKTOP_IPC_CHANNELS } from "../../src-electron/ipc/channels";
+import { DESKTOP_IPC_CHANNELS } from "../../src/desktop-bridge/channels";
 import { registerDesktopIpcHandlers } from "../../src-electron/ipc/register-handlers";
 import {
   MAX_HISTORY_TRANSFER_CHARS,
   MAX_IPC_REQUEST_CHARS,
   MAX_OPAQUE_ID_CHARS,
   parseDesktopSettingsPatch,
-} from "../../src-electron/ipc/validate";
+} from "../../src/desktop-bridge/validation";
 import { surfaceMayInvoke } from "../../src-electron/runtime/app-runtime";
 import { MAX_DERIVED_IMAGE_CHARS } from "../../src/shared/derived-image";
 

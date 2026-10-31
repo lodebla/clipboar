@@ -17,7 +17,7 @@ import {
   createOverlayLeaseCoordinator,
   type OverlayLeaseCoordinator,
 } from "./overlay-lease-coordinator";
-import { PASTE_DIAGNOSTIC } from "./paste-diagnostics";
+import { PASTE_DIAGNOSTIC } from "../../src/shared/paste-diagnostics";
 import {
   createPasteTransactionService,
   type PasteClipboardPort,

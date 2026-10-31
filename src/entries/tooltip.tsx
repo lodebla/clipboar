@@ -1,7 +1,10 @@
+import { installDesktopBridge } from "../desktop-bridge/install";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { mountDesktopTooltip } from "../../src-electron/renderer/tooltip-entry";
+import { mountDesktopTooltip } from "../desktop/tooltip-entry";
 import "../css/app.css";
+
+installDesktopBridge();
 
 function TooltipEntry() {
   const host = useRef<HTMLDivElement>(null);

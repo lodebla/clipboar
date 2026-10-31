@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
-import { DesktopTooltipShell } from "../../../src-electron/renderer/DesktopTooltipShell";
+import { DesktopTooltipShell } from "../../../src/desktop/DesktopTooltipShell";
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSurfaceSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
 import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 import type { OverlayState } from "../../../src/shared/desktop-overlay";

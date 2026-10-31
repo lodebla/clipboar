@@ -80,12 +80,12 @@ import {
   parseOnboardingCompleteRequest,
   requireValid,
   IpcPayloadError,
-} from './ipc/validate';
+} from '../src/desktop-bridge/validation';
 import {
   DESKTOP_IPC_CHANNELS as CHANNELS,
   DESKTOP_IPC_EVENTS as EVENTS,
   SETUP_IPC_CHANNELS as SETUP,
-} from './ipc/channels';
+} from '../src/desktop-bridge/channels';
 
 /**
  * Narrow preload bridge.

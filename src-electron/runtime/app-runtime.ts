@@ -25,8 +25,8 @@ import {
 } from "electron";
 import { createDesktopLinkPreviewService } from "../link-preview/link-preview-service";
 import { createAppIconService, getFileIconWithWindowsPathFallback } from "../app-icons/app-icon-service";
-import type { DesktopIpcChannel, DesktopIpcEvent } from "../ipc/channels";
-import { DESKTOP_IPC_CHANNELS, DESKTOP_IPC_EVENTS } from "../ipc/channels";
+import type { DesktopIpcChannel, DesktopIpcEvent } from "../../src/desktop-bridge/channels";
+import { DESKTOP_IPC_CHANNELS, DESKTOP_IPC_EVENTS } from "../../src/desktop-bridge/channels";
 import {
   registerDesktopIpcHandlers,
   type DesktopCryptoController,
@@ -49,7 +49,7 @@ import {
   parseSettingsInvalidatedEvent,
   parseSyncStatusChangedEvent,
   parsePairingChangedEvent,
-} from "../ipc/validate";
+} from "../../src/desktop-bridge/validation";
 import {
   createTooltipWindowController,
   DEFAULT_TOOLTIP_SIZE,
@@ -2327,8 +2327,8 @@ const C = DESKTOP_IPC_CHANNELS;
 /**
  * Exactly the channels each surface's renderer calls (IPC sender
  * authorization, least privilege). Kept in lockstep with the renderer
- * clients: DesktopTooltipShell / electron-surface-client (Tooltip),
- * electron-armory-client / armory-entry (Armory), DesktopSettingsPage (Settings).
+ * clients: DesktopTooltipShell / desktop-surface-client (Tooltip),
+ * desktop-armory-client / armory-entry (Armory), DesktopSettingsPage (Settings).
  */
 const SURFACE_IPC: Record<IpcSurface, ReadonlySet<DesktopIpcChannel>> = {
   tooltip: new Set<DesktopIpcChannel>([

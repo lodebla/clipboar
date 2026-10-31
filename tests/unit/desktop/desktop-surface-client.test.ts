@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createElectronSurfaceClient } from "../../../src-electron/renderer/electron-surface-client";
+import { createDesktopSurfaceClient } from "../../../src/desktop/desktop-surface-client";
 import type { SurfaceInvalidation } from "../../../src/shared/surface-client";
 import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 
@@ -65,9 +65,9 @@ function createFakeApi() {
   };
 }
 
-describe("createElectronSurfaceClient", () => {
+describe("createDesktopSurfaceClient", () => {
   it("exposes only the SurfaceClient port, never the wider desktop bridge", () => {
-    const client = createElectronSurfaceClient(createFakeApi().desktop);
+    const client = createDesktopSurfaceClient(createFakeApi().desktop);
 
     expect(Object.keys(client).sort()).toEqual(
       [
@@ -98,23 +98,23 @@ describe("createElectronSurfaceClient", () => {
   it("exposes native drag only on supported desktop platforms", async () => {
     const fake = createFakeApi();
     const startImageDrag = vi.fn(async (_id: string) => undefined);
-    const supported = createElectronSurfaceClient({ ...fake.desktop, imageDragSupported: true, startImageDrag });
+    const supported = createDesktopSurfaceClient({ ...fake.desktop, imageDragSupported: true, startImageDrag });
     await supported.startImageDrag!("image-1");
     expect(startImageDrag).toHaveBeenCalledWith("image-1");
-    const unsupported = createElectronSurfaceClient({ ...fake.desktop, imageDragSupported: false, startImageDrag });
+    const unsupported = createDesktopSurfaceClient({ ...fake.desktop, imageDragSupported: false, startImageDrag });
     expect(unsupported.startImageDrag).toBeUndefined();
   });
 
   it("propagates desktop bridge rejections to the surface", async () => {
     const fake = createFakeApi();
     fake.api.deleteItems.mockRejectedValueOnce(new Error("INVALID_IPC_PAYLOAD"));
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
 
     await expect(client.deleteItems(["clip-1"])).rejects.toThrow("INVALID_IPC_PAYLOAD");
   });
   it("forwards link preview requests through the narrow desktop API", async () => {
     const fake = createFakeApi();
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
 
     await expect(client.getLinkPreview!("clip-1")).resolves.toBeNull();
     expect(fake.api.getLinkPreview).toHaveBeenCalledWith("clip-1");
@@ -122,7 +122,7 @@ describe("createElectronSurfaceClient", () => {
 
   it("forwards preview opening and restoration and propagates failures", async () => {
     const fake = createFakeApi();
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
     await client.setPreviewOpen!(true);
     await client.setPreviewOpen!(false);
     expect(fake.api.setPreviewOpen.mock.calls).toEqual([[true], [false]]);
@@ -130,13 +130,13 @@ describe("createElectronSurfaceClient", () => {
     await expect(client.setPreviewOpen!(true)).rejects.toThrow("preview failed");
   });
 
-  it("normalizes Electron-wrapped snippet tag conflicts to the shared conflict error", async () => {
+  it("normalizes a backend snippet tag conflict to the shared conflict error", async () => {
     const fake = createFakeApi();
     fake.api.setSnippetTag.mockRejectedValueOnce(
-      new Error("Error invoking remote method 'history:set-snippet-tag': Error: SNIPPET_TAG_CONFLICT"),
+      new Error("SNIPPET_TAG_CONFLICT: SNIPPET_TAG_CONFLICT"),
     );
-    fake.api.setSnippetTag.mockRejectedValueOnce(new Error("INVALID_IPC_PAYLOAD"));
-    const client = createElectronSurfaceClient(fake.desktop);
+    fake.api.setSnippetTag.mockRejectedValueOnce(new Error("INVALID_IPC_PAYLOAD: Invalid IPC payload"));
+    const client = createDesktopSurfaceClient(fake.desktop);
 
     await expect(client.setSnippetTag("clip-1", "firma")).rejects.toThrow(/^SNIPPET_TAG_CONFLICT$/);
     await expect(client.setSnippetTag("clip-1", "firma")).rejects.toThrow("INVALID_IPC_PAYLOAD");
@@ -145,17 +145,16 @@ describe("createElectronSurfaceClient", () => {
   it("unwraps a snippet conflict raised by Undo", async () => {
     const fake = createFakeApi();
     fake.api.restoreDelete.mockRejectedValueOnce(
-      new Error("Error invoking remote method 'history:restore-delete': SnippetTagConflictError: SNIPPET_TAG_CONFLICT"),
+      new Error("SNIPPET_TAG_CONFLICT: tag firma is already assigned"),
     );
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
 
     await expect(client.restoreDelete("undo-1")).rejects.toThrow(/^SNIPPET_TAG_CONFLICT$/);
   });
 
-
   it.each(EVENT_BINDINGS)("delivers %s events as surface invalidations", (method, event) => {
     const fake = createFakeApi();
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
     const listener = vi.fn();
 
     client.subscribe(listener);
@@ -167,7 +166,7 @@ describe("createElectronSurfaceClient", () => {
 
   it("removes every desktop listener exactly once on unsubscribe", () => {
     const fake = createFakeApi();
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
     const listener = vi.fn();
 
     const unsubscribe = client.subscribe(listener);
@@ -183,7 +182,7 @@ describe("createElectronSurfaceClient", () => {
 
   it("keeps independent subscriptions isolated", () => {
     const fake = createFakeApi();
-    const client = createElectronSurfaceClient(fake.desktop);
+    const client = createDesktopSurfaceClient(fake.desktop);
     const first = vi.fn();
     const second = vi.fn();
 

@@ -1,10 +1,10 @@
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DesktopArmoryShell } from "../../../src-electron/renderer/armory-entry";
-import { parseQuickArmorySessionResponse } from "../../../src-electron/ipc/validate";
+import { DesktopArmoryShell } from "../../../src/desktop/armory-entry";
+import { parseQuickArmorySessionResponse } from "../../../src/desktop-bridge/validation";
 import { buildQuickArmorySession } from "../../../src/shared/quick-armory";
-import { createElectronArmoryClient } from "../../../src-electron/renderer/electron-armory-client";
+import { createDesktopArmoryClient } from "../../../src/desktop/desktop-armory-client";
 import type { QuickArmoryEntry, QuickArmorySession } from "../../../src/shared/quick-armory";
 import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 import type { SharedSettings } from "../../../src/shared/desktop-settings";
@@ -84,8 +84,8 @@ describe("desktop Armory category, media and sync feedback", () => {
       getOverlayState: async () => ({ surface: "quick-armory", visible: true, target: null, pasteWarmup: null }),
       onOverlayStateChanged: () => vi.fn(), hideArmory: vi.fn(), paste: vi.fn(),
     };
-    // The fake implements only preload methods exercised by this shell.
-    const client = createElectronArmoryClient(desktop as unknown as ClipboardDesktopApi);
+    // The fake implements only the desktop bridge methods exercised by this shell.
+    const client = createDesktopArmoryClient(desktop as unknown as ClipboardDesktopApi);
     render(h(DesktopArmoryShell, { client, getSettings: async () => armorySettings() }), container);
     await flush(); await flush(); await flush();
     expect(desktop.getThumbnail).toHaveBeenCalledWith("file");
@@ -111,7 +111,7 @@ describe("desktop Armory category, media and sync feedback", () => {
       onOverlayStateChanged: vi.fn().mockReturnValue(vi.fn()),
       hideArmory: vi.fn(), paste: vi.fn(),
     };
-    const client = createElectronArmoryClient(desktop as unknown as ClipboardDesktopApi);
+    const client = createDesktopArmoryClient(desktop as unknown as ClipboardDesktopApi);
     render(h(DesktopArmoryShell, { client, getSettings: async () => armorySettings({ linkPreviews: true }) }), container);
     await flush();
     await flush();
@@ -221,7 +221,7 @@ describe("desktop Armory category, media and sync feedback", () => {
       hideArmory: vi.fn(),
       paste: vi.fn(),
     };
-    const client = createElectronArmoryClient(desktop as unknown as ClipboardDesktopApi);
+    const client = createDesktopArmoryClient(desktop as unknown as ClipboardDesktopApi);
     render(h(DesktopArmoryShell, { client, getSettings: async () => armorySettings() }), container);
     await flush(); await flush(); await flush();
     expect(desktop.getAppIcon).toHaveBeenCalledWith(sourceApp.executable);
@@ -244,7 +244,7 @@ describe("desktop Armory category, media and sync feedback", () => {
         return vi.fn();
       }),
     };
-    const client = createElectronArmoryClient(desktop as unknown as ClipboardDesktopApi);
+    const client = createDesktopArmoryClient(desktop as unknown as ClipboardDesktopApi);
     const changed = vi.fn();
     const unsubscribe = client.onSessionChanged(changed);
     const first = client.getLinkPreview("link");

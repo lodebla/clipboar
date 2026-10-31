@@ -1,5 +1,5 @@
-import { QUICK_PASTE_SHORTCUT_ACTIONS } from "../../src/shared/quick-paste";
-import { isDerivedImageDataUrl } from "../../src/shared/derived-image";
+import { QUICK_PASTE_SHORTCUT_ACTIONS } from "../shared/quick-paste";
+import { isDerivedImageDataUrl } from "../shared/derived-image";
 import {
   CLIP_FIELD_LIMITS,
   hasValidClipFeatureFields,
@@ -12,24 +12,24 @@ import {
   isSourceApp,
   normalizeArmoryHistoryLimit,
   normalizeSnippetTag,
-} from "../../src/shared/data-contracts";
-import { isThemeName } from "../../src/themes";
+} from "../shared/data-contracts";
+import { isThemeName } from "../themes";
 import {
   normalizeIgnoredApps,
   type DesktopSurfaceSettings,
   type SharedSettings,
-} from "../../src/shared/desktop-settings";
-import type { ClipboardItem } from "../../src/shared/types";
-import type { HistoryPage, HistoryQuery } from "../../src/shared/history-query";
+} from "../shared/desktop-settings";
+import type { ClipboardItem } from "../shared/types";
+import type { HistoryPage, HistoryQuery } from "../shared/history-query";
 import type {
   HistoryCatalogEntry,
   HistoryMutation,
   HistoryPayload,
   HistoryThumbnail,
-} from "../../src/shared/history-repository";
+} from "../shared/history-repository";
 import {
   parseCategoryRule,
-} from "../../src/shared/category-rule";
+} from "../shared/category-rule";
 import {
   parseDesktopRectangle,
   parsePasteResult,
@@ -37,46 +37,46 @@ import {
   type CopyItemsRequest,
   type PasteResult,
   type PasteExecuteRequest,
-} from "../../src/shared/paste-contracts";
+} from "../shared/paste-contracts";
 import {
   isArmoryMode,
   type QuickArmorySession,
   type QuickSlotView,
-} from "../../src/shared/quick-armory";
-import { isQuickSlotNumber, type QuickSlotNumber } from "../../src/shared/quick-slots";
-import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
-import type { DesktopPairingState } from "../../src/shared/pairing-contracts";
+} from "../shared/quick-armory";
+import { isQuickSlotNumber, type QuickSlotNumber } from "../shared/quick-slots";
+import type { SurfaceSyncStatus } from "../shared/surface-client";
+import type { DesktopPairingState } from "../shared/pairing-contracts";
 import {
   isOverlaySurface,
   parseOverlayState,
   type OverlayState,
   type OverlaySurface,
-} from "../../src/shared/desktop-overlay";
+} from "../shared/desktop-overlay";
 import {
   LINK_PREVIEW_LIMITS,
   parsePreviewableUrl,
   type LinkPreview,
-} from "../../src/shared/link-preview";
+} from "../shared/link-preview";
 
-import type { CryptoActionError } from "../../src/shared/passphrase-policy";
+import type { CryptoActionError } from "../shared/passphrase-policy";
 /**
  * Fail-closed payload validation for the desktop IPC bridge.
  *
- * Every renderer request, every controller response, and every main-to-renderer
+ * Every renderer request, every command reply, and every backend-to-renderer
  * event passes through one of these validators. A validator returns the
  * normalized value, or `null` when the payload does not exactly match the
  * frozen contract; callers translate `null` into the typed
  * INVALID_IPC_PAYLOAD rejection. Unknown fields never ride along.
  *
- * This module is intentionally pure (no Electron or Node imports) so the
- * preload and the main process share byte-identical validation.
+ * This module is intentionally pure (no Tauri, DOM or Node imports) so the
+ * bridge validates with the same rules the native trust boundary enforces.
  */
 export const INVALID_IPC_PAYLOAD_CODE = "INVALID_IPC_PAYLOAD";
 
 export class IpcPayloadError extends Error {
   readonly code = INVALID_IPC_PAYLOAD_CODE;
 
-  constructor(message = "Invalid IPC payload") {
+  constructor(message = `${INVALID_IPC_PAYLOAD_CODE}: Invalid IPC payload`) {
     super(message);
     this.name = "IpcPayloadError";
   }
@@ -164,7 +164,7 @@ function isEnum<T extends string>(value: unknown, values: readonly T[]): value i
 
 /**
  * Rejects records with unexpected keys. Optional keys may be absent but never
- * carry `undefined` explicitly — structured clone drops them silently, so an
+ * carry `undefined` explicitly — JSON serialization drops them silently, so an
  * explicit `undefined` is treated as an unknown-field attempt.
  */
 function hasExactKeys(
@@ -502,8 +502,8 @@ export function parseHistoryQueryRequest(payload: unknown): HistoryQuery | null 
     },
     offset: payload.offset,
     limit: payload.limit,
-    // Omit rather than carry `undefined`: structured clone preserves the key,
-    // and the main-side validator rejects explicit `undefined` members.
+    // Omit rather than carry `undefined`: the request validators reject
+    // explicit `undefined` members.
     ...(payload.expectedRevision !== undefined
       ? { expectedRevision: payload.expectedRevision }
       : {}),
@@ -1353,8 +1353,8 @@ export function parseSyncStatusResponse(payload: unknown): SurfaceSyncStatus | n
 }
 
 /**
- * Main-to-renderer invalidation validators. The main process validates before
- * broadcasting and the preload validates before delivering, so a corrupted or
+ * Backend-to-renderer invalidation validators. The backend validates before
+ * emitting and the bridge validates before delivering, so a corrupted or
  * hostile event payload can never reach a renderer listener.
  */
 function parseEventType(
@@ -1425,7 +1425,7 @@ export function parsePairingChangedEvent(payload: unknown): { type: "pairing-cha
   return parseEventType(payload, "pairing-changed", []) ? { type: "pairing-changed" } : null;
 }
 
-/** Phase A profile choice; the recovery key itself never leaves the main process. */
+/** Phase A profile choice; the recovery key itself never leaves the native process. */
 export interface ProfileChoiceRequest {
   mode: "plain" | "encrypted";
   passphrase?: string;

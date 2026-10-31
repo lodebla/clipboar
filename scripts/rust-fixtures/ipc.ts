@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import * as validators from "../../src-electron/ipc/validate";
+import * as validators from "../../src/desktop-bridge/validation";
 import {
   DESKTOP_IPC_CHANNELS,
   SETUP_IPC_CHANNELS,
-} from "../../src-electron/ipc/channels";
+} from "../../src/desktop-bridge/channels";
 import {
   createDefaultDesktopSettings,
   splitUserSettings,

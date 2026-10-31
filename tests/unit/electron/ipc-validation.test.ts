@@ -5,7 +5,7 @@ import type { PasteExecuteRequest } from "../../../src/shared/paste-contracts";
 import {
   DESKTOP_IPC_CHANNELS as CHANNELS,
   DESKTOP_IPC_EVENTS as EVENTS,
-} from "../../../src-electron/ipc/channels";
+} from "../../../src/desktop-bridge/channels";
 import { registerDesktopIpcHandlers } from "../../../src-electron/ipc/register-handlers";
 import {
   parseDesktopSettingsPatch,
@@ -18,7 +18,7 @@ import {
   parseCryptoActionResponse,
   parseOverlayStateResponse,
   parseOverlayStateChangedEvent,
-} from "../../../src-electron/ipc/validate";
+} from "../../../src/desktop-bridge/validation";
 
 /**
  * Task 4 acceptance coverage for the main-process side of the typed IPC

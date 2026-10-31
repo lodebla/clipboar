@@ -5,9 +5,9 @@ import type {
   ArmoryPlacement,
   DesktopSurfaceSettings,
   SharedSettings,
-} from "../../src/shared/desktop-settings";
-import type { ArmoryMode } from "../../src/shared/quick-armory";
-import { THEME_NAMES, themes } from "../../src/themes";
+} from "../shared/desktop-settings";
+import type { ArmoryMode } from "../shared/quick-armory";
+import { THEME_NAMES, themes } from "../themes";
 import { Select, type SelectOption } from "../../src-bex/ui/Select";
 import {
   SegmentedControl,

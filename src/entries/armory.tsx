@@ -1,7 +1,10 @@
+import { installDesktopBridge } from "../desktop-bridge/install";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { mountDesktopArmory } from "../../src-electron/renderer/armory-entry";
+import { mountDesktopArmory } from "../desktop/armory-entry";
 import "../css/app.css";
+
+installDesktopBridge();
 
 function ArmoryEntry() {
   const host = useRef<HTMLDivElement>(null);

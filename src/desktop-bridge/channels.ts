@@ -1,12 +1,13 @@
 /**
  * Frozen desktop IPC surface.
  *
- * REQUEST channels are `ipcMain.handle` invoke endpoints; every renderer call
- * is validated before a controller is touched and every controller response is
- * validated before it is handed back to the renderer.
+ * REQUEST channels are the fixed command endpoints of the native backend (each
+ * one maps to a single snake-case Tauri command, `history:query` ->
+ * `history_query`): every renderer call is validated before it is sent and
+ * every reply is validated before it is handed back to the renderer.
  *
- * EVENT channels are main-to-renderer `webContents.send` invalidations;
- * renderers subscribe through the fixed `on*` preload methods only.
+ * EVENT channels are backend-to-renderer invalidations; renderers subscribe
+ * through the fixed `on*` methods of `window.clipboardDesktop` only.
  */
 export const DESKTOP_IPC_CHANNELS = {
   historyQuery: "history:query",
@@ -71,8 +72,8 @@ export const DESKTOP_IPC_CHANNELS = {
 } as const;
 
 /**
- * First-run profile setup (Phase A). Registered only while the
- * setup window is open, before the runtime (and its IPC surface) starts.
+ * First-run profile setup (Phase A). Authorized only while the setup window
+ * is active, before the runtime (and its IPC surface) starts.
  */
 export const SETUP_IPC_CHANNELS = {
   generateRecoveryKey: "setup:generate-recovery-key",
@@ -91,6 +92,9 @@ export const DESKTOP_IPC_EVENTS = {
 
 export type DesktopIpcChannel =
   (typeof DESKTOP_IPC_CHANNELS)[keyof typeof DESKTOP_IPC_CHANNELS];
+
+export type SetupIpcChannel =
+  (typeof SETUP_IPC_CHANNELS)[keyof typeof SETUP_IPC_CHANNELS];
 
 export type DesktopIpcEvent =
   (typeof DESKTOP_IPC_EVENTS)[keyof typeof DESKTOP_IPC_EVENTS];

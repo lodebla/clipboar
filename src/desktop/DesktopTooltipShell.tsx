@@ -13,31 +13,32 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import HistoryPanel from "../../src-bex/history-panel/HistoryPanel";
 import type { HistoryActions } from "../../src-bex/history-panel/actions";
 import type { HistoryViewDensity } from "../../src-bex/tooltip/density";
-import type { HistoryDateDisplay } from "../../src/shared/history-date";
+import type { HistoryDateDisplay } from "../shared/history-date";
 import { generateTooltipCSS } from "../../src-bex/tooltip/styles";
 import type {
   DesktopSurfaceSettings,
   SharedSettings,
-} from "../../src/shared/desktop-settings";
-import type { OverlayState } from "../../src/shared/desktop-overlay";
-import type { PasteResult } from "../../src/shared/paste-contracts";
-import { PASTE_DIAGNOSTIC } from "../paste/paste-diagnostics";
-import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
+} from "../shared/desktop-settings";
+import type { OverlayState } from "../shared/desktop-overlay";
+import type { PasteResult } from "../shared/paste-contracts";
+import { PASTE_DIAGNOSTIC } from "../shared/paste-diagnostics";
+import type { SurfaceSyncStatus } from "../shared/surface-client";
 import type {
   ClipboardDesktopApi,
   CryptoStatusSnapshot,
-} from "../../src/types/desktop-bridge";
-import { DEFAULT_THEME, motionDurationMs, resolveTheme } from "../../src/themes";
-import { createElectronSurfaceClient } from "./electron-surface-client";
+} from "../types/desktop-bridge";
+import { DEFAULT_THEME, motionDurationMs, resolveTheme } from "../themes";
+import { createDesktopSurfaceClient } from "./desktop-surface-client";
 import { QuickSettingsDrawer } from "./QuickSettingsDrawer";
 import desktopOverlayCss from "./desktop-overlay.css?inline";
 
 /**
- * Desktop Tooltip shell. Embeds the shared `HistoryPanel` over the Electron
+ * Desktop Tooltip shell. Embeds the shared `HistoryPanel` over the desktop
  * `SurfaceClient` and adds the desktop-only chrome: captured target, lock,
  * sync, and watcher status, the pin toggle, and the quick-settings drawer.
- * Paste and copy are runtime-owned: the renderer names the item and Electron
- * main resolves the payload, stages it, and injects into the captured target.
+ * Paste and copy are runtime-owned: the renderer names the item and the
+ * native backend resolves the payload, stages it, and injects into the
+ * captured target.
  */
 export interface DesktopTooltipShellProps {
   desktop: ClipboardDesktopApi;
@@ -98,7 +99,7 @@ export function describePasteResult(result: PasteResult): Feedback | null {
 }
 
 export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
-  const client = useMemo(() => createElectronSurfaceClient(desktop), [desktop]);
+  const client = useMemo(() => createDesktopSurfaceClient(desktop), [desktop]);
   const [shared, setShared] = useState<SharedSettings | null>(null);
   const [surface, setSurface] = useState<DesktopSurfaceSettings | null>(null);
   const [crypto, setCrypto] = useState<CryptoStatusSnapshot | null>(null);
@@ -278,9 +279,9 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
     [hide, showFeedback, surface?.tooltipPinned],
   );
 
-  // Runtime-owned actions: the renderer names the item, Electron main resolves
-  // the payload. Every outcome is "handled" because the shell reports its own
-  // feedback (and closes the overlay after a copy).
+  // Runtime-owned actions: the renderer names the item, the native backend
+  // resolves the payload. Every outcome is "handled" because the shell
+  // reports its own feedback (and closes the overlay after a copy).
   const historyActions = useMemo<HistoryActions>(
     () => ({
       paste: async (item) => {

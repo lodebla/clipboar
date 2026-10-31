@@ -1,13 +1,13 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import type { WindowsKeyStore } from "../crypto/windows-key-store";
-import { SETUP_IPC_CHANNELS } from "../ipc/channels";
+import { SETUP_IPC_CHANNELS } from "../../src/desktop-bridge/channels";
 import {
   IpcPayloadError,
   parseEmptyRequest,
   parseProfileChoiceRequest,
   requireValid,
   type ProfileChoiceRequest,
-} from "../ipc/validate";
+} from "../../src/desktop-bridge/validation";
 import {
   createInitialProfile,
   generateRecoveryKey,

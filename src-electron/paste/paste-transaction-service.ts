@@ -9,7 +9,7 @@ import type {
 import type { ClipboardType, FileEntry } from "../../src/shared/types";
 import type { WriteSuppression } from "../clipboard/write-suppression";
 import type { PasteTargetAdapter } from "./adapters/paste-target-adapter";
-import { PASTE_DIAGNOSTIC } from "./paste-diagnostics";
+import { PASTE_DIAGNOSTIC } from "../../src/shared/paste-diagnostics";
 
 type Awaitable<T> = T | Promise<T>;
 type PhysicalClipboardType = "text" | "image";

@@ -8,5 +8,5 @@
     "strict": true,
     "esModuleInterop": true
   },
-  "include": ["**/*.ts", "**/*.tsx", "../../src/types/**/*.d.ts", "../electron-env.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "../types/**/*.d.ts"]
 }

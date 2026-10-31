@@ -1,19 +1,19 @@
-import type { QuickArmorySession } from "../../src/shared/quick-armory";
-import type { PasteResult } from "../../src/shared/paste-contracts";
-import type { OverlayState } from "../../src/shared/desktop-overlay";
-import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
-import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
-import type { SharedSettings } from "../../src/shared/desktop-settings";
-import type { LinkPreview } from "../../src/shared/link-preview";
+import type { QuickArmorySession } from "../shared/quick-armory";
+import type { PasteResult } from "../shared/paste-contracts";
+import type { OverlayState } from "../shared/desktop-overlay";
+import type { ClipboardDesktopApi } from "../types/desktop-bridge";
+import type { SurfaceSyncStatus } from "../shared/surface-client";
+import type { SharedSettings } from "../shared/desktop-settings";
+import type { LinkPreview } from "../shared/link-preview";
 
 /**
  * Desktop Quick Armory port over `window.clipboardDesktop`. The HUD reads a
- * summary-only session; confirmation names the item and Electron main pastes
- * it into the captured target (honouring
+ * summary-only session; confirmation names the item and the native backend
+ * pastes it into the captured target (honouring
  * `armoryRetainConfirmedItemInClipboard`). Navigation never reaches this
  * client, so moving the centred card can never touch the clipboard.
  */
-export interface ElectronArmoryClient {
+export interface DesktopArmoryClient {
   getSession(): Promise<QuickArmorySession>;
   getSharedSettings(): Promise<SharedSettings>;
   getLinkPreview(itemId: string): Promise<LinkPreview | null>;
@@ -34,9 +34,9 @@ export interface ElectronArmoryClient {
   onSyncStatusChanged?(listener: (status: SurfaceSyncStatus) => void): () => void;
 }
 
-export function createElectronArmoryClient(
+export function createDesktopArmoryClient(
   desktop: ClipboardDesktopApi,
-): ElectronArmoryClient {
+): DesktopArmoryClient {
   const pendingThumbnails = new Map<string, Promise<string | null>>();
   const sessionLinkPreviews = new Map<string, Promise<LinkPreview | null>>();
   const clearSessionPreviews = () => sessionLinkPreviews.clear();

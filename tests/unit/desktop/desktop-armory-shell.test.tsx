@@ -4,8 +4,8 @@ import { act } from "preact/test-utils";
 import {
   DesktopArmoryShell,
   describeArmoryResult,
-} from "../../../src-electron/renderer/armory-entry";
-import type { ElectronArmoryClient } from "../../../src-electron/renderer/electron-armory-client";
+} from "../../../src/desktop/armory-entry";
+import type { DesktopArmoryClient } from "../../../src/desktop/desktop-armory-client";
 import type {
   QuickArmoryEntry,
   QuickArmorySession,
@@ -55,7 +55,7 @@ function fakeClient(initial: QuickArmorySession) {
   const lockListeners = new Set<(locked: boolean) => void>();
   let failing = false;
   const target = { label: "notepad.exe", adapter: "window-keystroke" as const, capturedAt: 1 };
-  const client: ElectronArmoryClient & {
+  const client: DesktopArmoryClient & {
     setSession(next: QuickArmorySession): void;
     setSettings(next: SharedSettings): void;
     setVisible(visible: boolean, withTarget?: boolean, pasteWarmup?: OverlayState["pasteWarmup"]): void;

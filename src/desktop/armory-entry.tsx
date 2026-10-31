@@ -8,18 +8,18 @@ import {
   resolveRefreshedSelection,
   type QuickArmoryEntry,
   type QuickArmorySession,
-} from "../../src/shared/quick-armory";
-import type { SharedSettings } from "../../src/shared/desktop-settings";
-import type { PasteResult } from "../../src/shared/paste-contracts";
-import type { OverlayState, OverlayTargetSummary } from "../../src/shared/desktop-overlay";
-import type { SurfaceSyncStatus } from "../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
-import { DEFAULT_THEME, resolveTheme, themeVariablesRule } from "../../src/themes";
-import { PASTE_DIAGNOSTIC } from "../paste/paste-diagnostics";
+} from "../shared/quick-armory";
+import type { SharedSettings } from "../shared/desktop-settings";
+import type { PasteResult } from "../shared/paste-contracts";
+import type { OverlayState, OverlayTargetSummary } from "../shared/desktop-overlay";
+import type { SurfaceSyncStatus } from "../shared/surface-client";
+import type { ClipboardDesktopApi } from "../types/desktop-bridge";
+import { DEFAULT_THEME, resolveTheme, themeVariablesRule } from "../themes";
+import { PASTE_DIAGNOSTIC } from "../shared/paste-diagnostics";
 import {
-  createElectronArmoryClient,
-  type ElectronArmoryClient,
-} from "./electron-armory-client";
+  createDesktopArmoryClient,
+  type DesktopArmoryClient,
+} from "./desktop-armory-client";
 
 const COPY_ONLY_CLOSE_DELAY_MS = 1200;
 
@@ -120,15 +120,15 @@ export function DesktopArmoryShell({
   client,
   getSettings,
 }: {
-  client: ElectronArmoryClient;
+  client: DesktopArmoryClient;
   getSettings(): Promise<ArmorySharedSettings>;
 }) {
   const [session, setSession] = useState<QuickArmorySession | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [unavailable, setUnavailable] = useState(false);
   const [settings, setSettings] = useState<ArmorySharedSettings>(DEFAULT_ARMORY_SETTINGS);
-  // Main sizes the window from `armorySize` when it shows the HUD, so a size
-  // change that arrives while visible applies at the next opening.
+  // The native backend sizes the window from `armorySize` when it shows the
+  // HUD, so a size change that arrives while visible applies at the next opening.
   const [hudSize, setHudSize] = useState<ArmorySharedSettings["armorySize"]>(
     DEFAULT_ARMORY_SETTINGS.armorySize,
   );
@@ -392,7 +392,7 @@ export function mountDesktopArmory(container: HTMLElement): () => void {
   host.id = "clipboard-manager-quick-armory-host";
   container.replaceChildren(host);
   const root = host.attachShadow({ mode: "open" });
-  const client = createElectronArmoryClient(desktop);
+  const client = createDesktopArmoryClient(desktop);
   const getSettings = () => desktop.getSharedSettings();
   render(<DesktopArmoryShell client={client} getSettings={getSettings} />, root);
   return () => render(null, root);

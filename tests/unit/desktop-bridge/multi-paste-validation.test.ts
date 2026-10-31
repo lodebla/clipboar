@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCopyItemsRequest } from "../../../src-electron/ipc/validate";
+import { parseCopyItemsRequest } from "../../../src/desktop-bridge/validation";
 
 describe("multi-paste request boundary", () => {
   it.each(['newline', 'space', 'none'] as const)("preserves selection order and %s separator", separator => {

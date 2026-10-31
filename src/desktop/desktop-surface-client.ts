@@ -1,12 +1,13 @@
 import {
   SNIPPET_TAG_CONFLICT_ERROR,
   type SurfaceClient,
-} from "../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../src/types/desktop-bridge";
+} from "../shared/surface-client";
+import type { ClipboardDesktopApi } from "../types/desktop-bridge";
 
 /**
- * Electron wraps main-process errors ("Error invoking remote method ...");
- * surfaces see the same snippet conflict error as the browser client.
+ * Desktop commands reject a taken snippet tag with an error whose message
+ * carries the conflict code; surfaces see the same snippet conflict error as
+ * the browser client.
  */
 function unwrapSnippetConflict(error: unknown): never {
   if (error instanceof Error && error.message.includes(SNIPPET_TAG_CONFLICT_ERROR))
@@ -15,12 +16,12 @@ function unwrapSnippetConflict(error: unknown): never {
 }
 
 /**
- * `SurfaceClient` backed by the typed `window.clipboardDesktop` preload
- * bridge. Requests and events are already validated on both sides of the
- * bridge, so the adapter only narrows the renderer to the surface port: the
- * Tooltip never sees paste, settings, crypto, or overlay commands through it.
+ * `SurfaceClient` backed by the typed `window.clipboardDesktop` bridge.
+ * Requests and events are already validated on both sides of the bridge, so
+ * the adapter only narrows the renderer to the surface port: the Tooltip
+ * never sees paste, settings, crypto, or overlay commands through it.
  */
-export function createElectronSurfaceClient(
+export function createDesktopSurfaceClient(
   desktop: ClipboardDesktopApi = window.clipboardDesktop,
 ): SurfaceClient {
   return {
