@@ -1,1 +1,18 @@
-//! Paste controller, PasteRepository/OverlayUi glue over desktop-platform::paste, quick paste. Ports createPasteController and quick-paste wiring.
+//! Paste composition glue over `desktop_platform::paste` (port of
+//! `src-electron/paste/paste-runtime-composition.ts` as wired by
+//! `src-electron/runtime/app-runtime.ts`): the runtime's settings/payload repository,
+//! the diagnostics-recording controller, quick paste and the paste component.
+mod controller;
+mod quick;
+mod repository;
+mod service;
+
+#[cfg(test)]
+mod tests;
+
+pub use controller::RecordingPasteController;
+pub use quick::{QuickPasteCandidate, resolve_quick_paste_item};
+pub use repository::{
+    PasteHistory, QuickPasteSnapshot, StoreHistory, StorePasteRepository,
+};
+pub use service::{PasteService, PasteServiceDeps};
