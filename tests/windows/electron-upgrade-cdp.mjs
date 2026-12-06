@@ -231,8 +231,25 @@ const pinnedOf = (item) => Boolean(item.isPinned ?? item.pinned);
 const normalize = (text) => (text ?? "").replace(/\r\n/g, "\n");
 const settingsOf = (response) => response?.settings ?? response;
 
+// Electron attributes a copy to the clipboard owner's window, or to the foreground window when the owner
+// is invisible, and ignores copies attributed to itself. Set-Clipboard's owner window is invisible and the
+// app's own Settings window is in front on the runner, so copy from a visible foreground window, as a user
+// copying from another app would, and keep it in front for a few watcher polls (750 ms cadence).
+const COPY_SCRIPT = `
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace Win7 -Name Fg -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'WIN7 probe source'; $form.TopMost = $true; $form.Width = 360; $form.Height = 140; $form.StartPosition = 'CenterScreen'
+$form.Show(); $form.Activate(); [void][Win7.Fg]::SetForegroundWindow($form.Handle); [System.Windows.Forms.Application]::DoEvents()
+Set-Clipboard -Value $env:UPGRADE_CLIP
+[uint32]$fgPid = 0; [void][Win7.Fg]::GetWindowThreadProcessId([Win7.Fg]::GetForegroundWindow(), [ref]$fgPid)
+[Console]::Error.WriteLine("copy helper pid $PID; foreground window pid $fgPid")
+$until = (Get-Date).AddMilliseconds(2500)
+while ((Get-Date) -lt $until) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+$form.Close()
+`;
 function setClipboard(text) {
-  execFileSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", "Set-Clipboard -Value $env:UPGRADE_CLIP"], {
+  execFileSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", COPY_SCRIPT], {
     env: { ...process.env, UPGRADE_CLIP: text }, stdio: "inherit",
   });
 }
