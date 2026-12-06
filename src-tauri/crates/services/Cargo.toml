@@ -28,6 +28,10 @@ url.workspace = true
 uuid.workspace = true
 zeroize.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# Native-messaging host registration: the safe Win32 registry API, in process.
+windows-registry = "0.6"
+
 [dev-dependencies]
 image = { version = "0.25", default-features = false }
 tempfile.workspace = true

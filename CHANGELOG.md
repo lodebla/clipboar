@@ -18,6 +18,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - Complete the 0.13.0 cutover while preserving the `ClipBoard Manager` identity and existing profile path and format. Windows profile ownership blocks concurrent legacy-runtime access, but real Windows runtime qualification remains pending; Linux has no released legacy shared-profile support.
 
+- On Windows the app writes the browser-host registration through the Windows registry API inside the process instead of running `reg.exe` at every start; the `windows-first-start` CI job now allows an app launch to start only WebView2 and, on the first start, its own native host.
+
 ### Fixed
 
 - Windows: choosing an item in the Tooltip or Quick Armory pasted nothing (`permission-denied` / `target.reactivation-failed`, the item only copied). Reactivating the target checked the foreground window right after `SetForegroundWindow`, before Windows had finished activating the other app's window; it now waits up to 300 ms for the activation to settle.

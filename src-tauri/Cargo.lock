@@ -1133,6 +1133,7 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+ "windows-registry",
  "zeroize",
 ]
 

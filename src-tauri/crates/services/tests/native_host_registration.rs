@@ -6,9 +6,8 @@ use desktop_services::native_host::{
     BrowserFamily, ExtensionIds, HostPlatform, HostProbe, HostStatus, NATIVE_HOST_NAME,
     PackagedHost, PackagedRegistrationCode, PackagedRegistrationResult, PlanOptions,
     ProcessHostProbe, RegistrationOutcome, RegistryPort, ReplacedRegistration,
-    apply_registration_plan, ensure_native_host_registration, parse_reg_query_output,
-    plan_registration, register_packaged_native_host, registry_key, validate_extension_ids,
-    verify_host_path,
+    apply_registration_plan, ensure_native_host_registration, plan_registration,
+    register_packaged_native_host, registry_key, validate_extension_ids, verify_host_path,
 };
 use serde_json::{Value, json};
 use std::{
@@ -243,20 +242,6 @@ fn linux_and_macos_plans_use_per_user_directories() {
         registry_key(BrowserFamily::Edge),
         format!("HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\{NATIVE_HOST_NAME}")
     );
-}
-
-#[test]
-fn parses_reg_query_output() {
-    let output = "\r\nHKEY_CURRENT_USER\\Software\\Google\\Chrome\\NativeMessagingHosts\\x\r\n    (Default)    REG_SZ    C:\\Users\\me\\manifest.json  \r\n\r\n";
-    assert_eq!(
-        parse_reg_query_output(output).as_deref(),
-        Some("C:\\Users\\me\\manifest.json")
-    );
-    assert_eq!(
-        parse_reg_query_output("    (Default)    REG_DWORD    0x1"),
-        None
-    );
-    assert_eq!(parse_reg_query_output(""), None);
 }
 
 #[cfg(unix)]
@@ -556,4 +541,125 @@ async fn applying_a_plan_writes_files_and_registry_values() {
     assert_eq!(registry.snapshot().len(), 1);
     registry.remove(&plan.registry[0].key).await;
     assert!(registry.snapshot().is_empty());
+}
+
+/// What every `RegistryPort` does with the default value of one key.
+async fn assert_registry_port_contract(registry: &dyn RegistryPort, key: &str) {
+    assert_eq!(registry.read(key).await, None, "absent key");
+    registry.remove(key).await;
+    registry
+        .write(key, r"C:\Users\me\AppData\Local\m.json")
+        .await
+        .unwrap();
+    assert_eq!(
+        registry.read(key).await.as_deref(),
+        Some(r"C:\Users\me\AppData\Local\m.json")
+    );
+    // Overwrites; a non-ASCII profile path reads back unchanged.
+    registry
+        .write(key, r"C:\Users\Zoë Ünal\AppData\Local\m.json")
+        .await
+        .unwrap();
+    assert_eq!(
+        registry.read(key).await.as_deref(),
+        Some(r"C:\Users\Zoë Ünal\AppData\Local\m.json")
+    );
+    registry.remove(key).await;
+    assert_eq!(registry.read(key).await, None, "removed key");
+    registry.remove(key).await;
+}
+
+#[tokio::test]
+async fn memory_registry_keeps_the_port_contract() {
+    let registry = MemoryRegistry::default();
+    assert_registry_port_contract(&registry, &registry_key(BrowserFamily::Firefox)).await;
+}
+
+/// The real registry, under a scratch `HKCU\Software\ClipboarRegistryPortTest-<uuid>` tree.
+#[cfg(windows)]
+mod windows_registry_port {
+    use super::assert_registry_port_contract;
+    use desktop_services::native_host::{NATIVE_HOST_NAME, RegistryPort, WindowsRegistry};
+    use windows_registry::{CURRENT_USER, Type};
+
+    struct ScratchTree(String);
+
+    impl ScratchTree {
+        fn new() -> Self {
+            Self(format!(
+                r"Software\ClipboarRegistryPortTest-{}",
+                uuid::Uuid::new_v4()
+            ))
+        }
+        /// A host key two levels below the scratch root, so `write` must create parents.
+        fn host_path(&self) -> String {
+            format!(r"{}\NativeMessagingHosts\{NATIVE_HOST_NAME}", self.0)
+        }
+        fn host_key(&self) -> String {
+            format!(r"HKCU\{}", self.host_path())
+        }
+    }
+
+    impl Drop for ScratchTree {
+        fn drop(&mut self) {
+            let _ = CURRENT_USER.remove_tree(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn windows_registry_keeps_the_port_contract() {
+        let scratch = ScratchTree::new();
+        assert_registry_port_contract(&WindowsRegistry, &scratch.host_key()).await;
+        assert!(
+            CURRENT_USER.open(scratch.host_path()).is_err(),
+            "remove deletes the key itself"
+        );
+    }
+
+    #[tokio::test]
+    async fn windows_registry_writes_only_a_reg_sz_default_value() {
+        let scratch = ScratchTree::new();
+        WindowsRegistry
+            .write(&scratch.host_key(), r"C:\m.json")
+            .await
+            .unwrap();
+        let key = CURRENT_USER.open(scratch.host_path()).unwrap();
+        assert_eq!(key.get_type("").unwrap(), Type::String);
+        assert_eq!(key.get_string("").unwrap(), r"C:\m.json");
+        let values: Vec<String> = key.values().unwrap().map(|(name, _)| name).collect();
+        assert_eq!(values, vec![String::new()], "only the default value");
+        assert_eq!(key.keys().unwrap().count(), 0, "no subkey");
+    }
+
+    #[tokio::test]
+    async fn windows_registry_reads_only_a_non_empty_reg_sz_default_value() {
+        let scratch = ScratchTree::new();
+        let key = CURRENT_USER.create(scratch.host_path()).unwrap();
+        assert_eq!(WindowsRegistry.read(&scratch.host_key()).await, None, "no default value");
+        key.set_string("other", r"C:\m.json").unwrap();
+        assert_eq!(WindowsRegistry.read(&scratch.host_key()).await, None, "named value only");
+        key.set_expand_string("", r"%LOCALAPPDATA%\m.json").unwrap();
+        assert_eq!(WindowsRegistry.read(&scratch.host_key()).await, None, "REG_EXPAND_SZ");
+        key.set_u32("", 1).unwrap();
+        assert_eq!(WindowsRegistry.read(&scratch.host_key()).await, None, "REG_DWORD");
+        key.set_string("", "  ").unwrap();
+        assert_eq!(WindowsRegistry.read(&scratch.host_key()).await, None, "blank");
+        key.set_string("", r" C:\m.json ").unwrap();
+        assert_eq!(
+            WindowsRegistry.read(&scratch.host_key()).await.as_deref(),
+            Some(r"C:\m.json"),
+            "trimmed"
+        );
+    }
+
+    #[tokio::test]
+    async fn windows_registry_touches_only_hkcu() {
+        let error = WindowsRegistry
+            .write(r"HKLM\Software\ClipboarRegistryPortTest", r"C:\m.json")
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "IO");
+        assert!(!error.message.contains("m.json"), "no value in the error");
+        assert_eq!(WindowsRegistry.read(r"HKLM\Software\Microsoft").await, None);
+    }
 }

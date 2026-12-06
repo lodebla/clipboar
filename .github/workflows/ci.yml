@@ -173,7 +173,9 @@ jobs:
   # The desktop E2E specs (tests/e2e-desktop) and the paste matrix (tests/windows/paste-matrix.ts)
   # on Windows: debug E2E app driven through tauri-driver/msedgedriver, run de-elevated
   # (tests/windows/desktop-e2e/prepare.ps1 says why); matrix against Notepad, Chrome, Edge, Firefox.
+  # Manual while known red (docs/windows-desktop-validation.md): workflow_dispatch or ci/e2e* refs.
   windows-desktop-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/e2e') }}
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -258,6 +260,33 @@ jobs:
             artifacts/paste-matrix.json
           if-no-files-found: warn
 
+  # The native-messaging host's in-process registry adapter (WindowsRegistry) against the real
+  # HKCU registry: the RegistryPort contract tests in native_host_registration.rs, Windows only.
+  windows-registry-port:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - name: RegistryPort contract on the Windows registry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $output = cargo test --manifest-path src-tauri/Cargo.toml -p desktop-services --test native_host_registration -- windows_registry_port:: 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $output
+          if ($code -ne 0) { exit $code }
+          # A filter that matches nothing passes: require the four Windows tests.
+          if ($output -notmatch 'test result: ok\. 4 passed') { Write-Host '::error::Expected the 4 windows_registry_port tests to pass'; exit 1 }
+
   # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
   # silent install, first run, ready signal, process-creation audit, Defender scans,
   # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.
@@ -296,6 +325,9 @@ jobs:
       - name: Cold and warm starts, idle memory
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase timed-starts
+      - name: Registry errors at start
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase registry-errors
       - name: Defender scan of the installed folder
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed

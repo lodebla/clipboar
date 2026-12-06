@@ -7,7 +7,7 @@ use desktop_services::native_host::{
 #[cfg(not(windows))]
 use desktop_services::native_host::RegistryPort;
 #[cfg(windows)]
-use desktop_services::native_host::RegExeRegistry;
+use desktop_services::native_host::WindowsRegistry;
 use desktop_sync::endpoint::{native_host_config_dir, resolve_path, EndpointPlatform};
 use std::{
     collections::HashMap,
@@ -101,8 +101,8 @@ fn parse_arguments(args: &[String]) -> Result<Options, Box<dyn Error>> {
 }
 
 #[cfg(windows)]
-fn registry() -> RegExeRegistry {
-    RegExeRegistry
+fn registry() -> WindowsRegistry {
+    WindowsRegistry
 }
 
 #[cfg(not(windows))]

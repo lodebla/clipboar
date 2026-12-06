@@ -617,7 +617,7 @@ async fn register_packaged_host(app: &AppHandle, paths: &Paths) {
         };
         let result = desktop_services::native_host::register_packaged_native_host(
             &host,
-            &desktop_services::native_host::RegExeRegistry,
+            &desktop_services::native_host::WindowsRegistry,
             &desktop_services::native_host::ProcessHostProbe::default(),
         ).await;
         match result {
