@@ -211,3 +211,69 @@ jobs:
           name: windows-first-start-diagnostics
           path: ${{ runner.temp }}/first-start
           if-no-files-found: warn
+
+  windows-standard-user:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      FIRST_START_INSTALLER_DIR: installer
+      FIRST_START_STANDARD_USER: clipuser
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner environment
+        run: ./tests/windows/first-start-smoke.ps1 -Phase environment
+      - name: Standard user
+        run: ./tests/windows/first-start-smoke.ps1 -Phase standard-user
+      - name: Process-creation and write audit
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-setup
+      - name: Defender definitions and installer scan
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installer
+      - name: Silent per-user install as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase install
+      - name: First start and first run as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase first-start
+      - name: Second start, token and windows
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase second-start
+      - name: Defender scan of the installed folder
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed
+      - name: Silent uninstall as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase uninstall
+      - name: Defender detection history after the last launch
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-history
+      - name: Processes started by the app and their accounts
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-check
+      - name: Writes outside the profile and HKCU
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase write-audit
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase summary
+      - name: Diagnostics
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase diagnostics
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-standard-user-diagnostics
+          path: ${{ runner.temp }}/first-start
+          if-no-files-found: warn

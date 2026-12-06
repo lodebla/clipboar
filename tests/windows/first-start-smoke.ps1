@@ -30,13 +30,26 @@
                         the uninstall clean-up, on a missing audit canary, on any audit-policy
                         change (4719) after audit setup, and on a launch observed less than
                         30 s after ready.
+    second-start        Standard user only: one more start to ready + 30 s; the app's token, and the
+                        single-instance window clipboard-manager-siw checked through the Windows API.
+    write-audit         Standard user only: every write by that user (global object-access SACL)
+                        must stay in its profile and its HKCU, with a positive control.
     summary             Criteria table; fails unless every criterion passed.
     diagnostics         Event logs, process list and app logs for the artifact.
+
+  Standard user: with FIRST_START_STANDARD_USER=<name> the phase standard-user (run before
+  audit-setup) creates that local user (member of Users only) and every install, app launch
+  and uninstall runs as that user without elevation, started runas-style
+  (CreateProcessWithLogonW, the user's own profile environment) on the runner's interactive
+  desktop; paths and the registry hive are that user's. Without it, everything runs as the
+  runner's elevated administrator.
 
   Registry: the native-host keys (both registry views) are snapshotted before the install,
   after every launch and after the uninstall. Snapshots are compared with
   first-start-registry.json (the state the reg.exe-based app produced on this runner) and,
-  between launches, value for value and by key last-write time.
+  between launches, value for value and by key last-write time. They also cover the host keys
+  under HKCU\Software\WOW6432Node and HKLM (both views), which must stay absent; sibling host
+  keys the runner image owns are compared with the pre-install snapshot of the same run.
 
   Ready signal: the app's sync named pipe \\.\pipe\clipboard-manager-<id>. DesktopRuntime
   starts the tray, shortcuts and overlays, then sync publishes the endpoint descriptor and
@@ -48,12 +61,12 @@
 #>
 param(
   [Parameter(Mandatory)]
-  [ValidateSet('environment', 'defender-installer', 'audit-setup', 'install', 'first-start',
-    'timed-starts', 'registry-errors', 'defender-installed', 'uninstall', 'defender-history', 'audit-check', 'summary', 'diagnostics')]
+  [ValidateSet('environment', 'standard-user', 'defender-installer', 'audit-setup', 'install', 'first-start', 'second-start',
+    'timed-starts', 'registry-errors', 'defender-installed', 'uninstall', 'defender-history', 'audit-check', 'write-audit', 'summary', 'diagnostics')]
   [string]$Phase
 )
 
-$MutatingPhases = @('defender-installer', 'audit-setup', 'install', 'first-start', 'timed-starts', 'registry-errors', 'defender-installed', 'uninstall')
+$MutatingPhases = @('standard-user', 'defender-installer', 'audit-setup', 'install', 'first-start', 'second-start', 'timed-starts', 'registry-errors', 'defender-installed', 'uninstall', 'write-audit')
 if ($Phase -in $MutatingPhases -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) {
   Write-Host "::error::Refusing to run phase '$Phase' (GITHUB_ACTIONS='$env:GITHUB_ACTIONS', RUNNER_ENVIRONMENT='$env:RUNNER_ENVIRONMENT'): it changes machine-wide state (Defender exclusions and real-time protection, process-creation audit policy, a WebView2 policy for every user, the standby memory list, the per-user app install) and runs only on a disposable GitHub-hosted runner."
   exit 1
@@ -68,7 +81,10 @@ New-Item -ItemType Directory -Force -Path $Out, $Logs, $Shots | Out-Null
 $StateFile = Join-Path $Out 'state.json'
 $InstallerDir = if ($env:FIRST_START_INSTALLER_DIR) { $env:FIRST_START_INSTALLER_DIR } else { 'installer' }
 $ProductName = 'ClipBoard Manager'
-$UserData = Join-Path $env:APPDATA $ProductName
+# Set from the account once the state is read (see main).
+$UserData = $null
+$StandardUser = $env:FIRST_START_STANDARD_USER
+$NativeSource = Join-Path $PSScriptRoot 'first-start-native.cs'
 $WebViewDataMarker = 'clipboard-manager'
 $PipePrefix = 'clipboard-manager-'
 $Banned = @('powershell.exe', 'pwsh.exe', 'cmd.exe', 'wscript.exe', 'cscript.exe')
@@ -87,9 +103,16 @@ $HostKeys = [ordered]@{
   firefox = "Software\Mozilla\NativeMessagingHosts\$HostName"
 }
 $ForeignSiblingKey = 'Software\Mozilla\NativeMessagingHosts\com.example.foreign_host'
+$RegistryParents = @('Software\Google\Chrome\NativeMessagingHosts', 'Software\Microsoft\Edge\NativeMessagingHosts', 'Software\Mozilla\NativeMessagingHosts')
+# Subkeys of the parents that the fixture describes; any other sibling belongs to the runner image.
+$KnownSiblings = @($HostName, ($ForeignSiblingKey -split '\\')[-1])
 # Parents, the three host keys and a foreign sibling: what the app writes and what it must leave.
-$RegistryPaths = @('Software\Google\Chrome\NativeMessagingHosts', $HostKeys.chrome, 'Software\Microsoft\Edge\NativeMessagingHosts',
-  $HostKeys.edge, 'Software\Mozilla\NativeMessagingHosts', $HostKeys.firefox, $ForeignSiblingKey)
+$RegistryPaths = @($RegistryParents[0], $HostKeys.chrome, $RegistryParents[1], $HostKeys.edge, $RegistryParents[2], $HostKeys.firefox, $ForeignSiblingKey)
+# Copies of the host keys the app must never write: HKCU\Software\WOW6432Node, HKLM in both views.
+$ElsewhereKeys = @(
+  @($HostKeys.Values | ForEach-Object { @{ hive = 'account'; path = $_ -replace '^Software\\', 'Software\WOW6432Node\'; label = "HKCU\$($_ -replace '^Software\\', 'Software\WOW6432Node\')" } }) +
+  @($HostKeys.Values | ForEach-Object { @{ hive = 'machine'; path = $_; label = "HKLM\$_" } }) +
+  @($HostKeys.Values | ForEach-Object { @{ hive = 'machine'; path = $_ -replace '^Software\\', 'Software\WOW6432Node\'; label = "HKLM\$($_ -replace '^Software\\', 'Software\WOW6432Node\')" } }))
 $RegistryFixture = Join-Path $PSScriptRoot 'first-start-registry.json'
 # Launch kinds whose start may probe the bundled host: the registration must be written then.
 $HostProbeLaunchKinds = @('first-start', 'registry-denied')
@@ -144,8 +167,62 @@ function Get-Installer {
   return $found[0]
 }
 
+# The account that installs and runs the app: the runner's own, or the standard user that the
+# standard-user phase created (its paths and hive recorded in the state).
+function Get-Account($State) {
+  if (-not $StandardUser) {
+    return @{ standard = $false; name = $env:USERNAME; sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+      profile = $env:USERPROFILE; localAppData = $env:LOCALAPPDATA; appData = $env:APPDATA; hive = 'HKCU:' }
+  }
+  $saved = $State.account
+  if (-not $saved) { return @{ standard = $true; name = $StandardUser; sid = $null; profile = $null; localAppData = $null; appData = $null; hive = $null } }
+  return @{ standard = $true; name = $saved.name; sid = $saved.sid; profile = $saved.profile; localAppData = $saved.localAppData
+    appData = $saved.appData; hive = "Registry::HKEY_USERS\$($saved.sid)" }
+}
+
+function Add-NativeType { if (-not ('FirstStartNative' -as [type])) { Add-Type -Path $NativeSource } }
+
+# The account's HKCU root in a registry view, writable (the caller disposes it).
+function Open-AccountRegistry([Microsoft.Win32.RegistryView]$View = 'Default') {
+  if (-not $Account.standard) { return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, $View) }
+  $users = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, $View)
+  try { $root = $users.OpenSubKey($Account.sid, $true) } finally { $users.Dispose() }
+  if (-not $root) { throw "HKU\$($Account.sid) is not loaded: the standard user's keep-alive process is gone" }
+  return $root
+}
+
+# Starts a program as the account: Start-Process for the runner's own account; for the standard
+# user runas-style, so that it runs unelevated with that user's token and profile environment on
+# the runner's desktop. Returns a Process or an AccountProcess (same members).
+function Start-AccountProcess([string]$FilePath, [string[]]$ArgumentList = @(), [string]$WorkingDirectory, [string]$StdOut, [string]$StdErr) {
+  if (-not $Account.standard) {
+    $start = @{ FilePath = $FilePath; PassThru = $true }
+    if ($ArgumentList.Count) { $start.ArgumentList = $ArgumentList }
+    if ($WorkingDirectory) { $start.WorkingDirectory = $WorkingDirectory }
+    if ($StdOut) { $start.RedirectStandardOutput = $StdOut }
+    if ($StdErr) { $start.RedirectStandardError = $StdErr }
+    return Start-Process @start
+  }
+  Add-NativeType
+  $password = [System.Net.NetworkCredential]::new('', (ConvertTo-SecureString $state.account.protectedPassword)).Password
+  $commandLine = (@("`"$FilePath`"") + $ArgumentList) -join ' '
+  $directory = if ($WorkingDirectory) { $WorkingDirectory } else { Split-Path -Parent $FilePath }
+  return [FirstStartNative]::StartAs($Account.name, $env:COMPUTERNAME, $password, $FilePath, $commandLine, $directory, $StdOut, $StdErr)
+}
+
+# The primary token of a process and of one of its WebView2 children: what really ran.
+function Get-TokenEvidence([int]$ProcessId) {
+  Add-NativeType
+  $app = [FirstStartNative]::Token($ProcessId)
+  $webView = @(Get-Tree $ProcessId | Where-Object { $_.Name -eq 'msedgewebview2.exe' }) | Select-Object -First 1
+  $child = if ($webView) { try { [FirstStartNative]::Token([int]$webView.ProcessId) } catch { @{ error = $_.Exception.Message } } } else { $null }
+  Write-Host "Token of the app process $($ProcessId): $(ConvertTo-Json -InputObject $app -Depth 4)"
+  if ($child) { Write-Host "Token of WebView2 process $($webView.ProcessId): user $($child.user), integrity $($child.integrity), elevated $($child.elevated)" }
+  return @{ app = $app; webView = $child; webViewPid = $(if ($webView) { [int64]$webView.ProcessId }) }
+}
+
 function Get-UninstallEntry {
-  Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+  Get-ChildItem "$($Account.hive)\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
     ForEach-Object { Get-ItemProperty $_.PSPath } |
     Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like "$ProductName*" }
 }
@@ -205,10 +282,11 @@ function Start-App($State, [string]$Name) {
   if ($stale.Count) { throw "An app pipe is already listed before starting $($Name): $($stale -join ', ')" }
   $stdout = Join-Path $Logs "$Name.stdout.txt"
   $stderr = Join-Path $Logs "$Name.stderr.txt"
-  $process = Start-Process -FilePath $exe -WorkingDirectory $State.installDir -PassThru `
-    -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+  $realTimeProtection = [bool](Get-MpComputerStatus).RealTimeProtectionEnabled
+  $process = Start-AccountProcess -FilePath $exe -WorkingDirectory $State.installDir -StdOut $stdout -StdErr $stderr
   $null = $process.Handle # keeps the exit code readable after exit
-  return @{ name = $Name; process = $process; pid = $process.Id; startMs = (ConvertTo-Ms $process.StartTime); stderr = $stderr }
+  return @{ name = $Name; process = $process; pid = $process.Id; startMs = (ConvertTo-Ms $process.StartTime); stderr = $stderr
+    realTimeProtectionAtStart = $realTimeProtection }
 }
 
 # The launched process must be alive, be the only app process, and the app pipe must be listed:
@@ -285,6 +363,8 @@ function Get-RelatedProcesses($State) {
 function Add-Launch($State, $Launch, [int64]$EndMs, $Extra = @{}) {
   $record = @{ name = $Launch.name; pid = [int64]$Launch.pid; startMs = [int64]$Launch.startMs; endMs = $EndMs }
   if ($Launch.readyAtMs) { $record.readyAtMs = [int64]$Launch.readyAtMs }
+  # Defender real-time protection right before the start and at the end of the launch.
+  $record.realTimeProtection = @{ atStart = [bool]$Launch.realTimeProtectionAtStart; atEnd = [bool](Get-MpComputerStatus).RealTimeProtectionEnabled }
   foreach ($key in $Extra.Keys) { $record[$key] = $Extra[$key] }
   $State.launches = @($State.launches) + @($record)
 }
@@ -311,6 +391,11 @@ function Get-ProcessCreations([int64]$SinceMs) {
       image       = $data['NewProcessName']
       parentImage = $data['ParentProcessName']
       commandLine = $data['CommandLine']
+      # The new process's account (target when the creator started it under another logon), token
+      # elevation type (%%1936 default, %%1937 full/elevated, %%1938 limited) and integrity label.
+      userName    = $(if ($data['TargetUserName'] -and $data['TargetUserName'] -ne '-') { $data['TargetUserName'] } else { $data['SubjectUserName'] })
+      elevation   = $data['TokenElevationType']
+      label       = $data['MandatoryLabel']
       key         = $null
       parentKey   = $null
     }
@@ -453,11 +538,11 @@ function Get-RegistryValue([string]$Path, [string]$Name) {
 
 function Get-OwnedRegistrations {
   $hosts = foreach ($browser in @('Google\Chrome', 'Microsoft\Edge', 'Mozilla')) {
-    $key = "HKCU:\Software\$browser\NativeMessagingHosts\com.lorenzo.clipboard_manager"
+    $key = "$($Account.hive)\Software\$browser\NativeMessagingHosts\com.lorenzo.clipboard_manager"
     [ordered]@{ key = $key; value = (Get-RegistryValue $key '(default)') }
   }
   return [ordered]@{
-    runValue = Get-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' $ProductName
+    runValue = Get-RegistryValue "$($Account.hive)\Software\Microsoft\Windows\CurrentVersion\Run" $ProductName
     nativeHosts = @($hosts)
   }
 }
@@ -483,7 +568,7 @@ public static class FirstStartRegistry {
 
 # Machine-specific prefixes become placeholders so that snapshots compare with the fixture.
 function Format-RegistryText([string]$Text) {
-  foreach ($pair in @(@($env:RUNNER_TEMP, '%RUNNER_TEMP%'), @($env:LOCALAPPDATA, '%LOCALAPPDATA%'), @($env:USERPROFILE, '%USERPROFILE%'))) {
+  foreach ($pair in @(@($env:RUNNER_TEMP, '%RUNNER_TEMP%'), @($Account.localAppData, '%LOCALAPPDATA%'), @($Account.profile, '%USERPROFILE%'))) {
     if ($pair[0]) { $Text = $Text.Replace($pair[0], $pair[1], [StringComparison]::OrdinalIgnoreCase) }
   }
   return $Text
@@ -501,31 +586,48 @@ function ConvertTo-CanonicalJson($Value) {
   return ConvertTo-Json -InputObject (ConvertFrom-Json -InputObject $json) -Depth 12 -Compress
 }
 
-# Every key of $RegistryPaths in the 64-bit and the 32-bit view of HKCU: values (name, kind,
-# data without environment expansion), subkey names, and the last-write time kept apart.
+# One key: values (name, kind, data without environment expansion) and subkey names; its last-write
+# time goes to $LastWrite. Under a parent key, subkeys other than $KnownSiblings belong to the runner
+# image: they are left out of the result and read into $Siblings instead.
+function Read-RegistryKey($Base, [string]$Path, [string]$Label, $LastWrite, $Siblings) {
+  $key = $Base.OpenSubKey($Path)
+  if (-not $key) { return $null }
+  try {
+    $values = @(foreach ($name in @($key.GetValueNames() | Sort-Object)) {
+        [ordered]@{ name = $name; kind = "$($key.GetValueKind($name))"
+          data = (Format-RegistryData $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) }
+      })
+    $subkeys = @($key.GetSubKeyNames() | Sort-Object)
+    if ($null -ne $Siblings -and $Path -in $RegistryParents) {
+      foreach ($name in @($subkeys | Where-Object { $_ -notin $KnownSiblings })) { $Siblings["$Label\$name"] = Read-RegistryKey $Base "$Path\$name" "$Label\$name" $LastWrite $null }
+      $subkeys = @($subkeys | Where-Object { $_ -in $KnownSiblings })
+    }
+    $LastWrite[$Label] = [FirstStartRegistry]::LastWriteTime($key.Handle.DangerousGetHandle())
+    return [ordered]@{ values = $values; subkeys = $subkeys }
+  } finally { $key.Dispose() }
+}
+
+# Every key of $RegistryPaths in the 64-bit and the 32-bit view of the account's HKCU, and the
+# $ElsewhereKeys; last-write times and the runner-owned sibling keys are kept apart.
 function Get-RegistrySnapshot {
   if (-not ('FirstStartRegistry' -as [type])) { Add-Type -TypeDefinition $RegistryInfoSource }
   $views = [ordered]@{}
   $lastWrite = [ordered]@{}
+  $siblings = [ordered]@{}
   foreach ($view in @('Registry64', 'Registry32')) {
-    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]$view)
+    $base = Open-AccountRegistry $view
     $keys = [ordered]@{}
-    foreach ($path in $RegistryPaths) {
-      $key = $base.OpenSubKey($path)
-      if (-not $key) { $keys[$path] = $null; continue }
-      try {
-        $values = @(foreach ($name in @($key.GetValueNames() | Sort-Object)) {
-            [ordered]@{ name = $name; kind = "$($key.GetValueKind($name))"
-              data = (Format-RegistryData $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) }
-          })
-        $keys[$path] = [ordered]@{ values = $values; subkeys = @($key.GetSubKeyNames() | Sort-Object) }
-        $lastWrite["$view\$path"] = [FirstStartRegistry]::LastWriteTime($key.Handle.DangerousGetHandle())
-      } finally { $key.Dispose() }
-    }
+    foreach ($path in $RegistryPaths) { $keys[$path] = Read-RegistryKey $base $path "$view\$path" $lastWrite $siblings }
     $base.Dispose()
     $views[$view] = $keys
   }
-  return @{ text = (ConvertTo-CanonicalJson $views); lastWrite = $lastWrite }
+  $elsewhere = [ordered]@{}
+  foreach ($entry in $ElsewhereKeys) {
+    $base = if ($entry.hive -eq 'account') { Open-AccountRegistry 'Registry64' } else { [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64) }
+    try { $elsewhere[$entry.label] = Read-RegistryKey $base $entry.path $entry.label $lastWrite $null } finally { $base.Dispose() }
+  }
+  $views['elsewhere'] = $elsewhere
+  return @{ text = (ConvertTo-CanonicalJson $views); lastWrite = $lastWrite; siblings = (ConvertTo-CanonicalJson $siblings) }
 }
 
 function Get-RegistryState($State) {
@@ -537,7 +639,7 @@ function Get-RegistryState($State) {
 function Get-RegistryReference($State) {
   $registry = Get-RegistryState $State
   if ($registry.reference -and $registry.snapshots[$registry.reference]) { return $registry.snapshots[$registry.reference] }
-  return @{ text = '<no reference snapshot: the first start did not complete>'; lastWrite = @{} }
+  return @{ text = '<no reference snapshot: the first start did not complete>'; lastWrite = @{}; siblings = '' }
 }
 
 function Format-LastWrite($Map) {
@@ -547,10 +649,11 @@ function Format-LastWrite($Map) {
 function Save-RegistrySnapshot($State, [string]$Name, [switch]$Quiet) {
   $snapshot = Get-RegistrySnapshot
   $registry = Get-RegistryState $State
-  $registry.snapshots[$Name] = @{ text = $snapshot.text; lastWrite = $snapshot.lastWrite }
+  $registry.snapshots[$Name] = @{ text = $snapshot.text; lastWrite = $snapshot.lastWrite; siblings = $snapshot.siblings }
   Set-Content -Path (Join-Path $Logs "registry-$Name.json") -Value $snapshot.text -Encoding utf8
   if (-not $Quiet) {
     Write-Host "Registry snapshot '$Name': $($snapshot.text)"
+    Write-Host "  runner-owned sibling keys: $($snapshot.siblings)"
     Write-Host "  last write (UTC): $(Format-LastWrite $snapshot.lastWrite)"
   }
   return $registry.snapshots[$Name]
@@ -565,44 +668,58 @@ function Add-RegistryCheck($State, [string]$Id, [string]$Label, [bool]$Ok, [stri
 
 # Same keys, values and types as the reference; unless -ValuesOnly, also no key written since.
 function Test-RegistryUnchanged($State, [string]$Id, [string]$Label, $Reference, $Snapshot, [switch]$ValuesOnly) {
-  $sameValues = $Reference.text -ceq $Snapshot.text
+  $sameValues = $Reference.text -ceq $Snapshot.text -and "$($Reference.siblings)" -ceq "$($Snapshot.siblings)"
   $before = Format-LastWrite $Reference.lastWrite
   $after = Format-LastWrite $Snapshot.lastWrite
   $sameTimes = $before -ceq $after
   $detail = @(
-    $(if ($sameValues) { 'same keys, values and types' } else { "values differ: before $($Reference.text); after $($Snapshot.text)" })
+    $(if ($sameValues) { 'same keys, values and types' } else { "values differ: before $($Reference.text) siblings $($Reference.siblings); after $($Snapshot.text) siblings $($Snapshot.siblings)" })
     $(if ($sameTimes) { 'same key last-write times' } else { "last-write times differ: before $before; after $after" })) -join '; '
   Add-RegistryCheck $State $Id $Label ($sameValues -and ($ValuesOnly -or $sameTimes)) $detail
 }
 
-# Compares a snapshot with the state recorded from the reg.exe-based app (first-start-registry.json).
+# Compares a snapshot with the state recorded from the reg.exe-based app (first-start-registry.json),
+# and the runner-owned sibling keys with the pre-install snapshot of this run.
 function Test-RegistryFixture($State, [string]$Label, [string]$Name, $Snapshot) {
   $fixture = if (Test-Path $RegistryFixture) { Get-Content -Raw $RegistryFixture | ConvertFrom-Json } else { $null }
   $expected = if ($fixture -and $fixture.PSObject.Properties[$Name]) { ConvertTo-CanonicalJson $fixture.$Name } else { $null }
-  $ok = [bool]$expected -and $expected -ceq $Snapshot.text
-  $detail = if (-not $expected) { "no '$Name' in $RegistryFixture; observed $($Snapshot.text)" }
-  elseif ($ok) { "equal to '$Name' in $([System.IO.Path]::GetFileName($RegistryFixture))" }
-  else { "expected $expected; observed $($Snapshot.text)" }
+  $preInstall = (Get-RegistryState $State).snapshots['pre-install']
+  $siblingsOk = $preInstall -and "$($preInstall.siblings)" -ceq "$($Snapshot.siblings)"
+  $ok = [bool]$expected -and $expected -ceq $Snapshot.text -and $siblingsOk
+  $detail = @(
+    $(if (-not $expected) { "no '$Name' in $RegistryFixture; observed $($Snapshot.text)" }
+      elseif ($expected -ceq $Snapshot.text) { "equal to '$Name' in $([System.IO.Path]::GetFileName($RegistryFixture))" }
+      else { "expected $expected; observed $($Snapshot.text)" })
+    $(if ($siblingsOk) { "runner-owned sibling keys as before the install: $($Snapshot.siblings)" }
+      else { "runner-owned sibling keys changed: before the install $(if ($preInstall) { $preInstall.siblings } else { '<no pre-install snapshot>' }); now $($Snapshot.siblings)" })) -join '; '
   Add-RegistryCheck $State "fixture:$Name" $Label $ok $detail
 }
 
 # Registrations the app does not own: a Chrome registration of the same host name pointing at
 # another host (the app has no Chrome id in CI, so it must neither replace nor remove it), and a
-# sibling host key under the parent key the app writes to.
+# sibling host key under the parent key the app writes to. Both manifests and the host executable
+# they name exist, so an uninstall that removed registrations whose target exists would be caught.
 function Set-ForeignRegistrations {
   foreach ($path in @(@($HostKeys.Values) + $ForeignSiblingKey)) {
-    if (Test-Path "HKCU:\$path") { throw "HKCU\$path exists before the install: not a clean runner" }
+    if (Test-Path "$($Account.hive)\$path") { throw "HKCU\$path exists before the install: not a clean runner" }
   }
   $dir = Join-Path $env:RUNNER_TEMP 'foreign-native-host'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  $manifest = Join-Path $dir "$HostName.json"
-  $content = [ordered]@{ name = $HostName; description = 'Foreign registration planted by first-start-smoke.ps1'
-    path = (Join-Path $dir 'foreign-host.exe'); type = 'stdio'; allowed_origins = @('chrome-extension://abcdefghijklmnopabcdefghijklmnop/') }
-  [System.IO.File]::WriteAllText($manifest, (ConvertTo-Json -InputObject $content))
-  foreach ($entry in @(@($HostKeys.chrome, $manifest), @($ForeignSiblingKey, (Join-Path $dir 'com.example.foreign_host.json')))) {
-    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($entry[0])
-    try { $key.SetValue('', $entry[1], [Microsoft.Win32.RegistryValueKind]::String) } finally { $key.Dispose() }
-  }
+  $hostExe = Join-Path $dir 'foreign-host.exe'
+  Copy-Item -LiteralPath $CanaryExe -Destination $hostExe -Force
+  $registrations = @(@($HostKeys.chrome, $HostName, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/'), @($ForeignSiblingKey, 'com.example.foreign_host', $null))
+  $root = Open-AccountRegistry
+  try {
+    foreach ($entry in $registrations) {
+      $manifest = Join-Path $dir "$($entry[1]).json"
+      $content = [ordered]@{ name = $entry[1]; description = 'Foreign registration planted by first-start-smoke.ps1'; path = $hostExe; type = 'stdio' }
+      if ($entry[2]) { $content.allowed_origins = @($entry[2]) } else { $content.allowed_extensions = @('foreign@example.com') }
+      [System.IO.File]::WriteAllText($manifest, (ConvertTo-Json -InputObject $content))
+      $key = $root.CreateSubKey($entry[0])
+      try { $key.SetValue('', $manifest, [Microsoft.Win32.RegistryValueKind]::String) } finally { $key.Dispose() }
+      Write-Host "Planted HKCU\$($entry[0]) -> $manifest (exists: $(Test-Path $manifest)); its host $hostExe (exists: $(Test-Path $hostExe))"
+    }
+  } finally { $root.Dispose() }
 }
 
 # Adds or removes a Deny ACE for Everyone (query value, set value, create subkey) on an HKCU key.
@@ -835,6 +952,8 @@ function Invoke-AuditSetup($State) {
   # so a reset and restore of process-creation auditing between two canaries is still seen.
   auditpol /set /subcategory:$policyChange /success:enable | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "auditpol /set (Audit Policy Change) failed ($LASTEXITCODE)" }
+  # Before the 4719 baseline below, so that these policy changes are not taken for later ones.
+  if ($Account.standard) { Enable-WriteAudit $State }
   $policyControlMs = Get-NowMs
   auditpol /set /subcategory:$processCreation /success:enable | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "auditpol /set failed ($LASTEXITCODE)" }
@@ -877,6 +996,7 @@ function Invoke-AuditSetup($State) {
   $State.audit = @{ method = 'Security event 4688 (auditpol Process Creation success, command line included)'
     controlSeen = ($seen.Count -gt 0); parentRecorded = ($seen.Count -gt 0 -and $seen[0].parentPid -eq $PID) }
   Invoke-AuditCanary $State 'audit-setup'
+  if ($Account.standard) { Invoke-WriteCanary $State 'audit-setup' }
   Add-Summary @("Process-creation audit: Security event 4688 enabled; positive control (harness cmd.exe, pid $($control.Id)) $(if ($seen.Count) { 'seen with parent pid ' + $seen[0].parentPid + ' and command line ``' + $seen[0].commandLine + '``' } else { '**NOT seen**' }). Audit Policy Change enabled; positive control (process-creation failure auditing turned on) $(if ($policyControl.Count) { "logged as 4719 record $($policyControl[0].recordId)" } else { '**NOT logged**' }); any later 4719 fails the audit.", '')
 }
 
@@ -888,9 +1008,10 @@ function Invoke-Install($State) {
   $preInstall = Save-RegistrySnapshot $State 'pre-install'
   Test-RegistryFixture $State 'before the install (foreign registrations planted)' 'preInstall' $preInstall
   Invoke-AuditCanary $State 'install: start'
+  $State.installRealTimeProtection = [bool](Get-MpComputerStatus).RealTimeProtectionEnabled
   $State.installStartMs = Get-NowMs
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -PassThru
+  $process = Start-AccountProcess -FilePath $installer.FullName -ArgumentList '/S' -WorkingDirectory $installer.DirectoryName
   $null = $process.Handle
   if (-not $process.WaitForExit(300000)) { Save-Screenshot 'install-timeout'; throw 'Silent install did not finish in 300 s' }
   $seconds = [math]::Round($timer.Elapsed.TotalSeconds, 1)
@@ -939,10 +1060,17 @@ function Invoke-Install($State) {
   if (-not $canarySeen) { Fail 'The install: end audit canary is not in Security event 4688: the install window was not fully audited' }
   if ($gated.Count) { Fail "Started during the install (app, host, helper, a program from the install folder, or a shell): $(@($gated | ForEach-Object { "$($_.image) ($($_.commandLine)) by $($_.parentImage)#$($_.parentPid)" }) -join '; ')" }
   if ($process.ExitCode -ne 0) { Fail "Silent install exited with $($process.ExitCode)" }
+  # Per-user install: no uninstall entry in HKLM (either view).
+  $machineEntries = @(@('HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') |
+      ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue } | ForEach-Object { Get-ItemProperty $_.PSPath } |
+      Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like "$ProductName*" } | ForEach-Object { $_.PSPath -replace '^.*::', '' })
+  Write-Host "Uninstall entry: $($entry[0].PSPath -replace '^.*::', ''); HKLM uninstall entries for the app: $(if ($machineEntries.Count) { $machineEntries -join ', ' } else { 'none' })"
+  if ($machineEntries.Count) { Fail "The per-user installer wrote a machine-wide uninstall entry: $($machineEntries -join ', ')" }
   $State.installDir = $installDir
   $State.install = @{ exitCode = $process.ExitCode; seconds = $seconds; installedBytes = $size; fileCount = $files.Count
     uninstallString = $entry[0].UninstallString; displayVersion = $entry[0].DisplayVersion; autoStarted = ($running.Count -gt 0)
-    creations = $created.Count; endCanarySeen = $canarySeen; gatedCreations = @($gated | ForEach-Object { "$($_.image) ($($_.commandLine))" }) }
+    creations = $created.Count; endCanarySeen = $canarySeen; gatedCreations = @($gated | ForEach-Object { "$($_.image) ($($_.commandLine))" })
+    entryKey = ($entry[0].PSPath -replace '^.*::', ''); machineEntries = $machineEntries; realTimeProtection = $State.installRealTimeProtection }
   $State.installEndMs = Get-NowMs
   Add-Summary @("Silent install (``/S``): exit $($process.ExitCode) in $seconds s to ``$installDir``, $($files.Count) files, $size bytes ($(Format-MiB $size)); app started by the installer: $($running.Count -gt 0). Processes created during the install (Security 4688): $($created.Count), of which app, host, helper, install-folder programs or shells: **$(if ($gated.Count) { $State.install.gatedCreations -join '; ' } else { 'none' })**.", '')
 }
@@ -970,6 +1098,7 @@ function Invoke-FirstStart($State) {
   $report = Get-Content -Raw (Join-Path $Shots 'first-run-cdp.json') -ErrorAction SilentlyContinue | ConvertFrom-Json -AsHashtable
   $ready = ($driverExit -eq 0) -and $report -and $report.pipe -and $report.pipe.atEpochMs
   $memory = $null
+  $token = $null
   if ($ready) {
     try {
       Assert-OwnsInstance $launch 'After the first run'
@@ -978,6 +1107,7 @@ function Invoke-FirstStart($State) {
       Wait-UntilIdle $launch
       $memory = Measure-Tree $launch.pid
       Save-Screenshot 'first-start-idle'
+      $token = Get-TokenEvidence $launch.pid
     } catch {
       $ready = $false
       Save-Screenshot 'first-start-failed'
@@ -997,11 +1127,11 @@ function Invoke-FirstStart($State) {
   $registered = Save-RegistrySnapshot $State 'after-first-start'
   Test-RegistryFixture $State 'after the first start' 'afterFirstStart' $registered
   (Get-RegistryState $State).reference = 'after-first-start'
-  $endpoint = Get-Content -Raw (Join-Path $env:LOCALAPPDATA 'ClipBoardManager\native-host\desktop-endpoint.json') -ErrorAction SilentlyContinue
+  $endpoint = Get-Content -Raw (Join-Path $Account.localAppData 'ClipBoardManager\native-host\desktop-endpoint.json') -ErrorAction SilentlyContinue
   Write-Host "desktop-endpoint.json: $endpoint"
   $State.firstStart = @{ ready = $ready; driverExit = $driverExit; pipeMsAfterCreate = $report.pipe.msAfterCreate
     shortcuts = $report.shortcuts; paste = $report.paste; launchAtLoginDefault = $report.launchAtLoginDefault
-    memory = $memory; stop = $stop; stderr = $log; onboarding = $onboarding; endpoint = $endpoint; error = $report.error }
+    memory = $memory; stop = $stop; stderr = $log; onboarding = $onboarding; endpoint = $endpoint; error = $report.error; token = $token }
   Add-Summary @(
     '#### First start (clean profile)', '',
     "- First run driven through WebView2 DevTools: plain profile, onboarding with pairing postponed. Driver exit $driverExit$(if ($report.error) { ": $($report.error)" })",
@@ -1082,10 +1212,362 @@ function Invoke-TimedStarts($State) {
   if ($standby.Count -eq 0) { Fail 'No cold run had a successful standby purge' }
 }
 
+# ---------------------------------------------------------------- standard user
+
+function Get-Administrators {
+  try { return @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop | ForEach-Object { "$($_.Name) ($($_.SID.Value))" }) }
+  catch { return @(net localgroup Administrators | Select-Object -Skip 6 | Where-Object { $_ -and $_ -notmatch '^The command completed' }) }
+}
+
+function Test-InAdministrators([string[]]$Members) {
+  return @($Members | Where-Object { $_ -match "\($([regex]::Escape($Account.sid))\)" -or $_ -match "(^|\\)$([regex]::Escape($Account.name))(\s|$)" }).Count -gt 0
+}
+
+# Creates the local standard user (Users only) and keeps its profile hive loaded for the whole job
+# with a long-running process started as that user. Every later install, launch and uninstall runs
+# as this user through Start-AccountProcess.
+function Invoke-StandardUser($State) {
+  if (-not $StandardUser) { throw 'FIRST_START_STANDARD_USER is not set' }
+  if (Get-LocalUser -Name $StandardUser -ErrorAction SilentlyContinue) { throw "The local user $StandardUser already exists: not a clean runner" }
+  $bytes = [byte[]]::new(24)
+  [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+  $secure = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'aA1!') -AsPlainText -Force
+  $user = New-LocalUser -Name $StandardUser -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Clipboar CI standard user'
+  $sid = $user.SID.Value
+  try { Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $sid -ErrorAction Stop } catch { Write-Host "Users membership: $($_.Exception.Message)" }
+  # The password exists only DPAPI-protected for this runner account, in the job's state file.
+  $State.account = @{ name = $StandardUser; sid = $sid; protectedPassword = (ConvertFrom-SecureString $secure) }
+  $script:Account = Get-Account $State
+  $installerDir = (Resolve-Path $InstallerDir).Path
+  icacls $installerDir /grant "$($StandardUser):(OI)(CI)RX" /T /Q | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "icacls on $installerDir failed ($LASTEXITCODE)" }
+  $keepAlive = Start-AccountProcess -FilePath "$env:SystemRoot\System32\PING.EXE" -ArgumentList '-n', '86400', '127.0.0.1' -WorkingDirectory "$env:SystemRoot\System32" `
+    -StdOut (Join-Path $Logs 'keep-alive.stdout.txt') -StdErr (Join-Path $Logs 'keep-alive.stderr.txt')
+  $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  do {
+    Start-Sleep -Milliseconds 500
+    $userProfile = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" -ErrorAction SilentlyContinue
+    # Without a Winlogon logon there is no Volatile Environment key: the hive itself is the signal.
+    $loaded = $userProfile -and $userProfile.Loaded -and (Test-Path "Registry::HKEY_USERS\$sid\Software")
+  } while (-not $loaded -and -not $keepAlive.HasExited -and $timer.Elapsed.TotalSeconds -lt 60)
+  if ($keepAlive.HasExited) { throw "The keep-alive process of $StandardUser exited with $($keepAlive.ExitCode)" }
+  if (-not $loaded) { throw "The profile of $StandardUser was not created and loaded within 60 s (Win32_UserProfile: $(if ($userProfile) { "$($userProfile.LocalPath), loaded $($userProfile.Loaded)" } else { 'none' }); HKU\$sid present: $(Test-Path "Registry::HKEY_USERS\$sid"))" }
+  Write-Host "Profile $($userProfile.LocalPath) created and its hive loaded $([math]::Round($timer.Elapsed.TotalSeconds, 1)) s after the keep-alive start"
+  $volatile = Get-ItemProperty "Registry::HKEY_USERS\$sid\Volatile Environment" -ErrorAction SilentlyContinue
+  $State.account.profile = $userProfile.LocalPath
+  $State.account.localAppData = if ($volatile -and $volatile.PSObject.Properties['LOCALAPPDATA']) { $volatile.LOCALAPPDATA } else { Join-Path $userProfile.LocalPath 'AppData\Local' }
+  $State.account.appData = if ($volatile -and $volatile.PSObject.Properties['APPDATA']) { $volatile.APPDATA } else { Join-Path $userProfile.LocalPath 'AppData\Roaming' }
+  $State.account.keepAlivePid = $keepAlive.Id
+  $script:Account = Get-Account $State
+  $script:UserData = Join-Path $Account.appData $ProductName
+  Add-NativeType
+  $token = [FirstStartNative]::Token($keepAlive.Id)
+  $administrators = @(Get-Administrators)
+  $groups = @(Get-LocalGroup | Where-Object { @(try { Get-LocalGroupMember -Group $_ -ErrorAction Stop } catch { @() }) | Where-Object { $_.SID.Value -eq $sid } } | ForEach-Object Name)
+  $State.account.token = $token
+  $State.account.administrators = $administrators
+  $State.account.groups = $groups
+  $State.account.inAdministrators = Test-InAdministrators $administrators
+  $session = (Get-Process -Id $keepAlive.Id).SessionId
+  $State.account.session = "CreateProcessWithLogonW (LOGON_WITH_PROFILE, the user's own profile environment) from the runner's elevated shell, into session $session (the runner's interactive console session) on winsta0\default"
+  Write-Host "Standard user $StandardUser ($sid): profile $($userProfile.LocalPath), LOCALAPPDATA $($State.account.localAppData), APPDATA $($State.account.appData)"
+  Write-Host "Local groups of $($StandardUser): $($groups -join ', '); Administrators: $($administrators -join ', ')"
+  Write-Host "Token of the keep-alive process $($keepAlive.Id): $(ConvertTo-Json -InputObject $token -Depth 4)"
+  if ($State.account.inAdministrators -or $token.administratorsEnabled -or $token.elevated -or [int]$token.integrityRid -gt 0x2000) { Fail "$StandardUser is not a standard user: Administrators $($administrators -join ', '); token elevated $($token.elevated), integrity $($token.integrity)" }
+  Add-Summary @(
+    '#### Standard user', '',
+    "- Account: local user ``$StandardUser`` ($sid), created by this job; local groups: $($groups -join ', '); Administrators: $($administrators -join ', ')",
+    "- Session: every install, app start and uninstall is started $($State.account.session). Token (keep-alive process): $($token.user), $($token.integrity) integrity, elevated $($token.elevated), elevation type $($token.elevationType), restricted $($token.restricted), Administrators enabled $($token.administratorsEnabled)",
+    "- Limits: the user has no Winlogon logon of its own (no explorer shell, no Run-key autostart at logon, no fast user switching); desktop, window station and clipboard are shared with the runner's account; nobody could answer a UAC prompt (none may appear: a consent.exe fails the job). The profile hive stays loaded through a ``PING.EXE`` process run as the user.", '')
+}
+
+# Global object-access SACL for the standard user: every file and registry write it makes (and every
+# denied attempt) is logged as Security 4663/4657/4656. Also creates the write canary targets: a
+# folder and an HKLM key outside the profile that the user may write.
+function Enable-WriteAudit($State) {
+  foreach ($subcategory in @('{0CCE921D-69AE-11D9-BED3-505054503030}', '{0CCE921E-69AE-11D9-BED3-505054503030}')) {
+    auditpol /set /subcategory:$subcategory /success:enable /failure:enable | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "auditpol /set $subcategory failed ($LASTEXITCODE)" }
+  }
+  foreach ($type in @(@('File', 'FW'), @('Key', 'KW'))) {
+    auditpol /resourceSACL /set /type:$($type[0]) /user:$($Account.name) /success /failure /access:$($type[1]) | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "auditpol /resourceSACL /type:$($type[0]) failed ($LASTEXITCODE)" }
+    auditpol /resourceSACL /type:$($type[0]) /view | Out-Host
+  }
+  $dir = Join-Path $env:SystemDrive 'first-start-write-canary'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  icacls $dir /grant "$($Account.name):(OI)(CI)M" /Q | Out-Host
+  $key = 'HKLM:\SOFTWARE\FirstStartWriteCanary'
+  New-Item -Path $key -Force | Out-Null
+  $acl = Get-Acl $key
+  $acl.AddAccessRule([System.Security.AccessControl.RegistryAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($Account.sid), 'FullControl', 'Allow'))
+  Set-Acl -Path $key -AclObject $acl
+  $State.writeAuditSetup = @{ dir = $dir; key = '\REGISTRY\MACHINE\SOFTWARE\FirstStartWriteCanary'; regKey = 'HKLM\SOFTWARE\FirstStartWriteCanary' }
+}
+
+# Positive control for the write audit: the user writes a file and a registry value outside its
+# profile, where it is allowed to; write-audit must find both.
+function Invoke-WriteCanary($State, [string]$Label) {
+  $setup = $State.writeAuditSetup
+  $name = $Label -replace '[^A-Za-z0-9-]', '-'
+  $logs = @{ StdOut = (Join-Path $Logs "write-canary-$name.stdout.txt"); StdErr = (Join-Path $Logs "write-canary-$name.stderr.txt") }
+  $file = Start-AccountProcess -FilePath "$env:SystemRoot\System32\Robocopy.exe" -ArgumentList "`"$env:SystemRoot\System32`"", "`"$($setup.dir)\$name`"", 'whoami.exe', '/NP', '/NJH' -WorkingDirectory "$env:SystemRoot\System32" @logs
+  $null = $file.WaitForExit(60000)
+  $registry = Start-AccountProcess -FilePath "$env:SystemRoot\System32\reg.exe" -ArgumentList 'add', $setup.regKey, '/v', $name, '/d', '1', '/f' -WorkingDirectory "$env:SystemRoot\System32" @logs
+  $null = $registry.WaitForExit(60000)
+  $canary = @{ label = $Label; name = $name; file = "$($setup.dir)\$name"; fileExit = $file.ExitCode; value = $name; registryExit = $registry.ExitCode }
+  Write-Host "Write canary '$Label': Robocopy exit $($file.ExitCode) (1 = copied), reg add exit $($registry.ExitCode); file exists: $(Test-Path "$($setup.dir)\$name\whoami.exe")"
+  $State.writeCanaries = @(if ($State.writeCanaries) { $State.writeCanaries }) + @($canary)
+}
+
+# Screen pixels of a rectangle (clipped to the virtual screen), layered windows included.
+function Get-ScreenRegion([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]$Name) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $x0 = [math]::Max($Left, $screen.Left); $y0 = [math]::Max($Top, $screen.Top)
+  $x1 = [math]::Min($Left + $Width, $screen.Right); $y1 = [math]::Min($Top + $Height, $screen.Bottom)
+  if ($x1 -le $x0 -or $y1 -le $y0) { return @{ rect = 'outside the screen'; sha256 = $null } }
+  $width = $x1 - $x0; $height = $y1 - $y0
+  Add-NativeType
+  $pixels = [FirstStartNative]::ScreenPixels($x0, $y0, $width, $height)
+  $bitmap = [System.Drawing.Bitmap]::new($width, $height, [System.Drawing.Imaging.PixelFormat]::Format32bppRgb)
+  $data = $bitmap.LockBits([System.Drawing.Rectangle]::new(0, 0, $width, $height), [System.Drawing.Imaging.ImageLockMode]::WriteOnly, $bitmap.PixelFormat)
+  [System.Runtime.InteropServices.Marshal]::Copy($pixels, 0, $data.Scan0, $pixels.Length)
+  $bitmap.UnlockBits($data)
+  $bitmap.Save((Join-Path $Shots "$Name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+  $bitmap.Dispose()
+  $hash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($pixels))
+  return @{ rect = "$x0,$y0 $($width)x$height"; sha256 = $hash }
+}
+
+# Windows of the app tree while it runs: every top-level and message-only window, and for the
+# single-instance window clipboard-manager-siw its styles, size, hit testing and screen pixels.
+function Get-AppWindows($Launch) {
+  Add-NativeType
+  $pids = [int[]]@(Get-Tree $Launch.pid | ForEach-Object { [int]$_.ProcessId })
+  $windows = @([FirstStartNative]::Windows($pids) | ForEach-Object { $row = [ordered]@{}; foreach ($k in $_.Keys) { $row[$k] = $_[$k] }; $row })
+  Open-Group "Windows of the app tree ($($windows.Count))"
+  Write-Table ($windows | ForEach-Object { [pscustomobject]$_ } | Select-Object hwnd, where, pid, title, className, style, exStyle, rect, visible, cloaked, owner, toolWindow, appWindow, layered, layeredAlpha, inScreenArea, taskbarOrAltTab)
+  Close-Group
+  $siw = @($windows | Where-Object { $_.title -eq 'clipboard-manager-siw' })
+  $rows = @(foreach ($window in $siw) {
+      $center = [FirstStartNative]::WindowAt([int]$window.left + [int]($window.width / 2), [int]$window.top + [int]($window.height / 2))
+      $window.windowAtCenter = "$($center.hwnd) $($center.className) '$($center.title)' pid $($center.pid)"
+      $window.hitByPoint = $center.hwnd -eq $window.hwnd
+      $window.pixelsRunning = Get-ScreenRegion $window.left $window.top ([math]::Max(1, [int]$window.width)) ([math]::Max(1, [int]$window.height)) "siw-$($window.hwnd)-running"
+      $window
+    })
+  # Best effort: the taskbar's buttons through UI Automation (Shell_TrayWnd); not every image exposes them.
+  $taskbarButtons = $null
+  try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $tray = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd'))
+    if ($tray) {
+      $buttons = $tray.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
+      $taskbarButtons = @(foreach ($button in $buttons) { $button.Current.Name })
+    }
+  } catch { Write-Host "Taskbar buttons through UI Automation: $($_.Exception.Message)" }
+  Write-Host "Taskbar buttons (UI Automation): $(if ($null -eq $taskbarButtons) { 'not readable' } else { "$($taskbarButtons.Count): $($taskbarButtons -join ' | ')" })"
+  return @{ all = $windows; siw = $rows; taskbarButtons = $taskbarButtons }
+}
+
+# Verdict on clipboard-manager-siw once the app tree is gone: the pixels under it unchanged (it was
+# never drawn), hit testing passes through it, and the shell lists it neither on the taskbar nor in
+# Alt+Tab (WS_EX_TOOLWINDOW without WS_EX_APPWINDOW; visible unowned windows are listed otherwise).
+function Complete-AppWindows($Report) {
+  $results = @(foreach ($window in @($Report.siw)) {
+      $after = Get-ScreenRegion $window.left $window.top ([math]::Max(1, [int]$window.width)) ([math]::Max(1, [int]$window.height)) "siw-$($window.hwnd)-after-stop"
+      $window.pixelsAfterStop = $after
+      $window.samePixels = [bool]$window.pixelsRunning.sha256 -and $window.pixelsRunning.sha256 -eq $after.sha256
+      $window.notOnScreen = $window.samePixels -and -not $window.hitByPoint
+      $window.notListed = -not $window.taskbarOrAltTab -and $window.toolWindow -and -not $window.appWindow
+      $window.onTaskbarByUia = $null -ne $Report.taskbarButtons -and @($Report.taskbarButtons | Where-Object { $_ -match 'clipboard-manager-siw' }).Count -gt 0
+      $window
+    })
+  $Report.siw = $results
+  $Report.ok = $results.Count -gt 0 -and @($results | Where-Object { -not ($_.notOnScreen -and $_.notListed -and -not $_.onTaskbarByUia) }).Count -eq 0
+  $Report.listedAppWindows = @($Report.all | Where-Object { $_.taskbarOrAltTab } | ForEach-Object { "$($_.hwnd) $($_.className) '$($_.title)'" })
+  $Report.text = if ($results.Count -eq 0) { 'no window titled clipboard-manager-siw in the app tree: nothing to check' } else {
+    @($results | ForEach-Object { "$($_.hwnd) class $($_.className): style $($_.style), exStyle $($_.exStyle) (tool window $($_.toolWindow), app window $($_.appWindow), no-activate $($_.noActivate), layered $($_.layered), transparent $($_.transparent)), rect $($_.rect), visible $($_.visible), owner $($_.owner), cloaked $($_.cloaked), layered attributes $($_.layeredAlpha); SHA-256 of the pixels under it running / after stop $($_.pixelsRunning.sha256) / $($_.pixelsAfterStop.sha256) (same: $($_.samePixels)); window at its centre: $($_.windowAtCenter); taskbar/Alt+Tab by shell rule: $($_.taskbarOrAltTab)" }) -join '; ' }
+  Write-Host "clipboard-manager-siw: $($Report.text); other app windows listed on the taskbar/Alt+Tab: $(if ($Report.listedAppWindows.Count) { $Report.listedAppWindows -join ', ' } else { 'none' })"
+  if (-not $Report.ok) { Fail "Window clipboard-manager-siw: $($Report.text)" }
+  return $Report
+}
+
+# Standard user: one more start (the second, no host registration) to ready + 30 s; the app's token
+# and its windows are read while it runs.
+function Invoke-SecondStart($State) {
+  if (-not $Account.standard) { throw 'second-start runs for the standard user only' }
+  if (-not $State.profileReady) { throw 'No profile was created by the first start: the launch would stop in the first-run window' }
+  Invoke-AuditCanary $State 'second-start: start'
+  $launch = Start-App $State 'second-start'
+  $ready = $false; $readyMs = $null; $token = $null; $windows = $null; $failure = $null
+  try {
+    $readyMs = Wait-Ready $launch
+    Write-Host "Second start ready in $readyMs ms (pipe $((Get-AppPipes) -join ', '))"
+    Wait-UntilIdle $launch
+    $token = Get-TokenEvidence $launch.pid
+    $windows = Get-AppWindows $launch
+    Save-Screenshot 'second-start-idle'
+    $ready = $true
+  } catch {
+    $failure = $_.Exception.Message
+    Save-Screenshot 'second-start-failed'
+    Fail "Second start: $failure"
+  }
+  $endMs = Get-LaunchEndMs $launch
+  $stop = Stop-AppTree $launch.pid
+  Start-Sleep -Milliseconds 500
+  if ($windows) { $windows = Complete-AppWindows $windows }
+  $log = Show-AppLog $launch.stderr
+  Add-Launch $State $launch $endMs @{ kind = 'second-start'; ready = $ready; stderr = $log }
+  Invoke-AuditCanary $State 'second-start: end'
+  Test-RegistryUnchanged $State 'after-second-start' 'the second start writes no registry value' (Get-RegistryReference $State) (Save-RegistrySnapshot $State 'after-second-start' -Quiet)
+  $State.secondStart = @{ ready = $ready; readyMs = $readyMs; error = $failure; stop = $stop; stderr = $log; token = $token; windows = $windows }
+  Add-Summary @(
+    '#### Second start (standard user)', '',
+    "- Ready signal: $(if ($ready) { "$readyMs ms after process start, alive $IdleSeconds s later" } else { "**not reached**: $failure" }); app stderr: ``$(if ($log) { $log -replace '\s+', ' ' } else { 'empty' })``",
+    "- App token: $(if ($token) { "$($token.app.user), $($token.app.integrity) integrity, elevated $($token.app.elevated), elevation type $($token.app.elevationType), Administrators enabled $($token.app.administratorsEnabled), session $($token.app.sessionId)" } else { 'not read' })",
+    "- clipboard-manager-siw: $(if ($windows) { $windows.text } else { 'not inspected' })", '')
+}
+
+# Install, app trees and uninstall ran as the standard user without elevation, and no UAC prompt
+# (consent.exe) appeared. From the 4688 events: account, token elevation type, integrity label.
+function Test-AccountProcesses($State, $Creations, $Trees) {
+  $profilePrefix = $Account.profile.TrimEnd('\') + '\'
+  $installer = (Get-Installer).FullName
+  # 4688 names images on other drives by device path (\Device\HarddiskVolumeN\a\...).
+  $rows = @(foreach ($creation in $Creations) {
+      $role = if ($Trees.owner.ContainsKey($creation.key)) { "app ($($Trees.owner[$creation.key]))" }
+      elseif ($creation.image -ieq $installer -or ("$($creation.image)" -like '\Device\HarddiskVolume*' -and "$($creation.image)".EndsWith($installer.Substring(2), [StringComparison]::OrdinalIgnoreCase))) { 'installer' }
+      elseif ("$($creation.image)".StartsWith($profilePrefix, [StringComparison]::OrdinalIgnoreCase)) { 'program in the profile (uninstaller, its copy, clean-up)' }
+      else { $null }
+      if ($role) {
+        [pscustomobject]@{ role = $role; pid = $creation.pid; image = $creation.image; userName = $creation.userName; elevation = $creation.elevation; label = $creation.label
+          ok = ($creation.userName -ieq $Account.name -and $creation.elevation -ne '%%1937' -and $creation.label -in @('S-1-16-8192', 'S-1-16-4096', 'S-1-16-0')) }
+      }
+    })
+  $bad = @($rows | Where-Object { -not $_.ok })
+  $consent = @($Creations | Where-Object { (Get-ImageName $_.image) -eq 'consent.exe' })
+  $administrators = @(Get-Administrators)
+  $result = @{ processes = $rows.Count; installer = @($rows | Where-Object role -eq 'installer').Count
+    uninstaller = @($rows | Where-Object { (Get-ImageName $_.image) -eq 'uninstall.exe' }).Count
+    appRoots = $Trees.roots.Count
+    byToken = @($rows | Group-Object { "$($_.userName) $($_.elevation) $($_.label)" } | ForEach-Object { "$($_.Name) ×$($_.Count)" })
+    bad = @($bad | ForEach-Object { "$($_.role): $($_.image) as $($_.userName), elevation $($_.elevation), label $($_.label)" })
+    consent = @($consent | ForEach-Object { "$($_.image) ($($_.commandLine))" })
+    administrators = $administrators; inAdministrators = (Test-InAdministrators $administrators) }
+  Open-Group "Processes of the install, the app launches and the uninstall, by account and token ($($rows.Count))"
+  Write-Table ($rows | Select-Object role, pid, image, userName, elevation, label, ok)
+  Close-Group
+  Write-Host "By account, elevation type (%%1936 default, %%1937 full, %%1938 limited) and integrity label: $($result.byToken -join ', '); consent.exe: $($consent.Count); Administrators now: $($administrators -join ', ')"
+  if ($bad.Count) { Fail "Processes not run as $($Account.name) without elevation: $($result.bad -join '; ')" }
+  if ($consent.Count) { Fail "A UAC prompt (consent.exe) appeared: $($result.consent -join '; ')" }
+  if ($result.inAdministrators) { Fail "$($Account.name) is in Administrators: $($administrators -join ', ')" }
+  if ($result.installer -eq 0 -or $result.uninstaller -eq 0) { Fail "Install or uninstall processes missing from 4688 (installer $($result.installer), uninstall.exe $($result.uninstaller))" }
+  return $result
+}
+
+# Every file and registry write by the standard user since audit setup (Security 4663 with a write
+# access, 4657) must be in its profile or its HKCU; any denied access fails too.
+function Invoke-WriteAudit($State) {
+  if (-not $Account.standard) { throw 'write-audit runs for the standard user only' }
+  if (-not $State.writeAuditSetup) { throw 'Write auditing was not set up' }
+  $setup = $State.writeAuditSetup
+  Invoke-WriteCanary $State 'write-audit'
+  Start-Sleep -Seconds 3
+  foreach ($type in @('File', 'Key')) { auditpol /resourceSACL /type:$type /view | Out-Host }
+  $since = [DateTimeOffset]::FromUnixTimeMilliseconds([int64]$State.auditStartMs - 2000).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+  $userFilter = "EventData[Data[@Name='SubjectUserSid']='$($Account.sid)']"
+  $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  $events = @(Get-WinEvent -LogName Security -FilterXPath "*[System[(EventID=4663 or EventID=4657) and TimeCreated[@SystemTime>='$since']] and $userFilter]" -ErrorAction SilentlyContinue)
+  $denied = @(Get-WinEvent -LogName Security -FilterXPath "*[System[(EventID=4656 or EventID=4663) and band(Keywords,4503599627370496) and TimeCreated[@SystemTime>='$since']] and $userFilter]" -ErrorAction SilentlyContinue)
+  $writeAccess = '%%4417|%%4418|%%4420|%%4422|%%4424|%%1537|%%1539|%%1540|%%4433|%%4434|%%4437'
+  $userProfile = $Account.profile.TrimEnd('\')
+  $hive = "\REGISTRY\USER\$($Account.sid)"
+  $webViewKey = '\REGISTRY\MACHINE\SOFTWARE\Wow6432Node\Microsoft\EdgeUpdate\ClientStateMedium\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+  $webViewDirs = @(@(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft\EdgeWebView\Application\' })
+  $rows = [System.Collections.Generic.List[object]]::new()
+  foreach ($event in $events) {
+    $data = @{}
+    foreach ($node in ([xml]$event.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
+    if ($event.Id -eq 4663 -and "$($data['AccessList'])" -notmatch $writeAccess) { continue }
+    $object = "$($data['ObjectName'])"
+    $process = "$($data['ProcessName'])"
+    $rule = if (-not $object -or $object -eq '-') { 'unnamed object' }
+    elseif ($object -ieq $userProfile -or $object.StartsWith("$userProfile\", [StringComparison]::OrdinalIgnoreCase)) { 'profile' }
+    elseif ($object -ieq $hive -or $object.StartsWith("$hive\", [StringComparison]::OrdinalIgnoreCase) -or $object.StartsWith("$($hive)_Classes", [StringComparison]::OrdinalIgnoreCase)) { 'HKCU' }
+    elseif ($object.StartsWith('\Device\', [StringComparison]::OrdinalIgnoreCase) -and -not $object.StartsWith('\Device\HarddiskVolume', [StringComparison]::OrdinalIgnoreCase)) { 'device object (console, pipe)' }
+    elseif ($object.StartsWith("$($setup.dir)\", [StringComparison]::OrdinalIgnoreCase) -or $object -ieq $setup.dir -or $object -ieq $setup.key) { 'positive control' }
+    elseif ($object -ieq $webViewKey -and (Get-ImageName $process) -eq 'msedgewebview2.exe' -and @($webViewDirs | Where-Object { $process.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count) { 'WebView2 runtime usage state (ClientStateMedium, writable by Users)' }
+    else { 'OUTSIDE' }
+    $rows.Add([pscustomobject]@{ recordId = $event.RecordId; time = $event.TimeCreated.ToString('HH:mm:ss.fff'); id = $event.Id; rule = $rule; type = $data['ObjectType']; object = $object
+        value = $data['ObjectValueName']; access = ("$($data['AccessList'])" -replace '\s+', ' ').Trim(); process = $process })
+  }
+  $rows = $rows.ToArray()
+  $rows | Export-Csv -NoTypeInformation -Path (Join-Path $Logs 'standard-user-writes.csv')
+  $outside = @($rows | Where-Object rule -eq 'OUTSIDE')
+  $deniedRows = @($denied | ForEach-Object {
+      $data = @{}
+      foreach ($node in ([xml]$_.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
+      "$($_.Id) $($data['ObjectType']) $($data['ObjectName']) by $($data['ProcessName']) ($(("$($data['AccessList'])" -replace '\s+', ' ').Trim()))"
+    })
+  $canaries = @(foreach ($canary in @($State.writeCanaries)) {
+      $fileSeen = @($rows | Where-Object { $_.rule -eq 'positive control' -and $_.object.StartsWith($canary.file, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+      $valueSeen = @($rows | Where-Object { $_.rule -eq 'positive control' -and $_.object -ieq $setup.key -and $_.value -eq $canary.value }).Count -gt 0
+      [pscustomobject]@{ label = $canary.label; fileExit = $canary.fileExit; registryExit = $canary.registryExit; fileSeen = $fileSeen; valueSeen = $valueSeen }
+    })
+  $missing = @($canaries | Where-Object { -not ($_.fileSeen -and $_.valueSeen) })
+  $byRule = @($rows | Group-Object rule | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) ×$($_.Count)" })
+  Write-Host "Write events of $($Account.name) since audit setup: $($events.Count) read in $([math]::Round($timer.Elapsed.TotalSeconds, 1)) s, $($rows.Count) writes ($($byRule -join ', ')); denied: $($deniedRows.Count)"
+  Open-Group 'Writes by process and place'
+  Write-Table ($rows | Group-Object rule, process, type | Sort-Object Count -Descending | Select-Object Count, Name)
+  Close-Group
+  Write-Table ($rows | Where-Object { $_.rule -notin @('profile', 'HKCU') } | Select-Object time, id, rule, type, object, value, access, process)
+  Write-Table $canaries
+  if ($rows | Where-Object rule -like 'WebView2*') {
+    Write-Host "ACL of HKLM\SOFTWARE\Wow6432Node\Microsoft\EdgeUpdate\ClientStateMedium\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}:"
+    (Get-Acl 'HKLM:\SOFTWARE\Wow6432Node\Microsoft\EdgeUpdate\ClientStateMedium\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').Access | Format-Table IdentityReference, RegistryRights, AccessControlType, IsInherited | Out-String -Width 300 | Write-Host
+  }
+  if ($canaries.Count -lt 2 -or $missing.Count) { Fail "Write audit positive control: the user's writes outside its profile were not all logged ($(@($canaries | ForEach-Object { "$($_.label): file $($_.fileSeen), value $($_.valueSeen)" }) -join '; '))" }
+  if ($outside.Count) { Fail "Writes by $($Account.name) outside its profile and HKCU: $(@($outside | Group-Object process, object | ForEach-Object { "$($_.Name) ×$($_.Count)" }) -join '; ')" }
+  if ($deniedRows.Count) { Fail "Accesses denied to $($Account.name): $($deniedRows -join '; ')" }
+  $State.writeAudit = @{ events = $events.Count; writes = $rows.Count; byRule = $byRule; denied = $deniedRows
+    outside = @($outside | Group-Object process, object | ForEach-Object { "$($_.Name) ×$($_.Count)" })
+    canaries = @($canaries | ForEach-Object { "$($_.label): file $($_.fileSeen), value $($_.valueSeen)" })
+    ok = ($canaries.Count -ge 2 -and $missing.Count -eq 0 -and $outside.Count -eq 0 -and $deniedRows.Count -eq 0) }
+  Add-Summary @(
+    '#### Writes by the standard user', '',
+    "Method: global object-access SACL (``auditpol /resourceSACL``) for ``$($Account.name)`` on every file (write data, append, write attributes and extended attributes, delete) and every registry key (set value, create subkey, delete), success and failure, from audit setup (before the install) to this phase (after the uninstall); Security 4663/4657 filtered by the user's SID. Positive controls: the user copies a file into ``$($setup.dir)`` and sets a value under ``$($setup.regKey)`` (both granted to it) at audit setup and here; each must be logged.", '',
+    "- Writes: $($rows.Count) ($($byRule -join ', '))",
+    "- Outside the profile and HKCU: **$(if ($outside.Count) { $State.writeAudit.outside -join '; ' } else { 'none' })**; denied accesses: **$(if ($deniedRows.Count) { $deniedRows -join '; ' } else { 'none' })**",
+    "- Positive controls: $($State.writeAudit.canaries -join '; ')", '')
+}
+
+function Set-StandardUserCriteria($State) {
+  $account = $State.account
+  $audit = $State.accountAudit
+  $tokens = @(foreach ($pair in @(@('first start', $State.firstStart), @('second start', $State.secondStart))) {
+      $app = if ($pair[1] -and $pair[1].token) { $pair[1].token.app } else { $null }
+      [pscustomobject]@{ start = $pair[0]
+        ok = [bool]($app -and $app.userSid -eq $account.sid -and -not $app.elevated -and $app.elevationType -ne 'Full' -and [int]$app.integrityRid -le 0x2000 -and -not $app.administratorsEnabled)
+        text = $(if ($app) { "$($pair[0]): $($app.user), $($app.integrity), elevated $($app.elevated), type $($app.elevationType), Administrators enabled $($app.administratorsEnabled)" } else { "$($pair[0]): no token read" }) }
+    })
+  $c8 = $account -and -not $account.inAdministrators -and $audit -and -not $audit.inAdministrators -and @($audit.bad).Count -eq 0 -and @($audit.consent).Count -eq 0 -and
+  $audit.installer -gt 0 -and $audit.uninstaller -gt 0 -and @($tokens | Where-Object { -not $_.ok }).Count -eq 0
+  Set-Criterion $State '8' $(if ($c8) { 'pass' } else { 'fail' }) $(if ($account -and $audit) { "``$($account.name)`` in Administrators: $($audit.inAdministrators) (members: $(@($audit.administrators) -join ', ')); $($audit.processes) install/app/uninstall processes by 4688 token: $(@($audit.byToken) -join ', '); not the user or elevated: $(if (@($audit.bad).Count) { $audit.bad -join '; ' } else { 'none' }); consent.exe: $(@($audit.consent).Count); $(@($tokens | ForEach-Object text) -join '; '); session: $($account.session)" } else { 'not run' })
+  $writes = $State.writeAudit
+  Set-Criterion $State '9' $(if ($writes -and $writes.ok) { 'pass' } else { 'fail' }) $(if ($writes) { "$($writes.writes) writes ($(@($writes.byRule) -join ', ')); outside profile/HKCU: $(if (@($writes.outside).Count) { $writes.outside -join '; ' } else { 'none' }); denied: $(@($writes.denied).Count); positive controls: $(@($writes.canaries) -join '; ')" } else { 'not run' })
+  $windows = if ($State.secondStart) { $State.secondStart.windows } else { $null }
+  Set-Criterion $State '10' $(if ($windows -and $windows.ok) { 'pass' } else { 'fail' }) $(if ($windows) { $windows.text } else { 'not inspected' })
+}
+
 # One start with the Firefox host key denied to everyone (query value, set value, create subkey):
 # the app cannot read its registration (read error), probes its host, cannot write the key (write
 # error), must log the failure without values that name the user, and must go on to ready.
 function Invoke-RegistryErrors($State) {
+  if ($Account.standard) { throw 'registry-errors runs for the runner''s account only: denying the key needs administrator rights' }
   if (-not $State.profileReady) { throw 'No profile was created by the first start: the launch would stop in the first-run window' }
   $registry = Get-RegistryState $State
   if (-not $registry.reference) { throw 'No registry snapshot after the first start' }
@@ -1218,13 +1700,18 @@ function Invoke-AuditCheck($State) {
   $policyChanges = @(Get-AuditPolicyChanges ([int64]$State.auditStartMs) | Where-Object { $_.recordId -gt [int64]$State.auditPolicyRecordId })
 
   # The uninstall clean-up (the installed app with --cleanup-owned-registration) starts nothing.
+  # Classified in log order by ancestry first: a process started by a clean-up is its child even
+  # when its own command line is a clean-up invocation too.
   $appExe = if ($State.installDir) { Join-Path $State.installDir "$ProductName.exe" } else { '::none::' }
-  $cleanups = @($creations | Where-Object { $_.image -ieq $appExe -and "$($_.commandLine)" -match '--cleanup-owned-registration' })
   $cleanupKeys = @{}
-  foreach ($cleanup in $cleanups) { $cleanupKeys[$cleanup.key] = $true }
-  $cleanupChildren = @(foreach ($creation in $creations) {
-      if ($creation.parentKey -and $cleanupKeys.ContainsKey($creation.parentKey) -and -not $cleanupKeys.ContainsKey($creation.key)) { $cleanupKeys[$creation.key] = $true; $creation }
-    })
+  $cleanups = [System.Collections.Generic.List[object]]::new()
+  $cleanupChildren = [System.Collections.Generic.List[object]]::new()
+  foreach ($creation in $creations) {
+    if ($creation.parentKey -and $cleanupKeys.ContainsKey($creation.parentKey)) { $cleanupKeys[$creation.key] = $true; $cleanupChildren.Add($creation) }
+    elseif ($creation.image -ieq $appExe -and "$($creation.commandLine)" -match '--cleanup-owned-registration') { $cleanupKeys[$creation.key] = $true; $cleanups.Add($creation) }
+  }
+  $cleanups = $cleanups.ToArray()
+  $cleanupChildren = $cleanupChildren.ToArray()
   $cleanupRows = @($cleanups | ForEach-Object {
       [pscustomobject]@{ time = (& $fmt $_.timeMs); pid = $_.pid; commandLine = $_.commandLine
         chain = (@(Get-Ancestry $instances $_.key | ForEach-Object { "$([System.IO.Path]::GetFileName($_.image))#$($_.pid)" }) -join ' <- ') }
@@ -1247,6 +1734,11 @@ function Invoke-AuditCheck($State) {
   Write-Table ($cleanupChildren | Select-Object @{ n = 'time'; e = { & $fmt $_.timeMs } }, pid, parentPid, image, commandLine)
   Close-Group
 
+  # Defender real-time protection on right before and at the end of every launch, and at the install.
+  $realTimeProtectionOff = @(@($launches | Where-Object { -not ($_.realTimeProtection -and $_.realTimeProtection.atStart -and $_.realTimeProtection.atEnd) } | ForEach-Object name) +
+    @(if (-not $State.installRealTimeProtection) { 'install' }))
+  if ($Account.standard) { $State.accountAudit = Test-AccountProcesses $State $creations $trees }
+
   $images = @($descendants | Group-Object { [System.IO.Path]::GetFileName($_.image) } | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) ×$($_.Count)" })
   $State.auditResult = @{ creations = $creations.Count; launches = $launches.Count; rootsSeen = $rootsSeen.Count
     allowed = $allowedCounts
@@ -1260,7 +1752,8 @@ function Invoke-AuditCheck($State) {
     machineWide = @($attributed | ForEach-Object { "$($_.verdict): $($_.chain)" })
     canaries = $canaries.Count; missingCanaries = @($missingCanaries | ForEach-Object label)
     shortWindows = @($shortWindows | ForEach-Object { "$($_.launch): $(if ($null -eq $_.secondsAfterReady) { 'never ready' } else { "$($_.secondsAfterReady) s" })" })
-    minSecondsAfterReady = (@($windows | Where-Object { $null -ne $_.secondsAfterReady } | ForEach-Object secondsAfterReady) | Measure-Object -Minimum).Minimum }
+    minSecondsAfterReady = (@($windows | Where-Object { $null -ne $_.secondsAfterReady } | ForEach-Object secondsAfterReady) | Measure-Object -Minimum).Minimum
+    realTimeProtectionOff = $realTimeProtectionOff }
   $result = $State.auditResult
   if ($rootsSeen.Count -ne $launches.Count) { Fail "Audit saw the creation of $($rootsSeen.Count) of $($launches.Count) app launches" }
   if (@($descendants | Where-Object { $_.image -like '*\msedgewebview2.exe' }).Count -eq 0) { Fail 'Audit attributed no WebView2 child to the app: descendant tracking is not working' }
@@ -1273,9 +1766,10 @@ function Invoke-AuditCheck($State) {
   if ($canaries.Count -eq 0) { Fail 'No audit canary was recorded' }
   if ($missingCanaries.Count) { Fail "Audit canaries missing from Security event 4688 (auditing was not recording then): $($result.missingCanaries -join ', ')" }
   if ($shortWindows.Count) { Fail "Launches observed less than $IdleSeconds s after ready: $($result.shortWindows -join ', ')" }
+  if ($realTimeProtectionOff.Count) { Fail "Defender real-time protection was off at the start or the end of: $($realTimeProtectionOff -join ', ')" }
   Add-Summary @(
     '#### Criterion 2: processes started by the app (allow-list), shells anywhere during start-up', '',
-    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events), replayed in log order as process instances (pid + event record; a parent is the latest earlier instance of its pid, else the process snapshot taken when auditing started). Each of the $($launches.Count) app launches (first start, 5 cold, 5 warm, the registry-error start, the start before uninstall) is followed from its root instance through every descendant until it is killed, at least $IdleSeconds s after ready. Allow-list: ``msedgewebview2.exe`` from the WebView2 runtime folder; on the first start and the registry-error start only, the installed ``native-host\clipboard-manager-host.exe`` started by the app itself, and a ``conhost.exe`` whose parent is that host. Anything else fails. Every powershell/pwsh/cmd/wscript/cscript created during a launch window is also attributed by ancestry: runner tree (Runner.Listener/Runner.Worker, this harness) = allowed, anything else (WMI, COM, scheduler, services) = fail. Audit continuity: $($canaries.Count) canary processes started by the harness at the start and end of each audited phase and after each launch must appear in the log, and no audit-policy change (4719) may occur after setup.",
+    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events), replayed in log order as process instances (pid + event record; a parent is the latest earlier instance of its pid, else the process snapshot taken when auditing started). Each of the $($launches.Count) app launches ($(@($launches | ForEach-Object name) -join ', ')) is followed from its root instance through every descendant until it is killed, at least $IdleSeconds s after ready. Allow-list: ``msedgewebview2.exe`` from the WebView2 runtime folder; on the first start and the registry-error start only, the installed ``native-host\clipboard-manager-host.exe`` started by the app itself, and a ``conhost.exe`` whose parent is that host. Anything else fails. Every powershell/pwsh/cmd/wscript/cscript created during a launch window is also attributed by ancestry: runner tree (Runner.Listener/Runner.Worker, this harness) = allowed, anything else (WMI, COM, scheduler, services) = fail. Audit continuity: $($canaries.Count) canary processes started by the harness at the start and end of each audited phase and after each launch must appear in the log, and no audit-policy change (4719) may occur after setup.",
     '',
     "- App launch creations seen in the audit: $($rootsSeen.Count) / $($launches.Count)",
     "- Observed after ready (ready → app killed or exited): minimum $($result.minSecondsAfterReady) s over $($windows.Count) launches; below $IdleSeconds s: $(if ($shortWindows.Count) { "**$($result.shortWindows -join ', ')**" } else { 'none' })",
@@ -1285,7 +1779,8 @@ function Invoke-AuditCheck($State) {
     "- powershell / pwsh / cmd / wscript / cscript started by the app: **$(if ($violations.Count) { $result.violations -join '; ' } else { 'none' })**",
     "- Same images started outside the runner's tree during the launch windows: **$(if ($unattributed.Count) { $result.unattributed -join '; ' } else { 'none' })**; inside the runner's tree: $(@($attributed | Where-Object verdict -eq 'runner').Count) ($(@($attributed | Where-Object verdict -eq 'runner' | ForEach-Object chain) -join '; '))",
     "- Audit canaries seen: $($canaries.Count - $missingCanaries.Count) / $($canaries.Count); audit-policy changes (4719) after setup: **$(if ($policyChanges.Count) { $result.policyChanges -join '; ' } else { 'none' })**",
-    "- Uninstall clean-up processes: $($cleanups.Count) ($(@($cleanupRows | ForEach-Object chain) -join '; ')); processes they started: **$(if ($cleanupChildren.Count) { $result.cleanupChildren -join '; ' } else { 'none' })**", '')
+    "- Uninstall clean-up processes: $($cleanups.Count) ($(@($cleanupRows | ForEach-Object chain) -join '; ')); processes they started: **$(if ($cleanupChildren.Count) { $result.cleanupChildren -join '; ' } else { 'none' })**",
+    "- Defender real-time protection right before and at the end of each launch, and at the install: $(if ($realTimeProtectionOff.Count) { "**off for $($realTimeProtectionOff -join ', ')**" } else { "on for all $($launches.Count) launches and the install" })", '')
 }
 
 # Defender's detection history; any detection other than the EICAR control file fails.
@@ -1351,7 +1846,7 @@ function Invoke-Uninstall($State) {
   $uninstaller = ($entry[0].UninstallString -replace '^"([^"]+)".*$', '$1')
   $appRunning = -not $launch.process.HasExited
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru
+  $process = Start-AccountProcess -FilePath $uninstaller -ArgumentList '/S'
   $null = $process.Handle
   if (-not $process.WaitForExit(180000)) { Fail 'uninstall.exe did not exit in 180 s' }
   # The NSIS uninstaller re-runs itself from %TEMP% (Au_.exe / Un_*.exe) and returns at once.
@@ -1410,13 +1905,16 @@ function Invoke-Summary($State) {
   $timedRuns = @($State.timed)
   $timedReady = @($timedRuns | Where-Object { $_.readyMs -and -not $_.error }).Count
   $installGate = $State.install -and $State.install.endCanarySeen -and @($State.install.gatedCreations).Count -eq 0
-  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and -not $State.install.autoStarted -and $installGate -and $firstStart -and $firstStart.ready -and $timedReady -eq 2 * $RunsPerKind
-  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode), app started by the installer: $($State.install.autoStarted), app/host/helper/shell creations during the install: $(if ($State.install) { @($State.install.gatedCreations).Count } else { 'n/a' }) (end canary seen: $($State.install.endCanarySeen)); first start ready and alive 30 s later: $($firstStart.ready); timed runs ready and alive 30 s later: $timedReady/$(2 * $RunsPerKind)"
+  # The runner's account also measures 2 x $RunsPerKind timed starts; the standard user one second start.
+  $laterStarts = if ($Account.standard) { [bool]($State.secondStart -and $State.secondStart.ready) } else { $timedReady -eq 2 * $RunsPerKind }
+  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and -not $State.install.autoStarted -and $installGate -and $firstStart -and $firstStart.ready -and $laterStarts
+  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode), app started by the installer: $($State.install.autoStarted), app/host/helper/shell creations during the install: $(if ($State.install) { @($State.install.gatedCreations).Count } else { 'n/a' }) (end canary seen: $($State.install.endCanarySeen)); first start ready and alive 30 s later: $($firstStart.ready); $(if ($Account.standard) { "second start ready and alive 30 s later: $($State.secondStart -and $State.secondStart.ready)" } else { "timed runs ready and alive 30 s later: $timedReady/$(2 * $RunsPerKind)" })"
   $audit = $State.auditResult
   $c2 = $audit -and $State.audit.controlSeen -and $audit.violations.Count -eq 0 -and $audit.unattributed.Count -eq 0 -and $audit.rootsSeen -eq $audit.launches -and
   $audit.descendants -gt 0 -and $audit.canaries -gt 0 -and $audit.missingCanaries.Count -eq 0 -and $audit.shortWindows.Count -eq 0 -and
-  @($audit.notAllowed).Count -eq 0 -and @($audit.policyChanges).Count -eq 0 -and $audit.cleanups -gt 0 -and @($audit.cleanupChildren).Count -eq 0
-  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches observed ≥ $($audit.minSecondsAfterReady) s after ready, $($audit.descendants) child processes ($(@($audit.allowed) -join ', ')); not on the allow-list: $(if (@($audit.notAllowed).Count) { $audit.notAllowed -join '; ' } else { 'none' }); shells outside the runner tree: $(if ($audit.unattributed.Count) { $audit.unattributed -join '; ' } else { 'none' }); canaries missing: $($audit.missingCanaries.Count)/$($audit.canaries); audit-policy changes: $(@($audit.policyChanges).Count); uninstall clean-up children: $(@($audit.cleanupChildren).Count) of $($audit.cleanups) clean-up runs" } else { 'audit not evaluated' })
+  @($audit.notAllowed).Count -eq 0 -and @($audit.policyChanges).Count -eq 0 -and $audit.cleanups -gt 0 -and @($audit.cleanupChildren).Count -eq 0 -and
+  $audit.ContainsKey('realTimeProtectionOff') -and @($audit.realTimeProtectionOff).Count -eq 0
+  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches observed ≥ $($audit.minSecondsAfterReady) s after ready, $($audit.descendants) child processes ($(@($audit.allowed) -join ', ')); not on the allow-list: $(if (@($audit.notAllowed).Count) { $audit.notAllowed -join '; ' } else { 'none' }); shells outside the runner tree: $(if ($audit.unattributed.Count) { $audit.unattributed -join '; ' } else { 'none' }); canaries missing: $($audit.missingCanaries.Count)/$($audit.canaries); audit-policy changes: $(@($audit.policyChanges).Count); uninstall clean-up children: $(@($audit.cleanupChildren).Count) of $($audit.cleanups) clean-up runs; real-time protection off at: $(if (@($audit.realTimeProtectionOff).Count) { $audit.realTimeProtectionOff -join ', ' } else { 'none' })" } else { 'audit not evaluated' })
   $defender = $State.defender
   $c3 = $defender -and $defender.installerScan.exitCode -eq 0 -and $defender.installedScan -and $defender.installedScan.exitCode -eq 0 -and $defender.eicarControl -notlike 'NOT*' -and
   $defender.historyAfterTimedStarts -and $defender.historyAfterTimedStarts.unexpected -eq 0 -and $defender.historyFinal -and $defender.historyFinal.unexpected -eq 0
@@ -1430,19 +1928,27 @@ function Invoke-Summary($State) {
   $registry = $State.registry
   $checks = if ($registry) { @($registry.checks) } else { @() }
   $failedChecks = @($checks | Where-Object { -not $_.ok })
-  $requiredChecks = @('fixture:preInstall', 'after-install', 'fixture:afterFirstStart', 'before-registry-errors', 'after-registry-errors', 'before-uninstall', 'fixture:afterUninstall') +
-  @(foreach ($kind in @('cold', 'warm')) { foreach ($index in 1..$RunsPerKind) { "after-$kind-$index" } })
+  $requiredChecks = if ($Account.standard) { @('fixture:preInstall', 'after-install', 'fixture:afterFirstStart', 'after-second-start', 'before-uninstall', 'fixture:afterUninstall') }
+  else {
+    @('fixture:preInstall', 'after-install', 'fixture:afterFirstStart', 'before-registry-errors', 'after-registry-errors', 'before-uninstall', 'fixture:afterUninstall') +
+    @(foreach ($kind in @('cold', 'warm')) { foreach ($index in 1..$RunsPerKind) { "after-$kind-$index" } })
+  }
   $missingChecks = @($requiredChecks | Where-Object { $_ -notin @($checks | ForEach-Object id) })
   $c6 = $checks.Count -gt 0 -and $failedChecks.Count -eq 0 -and $missingChecks.Count -eq 0
-  Set-Criterion $State '6' $(if ($c6) { 'pass' } else { 'fail' }) "$($checks.Count - $failedChecks.Count)/$($checks.Count) registry checks passed$(if ($failedChecks.Count) { "; failed: $(@($failedChecks | ForEach-Object { $_.label }) -join '; ')" })$(if ($missingChecks.Count) { "; not run: $($missingChecks -join ', ')" }) (snapshots of both HKCU views compared with first-start-registry.json before the install, after the first start and after the uninstall; every later start compared value for value and by key last-write time)"
+  Set-Criterion $State '6' $(if ($c6) { 'pass' } else { 'fail' }) "$($checks.Count - $failedChecks.Count)/$($checks.Count) registry checks passed$(if ($failedChecks.Count) { "; failed: $(@($failedChecks | ForEach-Object { $_.label }) -join '; ')" })$(if ($missingChecks.Count) { "; not run: $($missingChecks -join ', ')" }) (snapshots of both views of the account's HKCU, of HKCU\Software\WOW6432Node and of HKLM compared with first-start-registry.json before the install, after the first start and after the uninstall, runner-owned sibling keys with the pre-install snapshot; every later start compared value for value and by key last-write time)"
   $errors = $State.registryErrors
   $c7 = $errors -and $errors.ok
   Set-Criterion $State '7' $(if ($c7) { 'pass' } else { 'fail' }) $(if ($errors) { "ready with the key denied: $($errors.ready); harness read $($errors.harnessRead), write $($errors.harnessWrite); stderr: $(@($errors.failureLines) -join ' '); user-identifying values: $(if (@($errors.identifying).Count) { $errors.identifying -join ', ' } else { 'none' })" } else { 'not run' })
-  $titles = @{ '1' = 'Silent install (nothing started by it), start, ready signal'; '2' = 'App trees start only WebView2 (and the own host on the first start); no shell from start to ready + 30 s'
+  if ($Account.standard) { Set-StandardUserCriteria $State }
+  $titles = @{ '1' = 'Silent install (nothing started by it), start, ready signal'; '2' = 'App trees start only WebView2 (and the own host on the first start); no shell from start to ready + 30 s; Defender real-time protection on'
     '3' = 'Defender scan with current definitions'; '4' = 'Sizes, start-up time, idle memory recorded'; '5' = 'Silent uninstall, no process left'
     '6' = 'Browser-host registry: same keys, values, types and views as the reg.exe app; later starts write nothing; uninstall removes only what the app owns'
-    '7' = 'Registry access denied: start-up continues, failure logged without user values' }
-  $ids = @('1', '2', '3', '4', '5', '6', '7')
+    '7' = 'Registry access denied: start-up continues, failure logged without user values'
+    '8' = 'Standard user, no elevation: install, starts and uninstall run as a local user outside Administrators, unelevated, no UAC prompt'
+    '9' = 'No write outside the standard user''s profile and HKCU'
+    '10' = 'Single-instance window clipboard-manager-siw: not on screen, not in Alt+Tab, not on the taskbar' }
+  # The runner's account: timed starts and the registry-error start; the standard user: criteria 8-10.
+  $ids = if ($Account.standard) { @('1', '2', '3', '5', '6', '8', '9', '10') } else { @('1', '2', '3', '4', '5', '6', '7') }
   $lines = @('#### Criteria', '', '| # | Criterion | Verdict | Evidence |', '| --- | --- | --- | --- |')
   foreach ($id in $ids) {
     $lines += "| $id | $($titles[$id]) | **$($criteria[$id].verdict)** | $($criteria[$id].evidence) |"
@@ -1465,27 +1971,34 @@ function Invoke-Diagnostics($State) {
   $appErrors = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -ErrorAction SilentlyContinue |
       Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting', '.NET Runtime') -or $_.Message -match 'ClipBoard Manager|msedgewebview2' })
   Write-Table ($appErrors | Select-Object TimeCreated, Id, ProviderName, @{ n = 'Message'; e = { ($_.Message -split "`n" | Select-Object -First 4) -join ' ' } })
-  $crashpad = Join-Path $env:LOCALAPPDATA "$WebViewDataMarker\EBWebView\Crashpad\reports"
-  if (Test-Path $crashpad) { Get-ChildItem $crashpad | Out-String | Write-Host }
+  if ($Account.localAppData) {
+    $crashpad = Join-Path $Account.localAppData "$WebViewDataMarker\EBWebView\Crashpad\reports"
+    if (Test-Path $crashpad) { Get-ChildItem $crashpad | Out-String | Write-Host }
+  }
   Get-ChildItem $Logs | Format-Table Name, Length | Out-String | Write-Host
 }
 
 # ---------------------------------------------------------------- main
 
 $state = Read-State
+$Account = Get-Account $state
+$UserData = if ($Account.appData) { Join-Path $Account.appData $ProductName } else { $null }
 try {
   switch ($Phase) {
     'environment' { Invoke-Environment $state }
+    'standard-user' { Invoke-StandardUser $state }
     'defender-installer' { Invoke-DefenderInstaller $state }
     'audit-setup' { Invoke-AuditSetup $state }
     'install' { Invoke-Install $state }
     'first-start' { Invoke-FirstStart $state }
+    'second-start' { Invoke-SecondStart $state }
     'timed-starts' { Invoke-TimedStarts $state }
     'registry-errors' { Invoke-RegistryErrors $state }
     'defender-installed' { Invoke-DefenderInstalled $state }
     'uninstall' { Invoke-Uninstall $state }
     'defender-history' { Invoke-DefenderHistory $state }
     'audit-check' { Invoke-AuditCheck $state }
+    'write-audit' { Invoke-WriteAudit $state }
     'summary' { Invoke-Summary $state }
     'diagnostics' { Invoke-Diagnostics $state }
   }

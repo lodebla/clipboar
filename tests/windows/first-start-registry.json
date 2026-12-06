@@ -4,8 +4,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -42,8 +41,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -75,6 +73,17 @@
         ],
         "subkeys": []
       }
+    },
+    "elsewhere": {
+      "HKCU\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null
     }
   },
   "afterFirstStart": {
@@ -82,8 +91,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -130,8 +138,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -173,6 +180,17 @@
         ],
         "subkeys": []
       }
+    },
+    "elsewhere": {
+      "HKCU\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null
     }
   },
   "afterUninstall": {
@@ -180,8 +198,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -222,8 +239,7 @@
       "Software\\Google\\Chrome\\NativeMessagingHosts": {
         "values": [],
         "subkeys": [
-          "com.lorenzo.clipboard_manager",
-          "com.microsoft.browsercore"
+          "com.lorenzo.clipboard_manager"
         ]
       },
       "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
@@ -259,6 +275,17 @@
         ],
         "subkeys": []
       }
+    },
+    "elsewhere": {
+      "HKCU\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKCU\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "HKLM\\Software\\WOW6432Node\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null
     }
   }
 }
