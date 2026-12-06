@@ -119,6 +119,33 @@ jobs:
           path: ${{ steps.installer.outputs.path }}
           if-no-files-found: error
 
+  # The native-messaging host's in-process registry adapter (WindowsRegistry) against the real
+  # HKCU registry: the RegistryPort contract tests in native_host_registration.rs, Windows only.
+  windows-registry-port:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - name: RegistryPort contract on the Windows registry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $output = cargo test --manifest-path src-tauri/Cargo.toml -p desktop-services --test native_host_registration -- windows_registry_port:: 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $output
+          if ($code -ne 0) { exit $code }
+          # A filter that matches nothing passes: require the four Windows tests.
+          if ($output -notmatch 'test result: ok\. 4 passed') { Write-Host '::error::Expected the 4 windows_registry_port tests to pass'; exit 1 }
+
   # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
   # silent install, first run, ready signal, process-creation audit, Defender scans,
   # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.

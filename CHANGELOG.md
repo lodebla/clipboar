@@ -17,6 +17,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - Complete the 0.13.0 cutover while preserving the `ClipBoard Manager` identity and existing profile path and format. Windows profile ownership blocks concurrent legacy-runtime access, but real Windows runtime qualification remains pending; Linux has no released legacy shared-profile support.
 
+- On Windows the app writes the browser-host registration through the Windows registry API inside the process instead of running `reg.exe` at every start; the `windows-first-start` CI job now allows an app launch to start only WebView2 and, on the first start, its own native host.
+
 ### Fixed
 
 - Preserve foreign browser and autostart registrations when uninstalling Tauri; remove only registrations and login entries owned by the Tauri installation.

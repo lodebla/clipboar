@@ -382,71 +382,60 @@ pub trait RegistryPort: Send + Sync {
     async fn remove(&self, key: &str);
 }
 
-/// Extracts the default value from `reg query <key> /ve` output: the text after
-/// `REG_SZ` and whitespace, trimmed.
-pub fn parse_reg_query_output(output: &str) -> Option<String> {
-    output.lines().find_map(|line| {
-        let rest = &line[line.find("REG_SZ")? + "REG_SZ".len()..];
-        if !rest.starts_with(char::is_whitespace) {
-            return None;
-        }
-        let value = rest.trim();
-        (!value.is_empty()).then(|| value.to_owned())
-    })
-}
-
-/// `reg.exe` through `std::process`: arguments are never interpreted by a shell.
+/// The current user's registry through the Win32 registry API, inside the process
+/// (`windows-registry`); no helper program is started. Keys are `HKCU\...` paths; a
+/// 64-bit process sees the 64-bit view, where `HKCU\Software` is shared by both views.
+/// Errors carry the Win32 code only, never the key's value (a user's profile path).
 #[cfg(windows)]
 #[derive(Clone, Copy, Debug, Default)]
-pub struct RegExeRegistry;
+pub struct WindowsRegistry;
 
+/// `HKCU\<path>` → `<path>` below `HKEY_CURRENT_USER`.
 #[cfg(windows)]
-impl RegExeRegistry {
-    async fn reg(args: Vec<String>) -> std::io::Result<String> {
-        tokio::task::spawn_blocking(move || {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            let output = Command::new("reg")
-                .args(&args)
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()?;
-            if output.status.success() {
-                Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-            } else {
-                Err(std::io::Error::other(format!(
-                    "reg exited with {}",
-                    output.status
-                )))
-            }
-        })
-        .await
-        .map_err(std::io::Error::other)?
-    }
+fn current_user_path(key: &str) -> Option<&str> {
+    key.strip_prefix("HKCU\\")
 }
 
 #[cfg(windows)]
 #[async_trait]
-impl RegistryPort for RegExeRegistry {
+impl RegistryPort for WindowsRegistry {
+    /// Only a non-empty `REG_SZ` default value counts, trimmed.
     async fn read(&self, key: &str) -> Option<String> {
-        let output = Self::reg(vec!["query".into(), key.into(), "/ve".into()])
-            .await
+        let value = windows_registry::CURRENT_USER
+            .open(current_user_path(key)?)
+            .ok()?
+            .get_value("")
             .ok()?;
-        parse_reg_query_output(&output)
+        if value.ty() != windows_registry::Type::String {
+            return None;
+        }
+        let text = String::try_from(value).ok()?;
+        let text = text.trim();
+        (!text.is_empty()).then(|| text.to_owned())
     }
 
+    /// Sets the default value as `REG_SZ`, creating the key and its parents as needed.
     async fn write(&self, key: &str, value: &str) -> DesktopResult<()> {
-        Self::reg(
-            ["add", key, "/ve", "/t", "REG_SZ", "/d", value, "/f"]
-                .map(str::to_owned)
-                .to_vec(),
-        )
-        .await?;
-        Ok(())
+        let path = current_user_path(key).ok_or_else(|| {
+            desktop_contracts::DesktopError::new("IO", "Registry key is not under HKCU")
+        })?;
+        windows_registry::CURRENT_USER
+            .create(path)
+            .and_then(|key| key.set_string("", value))
+            .map_err(|error| {
+                desktop_contracts::DesktopError::new(
+                    "IO",
+                    format!("Registry write failed (HRESULT {:#010x})", error.code().0 as u32),
+                )
+            })
     }
 
+    /// Deletes the key with its values and subkeys.
     async fn remove(&self, key: &str) {
-        // Already absent.
-        let _ = Self::reg(vec!["delete".into(), key.into(), "/f".into()]).await;
+        if let Some(path) = current_user_path(key) {
+            // Already absent.
+            let _ = windows_registry::CURRENT_USER.remove_tree(path);
+        }
     }
 }
 
