@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - Added the Tauri v2/Rust desktop runtime as the production desktop shell, replacing Electron while retaining the shared Preact/Vite renderer.
 - Added production-TypeScript golden fixture generators, bidirectional profile and key-handoff interoperability tests, native-host relay integration, and matched history/query/capture benchmarks.
+- Added the `windows-app-roundtrip` CI job: on a clean Windows runner the installed app records text copied in Notepad, pastes a Tooltip-chosen item (non-ASCII, emoji, line break) into Notepad and an Edge textarea and an image into Edge, answers its global shortcuts to real key input, and opens its tray menu; all input is real (`SendInput`). Added the `windows-desktop-e2e` job: the desktop E2E specs and the paste matrix (Notepad, Chrome, Edge, Firefox) on Windows.
 - Added a same-machine Tauri vs Electron performance comparison (`docs/perf/tauri-vs-electron.md`). On Linux, Tauri is about 9× smaller on disk and runs queries 3–7× faster. It starts slower, uses more idle PSS (+28%), and has a higher p95 when opening overlays.
 - Added the `windows-first-start` CI job: it installs the unsigned installer on a clean Windows runner, completes the first run, waits for the ready signal, fails if the app starts a shell or script host, scans with Microsoft Defender, records sizes, cold/warm start-up and idle memory, and uninstalls silently.
 
@@ -19,6 +20,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Fixed
 
+- Windows: choosing an item in the Tooltip or Quick Armory pasted nothing (`permission-denied` / `target.reactivation-failed`, the item only copied). Reactivating the target checked the foreground window right after `SetForegroundWindow`, before Windows had finished activating the other app's window; it now waits up to 300 ms for the activation to settle.
 - Preserve foreign browser and autostart registrations when uninstalling Tauri; remove only registrations and login entries owned by the Tauri installation.
 - Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
 - Bound each desktop-link connection to four admitted requests and four queued output frames, backpressuring requests and closing stalled broadcast consumers.
