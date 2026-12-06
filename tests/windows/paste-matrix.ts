@@ -1039,7 +1039,8 @@ async function executeAttempt(
       required: app.required,
       ...(app.driver === "collaboration" && !dryRun ? { manual: true } : {}),
     };
-  } catch {
+  } catch (error) {
+    logAttemptError(app, test, repetition, "attempt", error);
     attempt = {
       appId: app.id,
       caseId: test.id,
@@ -1053,13 +1054,15 @@ async function executeAttempt(
   } finally {
     try {
       await overlay?.hide();
-    } catch {
+    } catch (error) {
+      logAttemptError(app, test, repetition, "overlay hide", error);
       attempt.passed = false;
       attempt.reason = "driver unavailable";
     }
     try {
       await driver.close();
-    } catch {
+    } catch (error) {
+      logAttemptError(app, test, repetition, "driver close", error);
       attempt.passed = false;
       attempt.reason = "driver unavailable";
     }
@@ -1067,13 +1070,20 @@ async function executeAttempt(
       try {
         if (prior.type === "image") await clipboard.writeImage(prior.content);
         else await clipboard.writeText(prior.content);
-      } catch {
+      } catch (error) {
+        logAttemptError(app, test, repetition, "clipboard restore", error);
         attempt.passed = false;
         attempt.reason = "transaction failed";
       }
     }
   }
   return attempt;
+}
+
+/** The verdict keeps only a short reason; the log keeps the error that produced it. */
+function logAttemptError(app: MatrixApp, test: MatrixCase, repetition: number, stage: string, error: unknown): void {
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  process.stderr.write(`[paste-matrix] ${app.id}/${test.id}#${repetition} ${stage}: ${detail.split("\n").slice(0, 4).join(" | ")}\n`);
 }
 
 export async function runMatrix(
