@@ -25,12 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # Both Cargo workspaces share CARGO_TARGET_DIR (native/target).
+      # Both Cargo workspaces share CARGO_TARGET_DIR (native/target). rust-cache prunes
+      # the target dir once per listed workspace, keeping only that workspace's
+      # dependencies, so listing both would keep only their intersection. src-tauri
+      # depends on every native crate, so its dependency set covers both workspaces.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            native -> target
-            src-tauri -> ../native/target
+          workspaces: src-tauri -> ../native/target
           cache-on-failure: true
       - name: Install Tauri Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
@@ -79,9 +80,7 @@ jobs:
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            native -> target
-            src-tauri -> ../native/target
+          workspaces: src-tauri -> ../native/target
           cache-on-failure: true
       - uses: ilammy/msvc-dev-cmd@v1
         with:
