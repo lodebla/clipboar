@@ -119,6 +119,145 @@ jobs:
           path: ${{ steps.installer.outputs.path }}
           if-no-files-found: error
 
+  # The installed app does its job (tests/windows/app-roundtrip/roundtrip.mjs): text copied in
+  # Notepad reaches its history; an item chosen in the Tooltip is pasted into Notepad and Edge and
+  # read back; image round trip; global shortcuts and tray. All user input is real (SendInput).
+  windows-app-roundtrip:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      APP_ROUNDTRIP_INSTALLER_DIR: installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner input probe (session, foreground, SendInput, clipboard)
+        run: node tests/windows/app-roundtrip/roundtrip.mjs probe
+      - name: Silent install
+        run: node tests/windows/app-roundtrip/roundtrip.mjs install
+      - name: First start and first run
+        run: node tests/windows/app-roundtrip/roundtrip.mjs start
+      - name: 1a Text copied in Notepad is the newest history item
+        run: node tests/windows/app-roundtrip/roundtrip.mjs copy
+      - name: 1b Chosen item pasted into Notepad and Edge
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs paste
+      - name: 1d Global shortcuts and tray icon
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs shortcut-tray
+      - name: 1c Image copied and pasted
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs image
+      - name: Stop the app
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs stop
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-app-roundtrip-diagnostics
+          path: ${{ runner.temp }}/app-roundtrip
+          if-no-files-found: warn
+
+  # The desktop E2E specs (tests/e2e-desktop) and the paste matrix (tests/windows/paste-matrix.ts)
+  # on Windows: debug E2E app driven through tauri-driver/msedgedriver, run de-elevated
+  # (tests/windows/desktop-e2e/prepare.ps1 says why); matrix against Notepad, Chrome, Edge, Firefox.
+  windows-desktop-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      MATRIX_APPS: notepad,chrome,edge,firefox
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the E2E app, seed-profile, paste-interop and tauri-driver
+        run: |
+          npm run build:extension:chrome
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build:desktop-ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # tauri.windows.conf.json bundles these two as resources; tauri-build needs them to exist.
+          node scripts/build-native-host.mjs --target win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/build-win-helper.mjs --target x86_64-pc-windows-gnu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --manifest-path src-tauri/Cargo.toml -p clipboard-desktop --features e2e,custom-protocol
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --manifest-path src-tauri/Cargo.toml -p desktop-e2e-tools --bin seed-profile --bin paste-interop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: WebView2 driver, gsudo and checkout permissions
+        run: ./tests/windows/desktop-e2e/prepare.ps1
+      - name: Desktop E2E specs (de-elevated)
+        id: specs
+        continue-on-error: true
+        env:
+          CLIPBOARD_DESKTOP_E2E_SKIP_BUILD: "1"
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'desktop-e2e'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $envFile = Join-Path $out 'env.json'
+          Get-ChildItem env: | Select-Object Name, Value | ConvertTo-Json | Set-Content -LiteralPath $envFile -Encoding utf8
+          & $env:GSUDO --integrity Medium pwsh -NoProfile -File tests/windows/desktop-e2e/run-specs.ps1 -EnvFile $envFile -OutDir $out
+          "gsudo exit: $LASTEXITCODE"
+          if (Test-Path (Join-Path $out 'specs.log')) { "----- specs.log -----"; Get-Content (Join-Path $out 'specs.log') }
+          $exit = if (Test-Path (Join-Path $out 'specs.exit')) { [int](Get-Content (Join-Path $out 'specs.exit')) } else { 1 }
+          exit $exit
+      - name: Desktop E2E spec table
+        if: ${{ !cancelled() }}
+        run: node tests/windows/desktop-e2e/report.mjs specs
+      - name: Paste matrix (Notepad, Chrome, Edge, Firefox)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          npx playwright install firefox
+          npx tsx tests/windows/paste-matrix.ts --apps $env:MATRIX_APPS --repetitions 3 --report artifacts/paste-matrix.json
+          "paste-matrix exit: $LASTEXITCODE (non-zero also when the plan is partial)"
+      - name: Paste matrix table
+        if: ${{ !cancelled() }}
+        run: node tests/windows/desktop-e2e/report.mjs matrix artifacts/paste-matrix.json $env:MATRIX_APPS
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-desktop-e2e-diagnostics
+          path: |
+            ${{ runner.temp }}/desktop-e2e
+            .artifacts/browser-qa/desktop-e2e
+            artifacts/paste-matrix.json
+          if-no-files-found: warn
+
   # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
   # silent install, first run, ready signal, process-creation audit, Defender scans,
   # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.

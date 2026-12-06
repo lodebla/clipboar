@@ -1,0 +1,114 @@
+<#
+.SYNOPSIS
+  Line-oriented JSON agent over Win32Native.cs, driven by roundtrip.mjs.
+
+.DESCRIPTION
+  Reads one request per line on stdin ({"id":1,"cmd":"keys","args":{...}}) and writes one reply
+  per line on stdout ({"id":1,"result":...} or {"id":1,"error":"..."}). Text crosses the pipe as
+  base64 UTF-8 (fields ending in B64) so that non-ASCII text is compared byte for byte.
+#>
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 1
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+Add-Type -Path (Join-Path $PSScriptRoot 'Win32Native.cs')
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+function ConvertTo-B64([string]$Text) { if ($null -eq $Text) { return $null }; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Text)) }
+function ConvertFrom-B64([string]$Text) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Text)) }
+function Get-Hwnd($Arguments) { [ClipboarWin4.Native]::Parse([string]$Arguments.hwnd) }
+
+$NotifyRoot = 'HKCU:\Control Panel\NotifyIconSettings'
+
+$Handlers = @{
+  session      = {
+    param($a)
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $result = [ClipboarWin4.Native]::Session()
+    $result['apartment'] = "$([Threading.Thread]::CurrentThread.GetApartmentState())"
+    $result['elevated'] = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $result['user'] = $identity.Name
+    $result['screen'] = "$([Windows.Forms.SystemInformation]::VirtualScreen)"
+    $result['workingArea'] = "$([Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"
+    $result
+  }
+  foreground   = { param($a) [ClipboarWin4.Native]::Foreground() }
+  windows      = { param($a) , @([ClipboarWin4.Native]::TopLevel([int]$a.pid)) }
+  children     = { param($a) , @([ClipboarWin4.Native]::Children((Get-Hwnd $a))) }
+  activate     = { param($a) [ClipboarWin4.Native]::Activate((Get-Hwnd $a)) }
+  keys         = { param($a) @{ sent = [ClipboarWin4.Native]::SendKeys([string]$a.chord) } }
+  type         = { param($a) @{ sent = [ClipboarWin4.Native]::TypeText((ConvertFrom-B64 $a.textB64)) } }
+  click        = { param($a) @{ sent = [ClipboarWin4.Native]::Click([int]$a.x, [int]$a.y, [string]$a.button) } }
+  close        = { param($a) @{ posted = [ClipboarWin4.Native]::Close((Get-Hwnd $a)) } }
+  gettext      = {
+    param($a)
+    $window = Get-Hwnd $a
+    $edit = [ClipboarWin4.Native]::EditControl($window)
+    if ($edit -eq [IntPtr]::Zero) { throw "No Edit/RichEdit control under $($a.hwnd): $((@([ClipboarWin4.Native]::Children($window)) | ForEach-Object { $_.ClassName }) -join ', ')" }
+    @{ edit = [ClipboarWin4.Native]::Describe($edit); textB64 = (ConvertTo-B64 ([ClipboarWin4.Native]::GetText($edit))) }
+  }
+  settext      = {
+    param($a)
+    $edit = [ClipboarWin4.Native]::EditControl((Get-Hwnd $a))
+    if ($edit -eq [IntPtr]::Zero) { throw "No Edit/RichEdit control under $($a.hwnd)" }
+    @{ ok = [ClipboarWin4.Native]::SetText($edit, (ConvertFrom-B64 $a.textB64)) }
+  }
+  clipboard    = {
+    param($a)
+    $result = [ClipboarWin4.Native]::Clipboard()
+    if ($result.ContainsKey('text')) { $result['textB64'] = ConvertTo-B64 ([string]$result['text']); $result.Remove('text') | Out-Null }
+    $result
+  }
+  notifyrect   = { param($a) [ClipboarWin4.Native]::NotifyIconRect((Get-Hwnd $a), [uint32]$a.id) }
+  menuitems    = { param($a) , @([ClipboarWin4.Native]::MenuItems((Get-Hwnd $a))) }
+  screenshot   = {
+    param($a)
+    $bounds = [Windows.Forms.SystemInformation]::VirtualScreen
+    $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+      $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size)
+      $bitmap.Save([string]$a.path, [Drawing.Imaging.ImageFormat]::Png)
+    } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    @{ path = $a.path; size = "$($bounds.Width)x$($bounds.Height)" }
+  }
+  # Windows records every notification-area icon it has seen under NotifyIconSettings.
+  notifysettings = {
+    param($a)
+    , @(Get-ChildItem $NotifyRoot -ErrorAction SilentlyContinue | ForEach-Object {
+        $item = Get-ItemProperty $_.PSPath
+        @{ key = $_.PSChildName
+          executablePath = "$($item.PSObject.Properties['ExecutablePath'].Value)"
+          initialTooltip = "$($item.PSObject.Properties['InitialTooltip'].Value)"
+          isPromoted = $item.PSObject.Properties['IsPromoted'].Value }
+      })
+  }
+  promote      = {
+    param($a)
+    $changed = @()
+    foreach ($key in @(Get-ChildItem $NotifyRoot -ErrorAction SilentlyContinue)) {
+      $path = "$((Get-ItemProperty $key.PSPath).PSObject.Properties['ExecutablePath'].Value)"
+      if ($path -like "*$($a.match)*") {
+        Set-ItemProperty -Path $key.PSPath -Name IsPromoted -Value 1 -Type DWord
+        $changed += $key.PSChildName
+      }
+    }
+    @{ promoted = $changed }
+  }
+}
+
+[Console]::Out.WriteLine('{"ready":true}')
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  if (-not $line.Trim()) { continue }
+  $request = $line | ConvertFrom-Json -AsHashtable
+  try {
+    $handler = $Handlers[[string]$request.cmd]
+    if (-not $handler) { throw "Unknown command: $($request.cmd)" }
+    $arguments = if ($request.ContainsKey('args') -and $request.args) { $request.args } else { @{} }
+    $result = & $handler $arguments
+    $reply = @{ id = $request.id; result = $result }
+  } catch {
+    $reply = @{ id = $request.id; error = "$($_.Exception.Message)" }
+  }
+  [Console]::Out.WriteLine(($reply | ConvertTo-Json -Depth 8 -Compress))
+}
