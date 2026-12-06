@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, tauri, "ci/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
       CARGO_BUILD_JOBS: 2
@@ -24,6 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # Both Cargo workspaces share CARGO_TARGET_DIR (native/target).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native -> target
+            src-tauri -> ../native/target
+          cache-on-failure: true
       - name: Install Tauri Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: actions/setup-node@v4
@@ -54,3 +62,60 @@ jobs:
       - run: node scripts/build-extension.mjs ${{ matrix.target }}
       - name: Check the built manifest
         run: node -e "const m=require('./dist/bex-${{ matrix.target }}/manifest.json'); if(m.version!==require('./package.json').version) process.exit(1)"
+
+  # Unsigned Windows installer, built with the repository's own wrapper. Signing
+  # credentials are absent, so sign-windows.mjs leaves every binary unsigned.
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native -> target
+            src-tauri -> ../native/target
+          cache-on-failure: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build unsigned installer
+        shell: pwsh
+        run: |
+          $start = Get-Date
+          npm run build:desktop:windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $seconds = [int]((Get-Date) - $start).TotalSeconds
+          "BUILD_SECONDS=$seconds" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Locate installer
+        id: installer
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $setup = Get-Item -LiteralPath (Join-Path $env:CARGO_TARGET_DIR "x86_64-pc-windows-msvc/release/bundle/nsis/ClipBoard Manager_${version}_x64-setup.exe")
+          $sha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "path=$($setup.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          @(
+            "### Unsigned Windows installer"
+            ""
+            "| File | Size | SHA-256 | Build step |"
+            "| --- | --- | --- | --- |"
+            "| ``$($setup.Name)`` | $($setup.Length) bytes ($([math]::Round($setup.Length / 1MB, 2)) MiB) | ``$sha256`` | $($env:BUILD_SECONDS) s |"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error

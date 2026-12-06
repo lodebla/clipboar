@@ -63,7 +63,6 @@ jobs:
       CARGO_INCREMENTAL: 0
       CLIPBOARD_CHROME_EXTENSION_ID: ${{ vars.CLIPBOARD_CHROME_EXTENSION_ID }}
       CLIPBOARD_EDGE_EXTENSION_ID: ${{ vars.CLIPBOARD_EDGE_EXTENSION_ID }}
-      WIN_CSC_FILE: ${{ runner.temp }}/clipboard-signing.pfx
       WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -85,9 +84,12 @@ jobs:
         shell: pwsh
         env:
           WIN_CSC_BASE64: ${{ secrets.WIN_CSC_BASE64 }}
+        # The runner context is not available in job-level env; export the path from here.
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_BASE64)) { throw "WIN_CSC_BASE64 is required" }
-          [IO.File]::WriteAllBytes($env:WIN_CSC_FILE, [Convert]::FromBase64String($env:WIN_CSC_BASE64))
+          $file = Join-Path $env:RUNNER_TEMP "clipboard-signing.pfx"
+          [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:WIN_CSC_BASE64))
+          "WIN_CSC_FILE=$file" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - run: npm run release:desktop:windows
       - name: Rename installer
         shell: pwsh
@@ -103,7 +105,7 @@ jobs:
       - name: Remove signing certificate
         if: always()
         shell: pwsh
-        run: Remove-Item -LiteralPath $env:WIN_CSC_FILE -Force -ErrorAction SilentlyContinue
+        run: if ($env:WIN_CSC_FILE) { Remove-Item -LiteralPath $env:WIN_CSC_FILE -Force -ErrorAction SilentlyContinue }
 
   publish:
     needs: [version, extension, windows]
