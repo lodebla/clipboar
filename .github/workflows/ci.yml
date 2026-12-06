@@ -118,3 +118,63 @@ jobs:
           name: windows-installer-unsigned
           path: ${{ steps.installer.outputs.path }}
           if-no-files-found: error
+
+  # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
+  # silent install, first run, ready signal, process-creation audit, Defender scans,
+  # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.
+  windows-first-start:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      FIRST_START_INSTALLER_DIR: installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner environment
+        run: ./tests/windows/first-start-smoke.ps1 -Phase environment
+      - name: Process-creation audit
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-setup
+      - name: Defender definitions and installer scan
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installer
+      - name: Silent install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase install
+      - name: First start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase first-start
+      - name: Cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase timed-starts
+      - name: Defender scan of the installed folder
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed
+      - name: Silent uninstall with the app running
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase uninstall
+      - name: Shells and script hosts started by the app
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-check
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase summary
+      - name: Diagnostics
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase diagnostics
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-first-start-diagnostics
+          path: ${{ runner.temp }}/first-start
+          if-no-files-found: warn

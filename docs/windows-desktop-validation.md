@@ -88,6 +88,10 @@ Questa verifica usa l'app normalmente, senza eseguire lo smoke test dell'install
 
 Riporta versione, prima apertura, riaperture e risultato dell'incolla. Il tempo misurato nei test con un adattatore simulato non certifica il tempo del componente Windows reale.
 
+### CI first start (unsigned installer)
+
+The `windows-first-start` CI job runs `tests/windows/first-start-smoke.ps1` on a fresh `windows-latest` runner after `windows-installer`, one step per phase. It removes the runner's Defender exclusions, turns real-time protection on, updates definitions, checks an EICAR control and scans the installer. It then enables process-creation auditing (Security event 4688) and installs with `/S`. It completes the first run (plain profile, pairing postponed) through the WebView2 DevTools protocol, opened for that one launch by the HKLM `AdditionalBrowserArguments` policy, since runner processes are elevated. The ready signal is the sync pipe `\\.\pipe\clipboard-manager-<id>`, the last start-up step. The job times 5 cold starts (standby list purged) and 5 warm ones, samples process-tree memory 30 s after ready, scans the installed folder, uninstalls with `/S` while the app runs, and fails if the app or its descendants started `powershell`, `pwsh`, `cmd`, `wscript` or `cscript`. The job summary holds the numbers; the `windows-first-start-diagnostics` artifact holds logs, the 4688 export and screenshots. It does not replace the disposable-account installer smoke below: the runner session is elevated, has no legacy install, and does not test upgrades or paste.
+
 Build and smoke-test only in a disposable Windows user or fresh VM:
 
 ```powershell

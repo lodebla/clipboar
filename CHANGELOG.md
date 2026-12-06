@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 - Added the Tauri v2/Rust desktop runtime as the production desktop shell, replacing Electron while retaining the shared Preact/Vite renderer.
 - Added production-TypeScript golden fixture generators, bidirectional profile and key-handoff interoperability tests, native-host relay integration, and matched history/query/capture benchmarks.
 - Added a same-machine Tauri vs Electron performance comparison (`docs/perf/tauri-vs-electron.md`). On Linux, Tauri is about 9× smaller on disk and runs queries 3–7× faster. It starts slower, uses more idle PSS (+28%), and has a higher p95 when opening overlays.
+- Added the `windows-first-start` CI job: it installs the unsigned installer on a clean Windows runner, completes the first run, waits for the ready signal, fails if the app starts a shell or script host, scans with Microsoft Defender, records sizes, cold/warm start-up and idle memory, and uninstalls silently.
 
 ### Changed
 
