@@ -202,11 +202,13 @@ async function optional(method, ...args) {
 }
 
 const FILTERS = { date: "all", pin: "all", source: "all", language: "", app: "", format: "" };
+let queryToken = 0;
 async function listItems() {
   const items = [];
   for (let offset = 0; ; offset += 100) {
+    queryToken += 1;
     const page = await api("queryHistory", {
-      clientId: "electron-upgrade", token: offset + 1, query: "", category: "all", filters: FILTERS, offset, limit: 100,
+      clientId: "electron-upgrade", token: queryToken, query: "", category: "all", filters: FILTERS, offset, limit: 100,
     });
     if (!page.success) throw new Error(`queryHistory: ${page.error ?? JSON.stringify(page)}`);
     items.push(...page.items);
@@ -285,16 +287,43 @@ async function create() {
   const expected = { items: [], pinnedId: null, slot: null, snippet: null, shared: {}, desktop: {}, crypto };
   for (const probe of PROBES) {
     setClipboard(probe.text);
-    const captured = await waitFor(`capture of ${probe.key}`, async () => {
-      for (const item of await listItems()) {
-        if (known.has(item.id)) continue;
-        const text = (await content(item.id)) ?? item.content ?? item.preview ?? null;
-        known.set(item.id, text);
-        const firstLine = normalize(probe.text).split("\n")[0];
-        if (normalize(text) === normalize(probe.text) || (report.payloadError && normalize(text).includes(firstLine))) return { item, text: probe.text };
+    let captured;
+    try {
+      captured = await waitFor(`capture of ${probe.key}`, async () => {
+        for (const item of await listItems()) {
+          if (known.has(item.id)) continue;
+          const text = (await content(item.id)) ?? item.content ?? item.preview ?? null;
+          known.set(item.id, text);
+          const firstLine = normalize(probe.text).split("\n")[0];
+          if (normalize(text) === normalize(probe.text) || (report.payloadError && normalize(text).includes(firstLine))) return { item, text: probe.text };
+        }
+        return null;
+      }, 20_000);
+    } catch (error) {
+      // Why nothing was captured: what the clipboard holds, what the app lists, the app's own diagnostics.
+      let clipboardNow;
+      try {
+        clipboardNow = execFileSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"], { encoding: "utf8" });
+      } catch (readError) {
+        clipboardNow = `Get-Clipboard failed: ${readError.message}`;
       }
-      return null;
-    }, 20_000);
+      let helpers;
+      try {
+        // Electron's native clipboard reader is a long-lived PowerShell child of the app.
+        helpers = execFileSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+          "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|pwsh|ClipBoard' } | ForEach-Object { '{0} parent {1} {2}: {3}' -f $_.ProcessId, $_.ParentProcessId, $_.Name, ([string]$_.CommandLine).Substring(0, [Math]::Min(300, ([string]$_.CommandLine).Length)) }"], { encoding: "utf8" });
+      } catch (listError) {
+        helpers = `process list failed: ${listError.message}`;
+      }
+      step(`capture of ${probe.key} failed`, {
+        clipboardNow,
+        helpers,
+        known: [...known.values()],
+        query: await optional("queryHistory", { clientId: "electron-upgrade-diag", token: 1, query: "", category: "all", filters: FILTERS, offset: 0, limit: 20 }),
+        diagnostics: await optional("getDiagnostics"),
+      });
+      throw error;
+    }
     expected.items.push({ key: probe.key, id: captured.item.id, type: captured.item.type, content: captured.text, summary: captured.item });
     step(`captured ${probe.key}`, { id: captured.item.id, type: captured.item.type, preview: captured.item.preview });
   }

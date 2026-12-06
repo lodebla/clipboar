@@ -328,8 +328,8 @@ function Show-Inventory([string]$Title, $Files) {
 }
 
 function Compare-Inventory($Before, $After) {
-  $old = @{}; foreach ($f in @($Before)) { $old[$f.path] = $f }
-  $new = @{}; foreach ($f in @($After)) { $new[$f.path] = $f }
+  $old = @{}; foreach ($f in @($Before | Where-Object { $_ })) { $old[$f.path] = $f }
+  $new = @{}; foreach ($f in @($After | Where-Object { $_ })) { $new[$f.path] = $f }
   $changed = @(foreach ($path in $old.Keys) { if ($new.ContainsKey($path) -and $new[$path].sha256 -ne $old[$path].sha256) { $path } }) | Sort-Object
   $removed = @(foreach ($path in $old.Keys) { if (-not $new.ContainsKey($path)) { $path } }) | Sort-Object
   $added = @(foreach ($path in $new.Keys) { if (-not $old.ContainsKey($path)) { $path } }) | Sort-Object
@@ -436,7 +436,17 @@ function Stop-App($State, [string]$App) {
 }
 
 function Invoke-Driver([string]$Command, [string]$Name, [string[]]$Arguments) {
-  $all = @($Driver, $Command, '--out', $Out, '--name', $Name) + $Arguments
+  # pwsh drops empty native arguments, which would shift the driver's options: leave such options out.
+  $kept = [System.Collections.Generic.List[string]]::new()
+  for ($i = 0; $i -lt @($Arguments).Count; $i++) {
+    $arg = @($Arguments)[$i]
+    $next = if ($i + 1 -lt @($Arguments).Count) { @($Arguments)[$i + 1] } else { $null }
+    if ($arg -like '--*' -and $next -ne $null -and $next -notlike '--*' -and [string]::IsNullOrEmpty([string]$next) -eq $false) { $kept.Add($arg); $kept.Add($next); $i++; continue }
+    if ($arg -like '--*' -and $i + 1 -lt @($Arguments).Count -and [string]::IsNullOrEmpty([string]$next)) { Write-Host "driver option $arg has no value: left out"; $i++; continue }
+    $kept.Add($arg)
+  }
+  $all = @($Driver, $Command, '--out', $Out, '--name', $Name) + @($kept)
+  Remove-Item -LiteralPath (Join-Path $Out "cdp-$Name.json") -ErrorAction SilentlyContinue
   $ErrorActionPreference = 'Continue'
   node @all 2>&1 | Out-Host
   $code = $LASTEXITCODE
