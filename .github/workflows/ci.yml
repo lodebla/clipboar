@@ -146,6 +146,134 @@ jobs:
           # A filter that matches nothing passes: require the four Windows tests.
           if ($output -notmatch 'test result: ok\. 4 passed') { Write-Host '::error::Expected the 4 windows_registry_port tests to pass'; exit 1 }
 
+  # The Electron app's installer (0.11.2, the last Electron release) for the upgrade job. The public
+  # repository has no release asset, so it is built unsigned from main at the 0.11.2 commit with the
+  # release workflow's command (npm run build:electron), and cached by that commit.
+  windows-electron-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      ELECTRON_COMMIT: 2cae994757820deeb794eeddf410d9b6c468a486
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: electron-installer
+          key: electron-installer-0.11.2-${{ env.ELECTRON_COMMIT }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ELECTRON_COMMIT }}
+          path: electron-src
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron-src/package-lock.json
+      - name: Build the Electron 0.11.2 installer from main
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: electron-src
+        run: |
+          $start = Get-Date
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $npmSeconds = [int]((Get-Date) - $start).TotalSeconds
+          npm run build:electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $seconds = [int]((Get-Date) - $start).TotalSeconds
+          New-Item -ItemType Directory -Force -Path ../electron-installer | Out-Null
+          Copy-Item -LiteralPath 'dist/electron/Packaged/ClipBoard Manager Setup 0.11.2.exe' -Destination ../electron-installer/
+          "ELECTRON_BUILD=built in $seconds s (npm ci $npmSeconds s, build:electron $($seconds - $npmSeconds) s)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Describe the installer
+        run: |
+          $setup = Get-Item -LiteralPath 'electron-installer/ClipBoard Manager Setup 0.11.2.exe'
+          $sha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $build = if ($env:ELECTRON_BUILD) { $env:ELECTRON_BUILD } else { 'restored from the cache (key electron-installer-0.11.2-<commit>)' }
+          @(
+            "### Electron 0.11.2 installer (built from main $($env:ELECTRON_COMMIT.Substring(0, 7)), unsigned)"
+            ""
+            "| File | Size | SHA-256 | Build |"
+            "| --- | --- | --- | --- |"
+            "| ``$($setup.Name)`` | $($setup.Length) bytes | ``$sha256`` | $build |"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          Write-Host "$($setup.FullName) $($setup.Length) bytes SHA-256 $sha256; $build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer/*.exe
+          if-no-files-found: error
+
+  # Upgrade from the Electron app on a clean runner (tests/windows/electron-upgrade.ps1): Electron
+  # 0.11.2 installed and given data through the app, the Tauri installer run beside it, the Tauri
+  # first start on that profile, autostart, both uninstall orders. The summary phase is the gate.
+  windows-electron-upgrade:
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [plain, encrypted]
+        electron-at-install: [closed, running]
+    env:
+      UPGRADE_PROFILE_MODE: ${{ matrix.profile }}
+      UPGRADE_ELECTRON_AT_INSTALL: ${{ matrix.electron-at-install }}
+      UPGRADE_TAURI_INSTALLER_DIR: tauri-installer
+      UPGRADE_ELECTRON_INSTALLER_DIR: electron-installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner, baseline and expectations
+        run: ./tests/windows/electron-upgrade.ps1 -Phase environment
+      - name: Install Electron 0.11.2
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-install
+      - name: Electron first run and data
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-data
+      - name: Install the Tauri app over it
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-install
+      - name: Tauri first start on the Electron profile
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-first-start
+      - name: Autostart at logon
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase autostart
+      - name: Uninstall Tauri, Electron keeps working
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase uninstall-tauri
+      - name: Uninstall Electron, Tauri keeps working
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase uninstall-electron
+      - name: Findings and criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-electron-upgrade-${{ matrix.profile }}-${{ matrix.electron-at-install }}
+          path: ${{ runner.temp }}/electron-upgrade
+          if-no-files-found: warn
+
   # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
   # silent install, first run, ready signal, process-creation audit, Defender scans,
   # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.

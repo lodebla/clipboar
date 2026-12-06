@@ -143,6 +143,7 @@ The Windows build script targets the Tauri app at `x86_64-pc-windows-msvc`, whil
 | `npm run test:desktop` / `npm run test:release` | Rust + desktop E2E / extension debug suite + desktop suite. |
 | `npm run test:windows-paste -- --adapter window-keystroke --report artifacts/paste-window-keystroke.json` | Run the Windows paste matrix and write a report; real target/app checks require Windows. |
 | `tests/windows/first-start-smoke.ps1 -Phase <phase>` | CI `windows-first-start` job only (disposable runner): silent install, first run, ready signal, process-creation audit, Defender scans, cold/warm start-up and idle memory, silent uninstall. |
+| `tests/windows/electron-upgrade.ps1 -Phase <phase>` | CI `windows-electron-upgrade` job only (disposable runner): Electron 0.11.2 installed with data, Tauri installed beside it, Tauri first start on the Electron profile, autostart, both uninstall orders. |
 | `npm run benchmark:history-search` | Run the TypeScript search-engine benchmark. |
 | `npx playwright test --config playwright.desktop.config.ts tests/e2e-desktop/desktop-performance.spec.ts` | Run the real desktop scale scenario (10,000 text clips and 500 image clips); the suite records its measurements under the configured test artifact directory. |
 
