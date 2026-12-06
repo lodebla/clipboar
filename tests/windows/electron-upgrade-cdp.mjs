@@ -97,6 +97,12 @@ class Page {
       if (message.error) waiter.reject(new Error(message.error.message));
       else waiter.resolve(message.result);
     });
+    // A window that closes or navigates away drops its socket: fail the calls in flight instead of
+    // leaving them pending (node would exit with an unsettled top-level await).
+    socket.addEventListener("close", () => {
+      for (const waiter of this.pending.values()) waiter.reject(new Error(`CDP socket closed for ${url}`));
+      this.pending.clear();
+    });
   }
 
   send(method, params = {}) {
@@ -372,6 +378,11 @@ async function create() {
   }
   if (desktop.shortcuts?.toggleTooltip !== TOOLTIP_SHORTCUT) throw new Error(`Tooltip shortcut not applied: ${JSON.stringify(desktop.shortcuts)}`);
   expected.desktop["shortcuts.toggleTooltip"] = TOOLTIP_SHORTCUT;
+  // The pin state as Electron reports it is the reference (assigning a Quick Slot pins the item too).
+  const probeIds = new Set(expected.items.map((item) => item.id));
+  expected.pinnedIds = (await listItems()).filter((item) => probeIds.has(item.id) && pinnedOf(item)).map((item) => item.id);
+  if (!expected.pinnedIds.includes(expected.pinnedId)) throw new Error(`setPinned did not pin ${expected.pinnedId}: pinned ${JSON.stringify(expected.pinnedIds)}`);
+  step("pinned after creation", { pinnedIds: expected.pinnedIds, keys: expected.items.filter((item) => expected.pinnedIds.includes(item.id)).map((item) => item.key) });
   writeFileSync(join(out, "expected.json"), `${JSON.stringify(expected, null, 2)}\n`);
   report.expected = expected;
   await read();
@@ -418,7 +429,7 @@ function compare(expected) {
     const got = byId.get(want.id) ?? report.items.find((item) => normalize(item.content) === normalize(want.content));
     if (!got) { result.missing.push({ key: want.key, id: want.id, content: want.content }); continue; }
     if (normalize(got.content) !== normalize(want.content)) result.contentMismatch.push({ key: want.key, want: want.content, got: got.content });
-    const wantPinned = want.id === expected.pinnedId;
+    const wantPinned = (expected.pinnedIds ?? [expected.pinnedId]).includes(want.id);
     if (pinnedOf(got) !== wantPinned) result.pinnedMismatch.push({ key: want.key, want: wantPinned, got: pinnedOf(got) });
     result.present.push({ key: want.key, id: got.id, sameId: got.id === want.id, pinned: pinnedOf(got) });
   }

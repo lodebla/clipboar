@@ -482,6 +482,25 @@ function Format-Comparison($Comparison) {
   return $parts -join '; '
 }
 
+# Security 4688 (created: pid, image, creator pid, command line) and 4689 (ended: pid, image, exit status)
+# since $SinceMs, in log order, printed as a table and returned as lines.
+function Show-ProcessAudit([string]$Title, [int64]$SinceMs) {
+  $start = [DateTimeOffset]::FromUnixTimeMilliseconds($SinceMs - 2000).LocalDateTime
+  $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = @(4688, 4689); StartTime = $start } -ErrorAction SilentlyContinue | Sort-Object RecordId)
+  $rows = foreach ($event in $events) {
+    $p = $event.Properties
+    if ($event.Id -eq 4688) {
+      [pscustomobject]@{ event = 'start'; time = $event.TimeCreated.ToString('HH:mm:ss.fff'); pid = [int64]$p[4].Value; image = [string]$p[5].Value; parentOrStatus = "parent $([int64]$p[7].Value)"; commandLine = [string]$p[8].Value }
+    } else {
+      [pscustomobject]@{ event = 'end'; time = $event.TimeCreated.ToString('HH:mm:ss.fff'); pid = [int64]$p[5].Value; image = [string]$p[6].Value; parentOrStatus = ('exit 0x{0:X}' -f [int64]$p[4].Value); commandLine = '' }
+    }
+  }
+  Open-Group "$Title ($(@($rows).Count) events)"
+  Write-Table @($rows)
+  Close-Group
+  return @($rows | ForEach-Object { "$($_.time) $($_.event) $($_.pid) $([IO.Path]::GetFileName($_.image)) $($_.parentOrStatus) $($_.commandLine)".Trim() })
+}
+
 function Invoke-Uninstaller($Entry, [string[]]$Arguments) {
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
   $process = Start-Process -FilePath $Entry.uninstaller -ArgumentList $Arguments -PassThru
@@ -549,6 +568,16 @@ function Invoke-Environment($State) {
   $policyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
   New-Item -Path $policyKey -Force | Out-Null
   Set-ItemProperty -Path $policyKey -Name $ExeName -Value "--remote-debugging-port=$TauriPort"
+  # Process creation and termination auditing (Security 4688/4689, command lines): shows which
+  # process an uninstaller starts and which app processes end while it runs.
+  foreach ($subcategory in @('{0CCE922B-69AE-11D9-BED3-505054503030}', '{0CCE922C-69AE-11D9-BED3-505054503030}')) {
+    auditpol /set /subcategory:$subcategory /success:enable | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "auditpol /set $subcategory failed ($LASTEXITCODE)" }
+  }
+  $auditKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
+  New-Item -Path $auditKey -Force | Out-Null
+  Set-ItemProperty -Path $auditKey -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
+  wevtutil sl Security /ms:268435456 | Out-Host
   $baseline = Get-Snapshot $State 'baseline'
   Show-Snapshot $baseline
   Save-Screenshot 'environment'
@@ -656,6 +685,10 @@ function Invoke-ElectronData($State) {
 function Invoke-TauriInstall($State) {
   $installer = Get-SingleInstaller $TauriInstallerDir
   $sha = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+  # The runner ends a step's processes with the step, so the "running" variant starts Electron here.
+  if ($ElectronAtInstall -eq 'running' -and @(Get-MainPids $State 'electron').Count -eq 0) {
+    $null = Wait-Pipe (Start-AppProcess $State 'electron' 'electron-before-tauri-install')
+  }
   $electronBefore = @(Get-MainPids $State 'electron')
   Write-Host "Tauri installer $($installer.Name) SHA-256 $sha; Electron main processes before: $($electronBefore -join ', ')"
   if ($ElectronAtInstall -eq 'running' -and $electronBefore.Count -eq 0) { throw 'Electron should be running for this variant but is not' }
@@ -850,7 +883,9 @@ function Invoke-UninstallElectron($State) {
   $tauriPids = @(Get-MainPids $State 'tauri')
   $arguments = @(($entry.uninstallString -replace '^"[^"]+"\s*', '') -split '\s+' | Where-Object { $_ }) + @('/S')
   Write-Host "Electron uninstaller: $($entry.uninstaller) $($arguments -join ' ')"
+  $uninstallStartMs = Get-NowMs
   $run = Invoke-Uninstaller $entry $arguments
+  $State.uninstallElectronProcesses = @(Show-ProcessAudit "Processes started and ended during the Electron uninstall (Security 4688/4689; Tauri main pid(s) $($tauriPids -join ', '))" $uninstallStartMs)
   Start-Sleep -Seconds 3
   Save-Screenshot 'after-electron-uninstall'
   $tauriAfter = @(Get-MainPids $State 'tauri')
@@ -897,7 +932,11 @@ function Invoke-UninstallElectron($State) {
   $ok = $reinstall.exitCode -eq 0 -and $run.exitCode -eq 0 -and $tauriAlive -and $tauriRead.comparison.ok -and $tauriReadAfter.comparison.ok -and
     $restartRead.comparison.ok -and $tauriShortcuts.Count -ge 2 -and -not $electronLeft -and $profileFilesLost.Count -eq 0 -and
     $tauriAutostartAfter.Count -eq 0 -and $tauriHostsAfter.Count -eq 0 -and $tauriAutostartRestart.Count -eq 1 -and $tauriHostsRestart.Count -eq $tauriHostsBefore.Count
-  Set-Criterion $State 'U2' $(if ($ok) { 'pass' } else { 'fail' }) "Tauri reinstalled (exit $($reinstall.exitCode)) and running: $(Format-Comparison $tauriRead.comparison). Electron uninstall: exit $($run.exitCode) in $($run.seconds) s; Electron dir left: $electronLeft; Tauri kept running: $tauriAlive; Tauri data afterwards: $(Format-Comparison $tauriReadAfter.comparison); Tauri shortcuts working: $($tauriShortcuts.Count); shortcut changes: $($State.uninstallElectron.shortcutChanges -join ' '); autostart changes: $(if ($State.uninstallElectron.autostartChanges.Count) { $State.uninstallElectron.autostartChanges -join ' ' } else { 'none' }); host changes: $(if ($State.uninstallElectron.hostChanges.Count) { $State.uninstallElectron.hostChanges -join ' ' } else { 'none' }); host files: $($State.uninstallElectron.hostFileChanges -join ' '); Tauri autostart/hosts before restart: $($tauriAutostartAfter.Count)/$($tauriHostsAfter.Count) (of $($tauriHostsBefore.Count) hosts); after a Tauri restart: $($tauriAutostartRestart.Count)/$($tauriHostsRestart.Count), data: $(Format-Comparison $restartRead.comparison); app-data files removed: $($profileFilesLost.Count)"
+  # Who stopped Tauri: its 4689 end event and the programs the uninstaller started (PowerShell, taskkill).
+  $tauriEnded = @($State.uninstallElectronProcesses | Where-Object { $line = $_; @($tauriPids | Where-Object { $line -match " end $_ " }).Count })
+  $killers = @($State.uninstallElectronProcesses | Where-Object { $_ -match ' start \d+ (powershell|pwsh|taskkill|cmd)\.exe ' })
+  $State.uninstallElectronKill = @{ tauriEnded = $tauriEnded; started = $killers }
+  Set-Criterion $State 'U2' $(if ($ok) { 'pass' } else { 'fail' }) "Tauri reinstalled (exit $($reinstall.exitCode)) and running: $(Format-Comparison $tauriRead.comparison). Electron uninstall: exit $($run.exitCode) in $($run.seconds) s; Electron dir left: $electronLeft; Tauri kept running: $tauriAlive; Tauri end event during the uninstall: $(if ($tauriEnded.Count) { $tauriEnded -join ' | ' } else { 'none' }); shells/taskkill started during the uninstall: $(if ($killers.Count) { $killers -join ' | ' } else { 'none' }); Tauri data afterwards: $(Format-Comparison $tauriReadAfter.comparison); Tauri shortcuts working: $($tauriShortcuts.Count); shortcut changes: $($State.uninstallElectron.shortcutChanges -join ' '); autostart changes: $(if ($State.uninstallElectron.autostartChanges.Count) { $State.uninstallElectron.autostartChanges -join ' ' } else { 'none' }); host changes: $(if ($State.uninstallElectron.hostChanges.Count) { $State.uninstallElectron.hostChanges -join ' ' } else { 'none' }); host files: $($State.uninstallElectron.hostFileChanges -join ' '); Tauri autostart/hosts before restart: $($tauriAutostartAfter.Count)/$($tauriHostsAfter.Count) (of $($tauriHostsBefore.Count) hosts); after a Tauri restart: $($tauriAutostartRestart.Count)/$($tauriHostsRestart.Count), data: $(Format-Comparison $restartRead.comparison); app-data files removed: $($profileFilesLost.Count)"
   Add-Summary @("- **Uninstall Electron, Tauri running**: exit $($run.exitCode); Tauri kept running: **$tauriAlive**; Tauri data afterwards: **$(Format-Comparison $tauriReadAfter.comparison)**; Tauri autostart entries right after: **$($tauriAutostartAfter.Count)**, browser-host registrations: **$($tauriHostsAfter.Count)/$($tauriHostsBefore.Count)**; after a Tauri restart: $($tauriAutostartRestart.Count) and $($tauriHostsRestart.Count)/$($tauriHostsBefore.Count). Shortcut changes: $(if ($State.uninstallElectron.shortcutChanges.Count) { ($State.uninstallElectron.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
 }
 
@@ -941,7 +980,7 @@ function Invoke-Summary($State) {
   if ($State.tauriWhileElectron) { $lines += "- Tauri started while Electron runs: process alive $($State.tauriWhileElectron.secondAlive), windows: $(if (@($State.tauriWhileElectron.windows).Count) { (Format-Cell ($State.tauriWhileElectron.windows -join ' || ')) } else { 'none' })" }
   if ($State.autostart) { $lines += "- **Autostart at logon after the upgrade**: $($State.autostart.effective) entr$(if ($State.autostart.effective -eq 1) { 'y' } else { 'ies' }) ($(@($State.autostart.apps) -join ', '))" }
   if ($State.tauriFirstStart) { $lines += "- **Electron files after the Tauri first start**: $(if (@($State.tauriFirstStart.changedFiles).Count + @($State.tauriFirstStart.removedFiles).Count + @($State.tauriFirstStart.addedFiles).Count) { "not byte-identical: changed $(@($State.tauriFirstStart.changedFiles) -join ', '); removed $(@($State.tauriFirstStart.removedFiles) -join ', '); added $(@($State.tauriFirstStart.addedFiles) -join ', ')" } else { 'byte-identical' })" }
-  if ($State.uninstallElectron) { $lines += "- **Electron uninstall vs Tauri**: Tauri autostart entries right after $($State.uninstallElectron.autostartAfter), host registrations $($State.uninstallElectron.hostsAfter)/$($State.uninstallElectron.hostsBefore); restored by the next Tauri start: $($State.uninstallElectron.autostartAfterRestart) and $($State.uninstallElectron.hostsAfterRestart)/$($State.uninstallElectron.hostsBefore)" }
+  if ($State.uninstallElectron) { $lines += "- **Electron uninstall vs Tauri**: running Tauri app $(if ($State.uninstallElectron.tauriAlive) { 'kept running' } else { "**stopped** ($(if ($State.uninstallElectronKill -and @($State.uninstallElectronKill.tauriEnded).Count) { @($State.uninstallElectronKill.tauriEnded) -join ' | ' } else { 'no end event recorded' }))" }); Tauri autostart entries right after $($State.uninstallElectron.autostartAfter), host registrations $($State.uninstallElectron.hostsAfter)/$($State.uninstallElectron.hostsBefore); restored by the next Tauri start: $($State.uninstallElectron.autostartAfterRestart) and $($State.uninstallElectron.hostsAfterRestart)/$($State.uninstallElectron.hostsBefore)" }
   $lines += @('', '#### Criteria (verdict = observation against what the code says)', '', '| Criterion | Expected (code) | Verdict | Observed |', '| --- | --- | --- | --- |')
   foreach ($id in $titles.Keys) {
     if ($id -notin $required -and -not $criteria[$id]) { continue }
