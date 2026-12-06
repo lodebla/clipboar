@@ -1,6 +1,6 @@
 {
   "name": "clipboard-manager",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Clipboar: clipboard history for your browser and Windows desktop, with encrypted local sync",
   "productName": "ClipBoard Manager",
   "author": "Lorenzo De Blasiis",
@@ -16,11 +16,23 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "tauri dev",
+    "dev:desktop:ui": "vite --config vite.desktop.config.ts --host 127.0.0.1 --port 9000 --strictPort",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
     "build": "npm run build:extension",
     "build:extension": "node scripts/build-extension.mjs chrome",
     "build:extension:chrome": "node scripts/build-extension.mjs chrome",
     "build:extension:firefox": "node scripts/build-extension.mjs firefox",
     "build:desktop-ui": "vite build --config vite.desktop.config.ts",
+    "build:desktop": "node scripts/build-desktop-linux.mjs",
+    "prebuild:desktop": "npm run version:sync",
+    "build:desktop:windows": "node scripts/build-desktop-windows.mjs",
+    "prebuild:desktop:windows": "npm run version:sync",
+    "release:desktop:windows": "node scripts/tauri-release-preflight.mjs",
+    "prerelease:desktop:windows": "npm run version:sync",
+    "test:desktop:e2e": "npx playwright test --config playwright.desktop.config.ts",
     "typecheck": "tsc --noEmit -p .",
     "build:native-host": "node scripts/build-native-host.mjs",
     "build:native-host:windows": "node scripts/build-native-host.mjs --target win-x64",
@@ -42,13 +54,11 @@
     "version:major": "node scripts/bump-version.js major",
     "version:sync": "node scripts/sync-version.js",
     "prebuild": "npm run version:sync",
-    "test:desktop": "vitest run tests/unit/electron tests/integration/electron && playwright test --config playwright.electron.config.ts",
-    "test:security": "vitest run tests/security",
+    "test:rust": "node scripts/test-rust.mjs",
+    "test:desktop": "npm run test:rust && npm run test:desktop:e2e",
+    "test:security": "node scripts/test-rust.mjs --security",
     "test:windows-paste": "tsx tests/windows/paste-matrix.ts",
-    "test:release": "npm run test:debug && npm run test:desktop && npm run test:security",
-    "build:electron": "node scripts/build-electron.mjs",
-    "build:electron:release": "node scripts/release-preflight.mjs",
-    "prebuild:electron": "node scripts/build-native-host.mjs --target win-x64 && node scripts/build-win-helper.mjs"
+    "test:release": "npm run test:debug && npm run test:desktop"
   },
   "dependencies": {
     "@tabler/icons-preact": "^3.49.0",
@@ -59,15 +69,12 @@
     "webextension-polyfill": "^0.12.0"
   },
   "devDependencies": {
-    "@electron/packager": "^18.4.4",
     "@playwright/test": "^1.59.1",
     "@preact/preset-vite": "^2.10.6",
     "@tauri-apps/cli": "^2.12.4",
     "@types/node": "^20.4.5",
     "@types/webextension-polyfill": "^0.12.4",
     "autoprefixer": "^10.4.14",
-    "electron": "^39.2.7",
-    "electron-builder": "^26.15.3",
     "esbuild": "^0.27.7",
     "eslint": "^8.46.0",
     "eslint-config-prettier": "^8.10.0",
@@ -78,15 +85,14 @@
     "tsx": "^4.21.0",
     "typescript": "^5.1.6",
     "vite": "^7.3.0",
-    "vitest": "^4.1.2"
+    "vitest": "^4.1.2",
+    "webdriverio": "^10.1.0"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0",
+    "node": ">=22.12.0",
     "npm": ">=10"
   },
   "allowScripts": {
-    "esbuild": true,
-    "electron": true,
-    "electron-winstaller": true
+    "esbuild": true
   }
 }

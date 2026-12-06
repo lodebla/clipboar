@@ -14,7 +14,7 @@ import type { LinkPreview } from "./link-preview";
  * The platform-neutral port every history surface (browser popup, browser
  * tooltip, desktop tooltip, desktop Quick Armory) consumes. Browser surfaces
  * are backed by the extension background; desktop surfaces are backed by
- * typed preload IPC into the Electron main process.
+ * typed Tauri commands and events into the Rust desktop runtime.
  */
 export interface SurfaceClient {
   queryHistory(query: HistoryQuery): Promise<HistoryPage>;

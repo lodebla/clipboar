@@ -2,11 +2,15 @@
  * Desktop overlay chrome layered on top of the shared Tooltip CSS
  * (`generateTooltipCSS`). Rendered inside the overlay's shadow root, so the
  * global styles of the application entry never reach it.
+ *
+ * The shared CSS resets the host with `all: initial !important` for web pages;
+ * without the `!important` here the desktop host collapses to a zero-size
+ * inline box and hit-testing at any point of the Tooltip lands on the host.
  */
 :host {
-  display: block;
-  position: fixed;
-  inset: 0;
+  display: block !important;
+  position: fixed !important;
+  inset: 0 !important;
 }
 
 #clipboard-manager-tooltip.desktop-tooltip {

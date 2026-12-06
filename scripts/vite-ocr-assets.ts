@@ -25,14 +25,58 @@ export const OCR_RUNTIME_ASSETS = [
 ] as const;
 
 /**
- * Emits the OCR runtime assets as `ocr/<name>` into the desktop UI build, so Tauri embeds them in
- * the binary and serves them from the app origin. Deterministic and offline: the files are copied
- * from the repository, never fetched, and keep their names (no content hash in the URL).
+ * Emits the fixed OCR runtime assets into the desktop UI build and serves those same paths from
+ * the checked-in repository files during Vite development. No engine or model is downloaded.
  */
+const OCR_ASSET_PREFIX = `/${OCR_ASSET_DIR}/`;
+const OCR_RUNTIME_ASSET_NAMES = new Set<string>(OCR_RUNTIME_ASSETS);
+
+function contentType(name: string): string {
+  if (name.endsWith(".js")) return "text/javascript; charset=utf-8";
+  if (name.endsWith(".wasm")) return "application/wasm";
+  if (name.endsWith(".gz")) return "application/gzip";
+  return "text/plain; charset=utf-8";
+}
+
 export function ocrRuntimeAssets(root: string): Plugin {
   return {
     name: "ocr-runtime-assets",
-    apply: "build",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const pathname = request.url?.split("?", 1)[0];
+        if (!pathname?.startsWith(OCR_ASSET_PREFIX)) {
+          next();
+          return;
+        }
+
+        const name = pathname.slice(OCR_ASSET_PREFIX.length);
+        if (!OCR_RUNTIME_ASSET_NAMES.has(name)) {
+          response.statusCode = 404;
+          response.end("Not found");
+          return;
+        }
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          response.statusCode = 405;
+          response.setHeader("Allow", "GET, HEAD");
+          response.end();
+          return;
+        }
+
+        void readFile(join(root, OCR_ASSET_SOURCE, name)).then(
+          (content) => {
+            response.statusCode = 200;
+            response.setHeader("Content-Type", contentType(name));
+            response.setHeader("Content-Length", content.byteLength);
+            if (request.method === "HEAD") {
+              response.end();
+            } else {
+              response.end(content);
+            }
+          },
+          (error: Error) => next(error),
+        );
+      });
+    },
     async generateBundle() {
       for (const name of OCR_RUNTIME_ASSETS) {
         this.emitFile({

@@ -24,8 +24,8 @@ export interface PasteTargetLease {
   caretBounds?: DesktopRectangle;
   /**
    * Physical-pixel bounds of the monitor that owned the target window.
-   * Electron main maps them onto its DIP display list; `displayId` stays the
-   * stable per-monitor key for stored overlay geometry.
+   * Bounds remain in physical pixels; `displayId` is the per-monitor key for
+   * stored overlay geometry.
    */
   displayBounds?: DesktopRectangle;
 }
@@ -55,7 +55,7 @@ export interface PasteTransactionRequest {
 
 /**
  * Renderer-facing paste command. The renderer names the confirmed history
- * item only: Electron main resolves (and, for encrypted profiles, decrypts)
+ * item only: the Rust desktop resolves (and, for encrypted profiles, decrypts)
  * the payload, selects the lease captured before the overlay opened, and
  * reads the retention setting itself.
  */

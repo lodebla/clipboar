@@ -160,9 +160,9 @@ impl<R: Runtime> TauriWindowFactory<R> {
                 ));
             }
         };
+        shared.start_event_worker(Arc::clone(&self.focus));
         let events = Arc::clone(&shared);
-        let focus = Arc::clone(&self.focus);
-        window.on_window_event(move |event| events.handle_event(event, &focus));
+        window.on_window_event(move |event| events.queue_native_event(event));
         Ok(TauriWindowHandle::new(window, shared))
     }
 
@@ -198,7 +198,7 @@ impl<R: Runtime> TauriWindowFactory<R> {
         .on_page_load(move |_window, payload| {
             if matches!(payload.event(), PageLoadEvent::Finished) && page_policy.allows(payload.url())
             {
-                page_shared.page_ready();
+                page_shared.queue_page_ready();
             }
         });
         if let Some((width, height)) = spec.min_inner_size {

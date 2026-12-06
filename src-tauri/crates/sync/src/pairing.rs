@@ -175,18 +175,23 @@ impl PairingService {
             .pending
             .retain(|_, p| p.status != Decision::Pending || p.expires_at > now);
     }
-    async fn load(&self, runtime: &mut Runtime) {
+    /// A missing or unreadable-as-v1 file starts empty; any other read failure is
+    /// returned uncached, so a transient I/O error never lets a later save
+    /// overwrite the identity and pairings with an empty state.
+    async fn load(&self, runtime: &mut Runtime) -> DesktopResult<()> {
         if runtime.stored.is_some() {
-            return;
+            return Ok(());
         }
         let state = match tokio::fs::read(self.options.directory.join("pairing.json")).await {
             Ok(bytes) => json::parse(&bytes)
                 .ok()
                 .and_then(|v| serde_json::from_value::<StoredState>(v).ok())
                 .filter(|s| s.schema_version == 1),
-            Err(_) => None,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return Err(DesktopError::new("IO", "Pairing state is unreadable")),
         };
         runtime.stored = Some(state.unwrap_or_default());
+        Ok(())
     }
     async fn save(&self, state: &StoredState) -> DesktopResult<()> {
         let value = serde_json::to_value(state)?;
@@ -202,7 +207,7 @@ impl PairingService {
         if !self.options.key_store.available() {
             return Err(unavailable());
         }
-        self.load(runtime).await;
+        self.load(runtime).await?;
         if runtime
             .stored
             .as_ref()
@@ -217,13 +222,14 @@ impl PairingService {
                 .key_store
                 .protect(&format!("{IDENTITY_PURPOSE}/{id}"), &pair.private_key)
                 .await?;
-            let state = runtime.stored.as_mut().expect("loaded state");
-            state.identity = Some(StoredIdentity {
+            let mut candidate = runtime.stored.clone().expect("loaded state");
+            candidate.identity = Some(StoredIdentity {
                 id,
                 public_key: pair.public_key,
                 wrapped_private_key: protocol::encode_base64(&wrapped),
             });
-            self.save(state).await?;
+            self.save(&candidate).await?;
+            runtime.stored = Some(candidate);
         }
         let identity = runtime
             .stored
@@ -260,7 +266,7 @@ impl PairingService {
     pub async fn state(&self) -> DesktopResult<DesktopPairingState> {
         let mut runtime = self.runtime.lock().await;
         self.expire(&mut runtime);
-        self.load(&mut runtime).await;
+        self.load(&mut runtime).await?;
         let desktop_fingerprint = if self.require_identity(&mut runtime).await.is_ok() {
             runtime.identity.as_ref().map(|i| i.fingerprint.clone())
         } else {
@@ -316,7 +322,7 @@ impl PairingService {
     pub async fn approve(&self, pairing_id: &str) -> DesktopResult<()> {
         let mut runtime = self.runtime.lock().await;
         self.expire(&mut runtime);
-        self.load(&mut runtime).await;
+        self.load(&mut runtime).await?;
         let entry = runtime
             .pending
             .values()
@@ -330,10 +336,11 @@ impl PairingService {
             paired_at: self.options.clock.now_ms(),
         };
         let key = entry.browser_identity_key.clone();
-        let state = runtime.stored.as_mut().expect("loaded state");
-        state.pairings.retain(|p| p.browser_identity_key != key);
-        state.pairings.push(pairing);
-        self.save(state).await?;
+        let mut candidate = runtime.stored.clone().expect("loaded state");
+        candidate.pairings.retain(|p| p.browser_identity_key != key);
+        candidate.pairings.push(pairing);
+        self.save(&candidate).await?;
+        runtime.stored = Some(candidate);
         runtime.pending.get_mut(&key).expect("pending entry").status = Decision::Approved;
         drop(runtime);
         self.changed();
@@ -355,7 +362,7 @@ impl PairingService {
     }
     pub async fn is_paired(&self, pairing_id: &str) -> DesktopResult<bool> {
         let mut runtime = self.runtime.lock().await;
-        self.load(&mut runtime).await;
+        self.load(&mut runtime).await?;
         Ok(runtime
             .stored
             .as_ref()
@@ -366,15 +373,17 @@ impl PairingService {
     }
     pub async fn revoke(&self, pairing_id: &str) -> DesktopResult<()> {
         let mut runtime = self.runtime.lock().await;
-        self.load(&mut runtime).await;
-        let state = runtime.stored.as_mut().expect("loaded state");
-        let before = state.pairings.len();
-        state.pairings.retain(|p| p.pairing_id != pairing_id);
-        if before == state.pairings.len() {
+        self.load(&mut runtime).await?;
+        let mut candidate = runtime.stored.clone().expect("loaded state");
+        let before = candidate.pairings.len();
+        candidate.pairings.retain(|p| p.pairing_id != pairing_id);
+        if before == candidate.pairings.len() {
             return Ok(());
         }
-        state.generation += 1.0;
-        self.save(state).await?;
+        candidate.generation += 1.0;
+        // The cached state changes only after publication, so a failed write is retried.
+        self.save(&candidate).await?;
+        runtime.stored = Some(candidate);
         runtime.pending.retain(|_, p| p.pairing_id != pairing_id);
         drop(runtime);
         self.changed();
@@ -389,7 +398,7 @@ impl PairingService {
     ) -> DesktopResult<PairRequestResult> {
         let mut runtime = self.runtime.lock().await;
         self.expire(&mut runtime);
-        self.load(&mut runtime).await;
+        self.load(&mut runtime).await?;
         if self.require_identity(&mut runtime).await.is_err() {
             return Ok(PairRequestResult::rejected());
         }
@@ -459,7 +468,7 @@ impl PairingService {
         request: &KeySessionRequest,
     ) -> DesktopResult<KeySessionOutcome> {
         let mut runtime = self.runtime.lock().await;
-        self.load(&mut runtime).await;
+        self.load(&mut runtime).await?;
         let Some(browser_key) = runtime
             .stored
             .as_ref()

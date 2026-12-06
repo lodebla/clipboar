@@ -5,9 +5,9 @@
  * Usage: node scripts/build-win-helper.mjs [--outdir <dir>] [--target <Rust target>]
  * Windows defaults to x86_64-pc-windows-msvc (Rust target + MSVC Build Tools/SDK).
  * Linux defaults to x86_64-pc-windows-gnu (Rust target + x86_64-w64-mingw32-gcc).
- * --target or WIN_HELPER_TARGET overrides the default. MSVC cross-builds require
- * cargo-xwin; GNU builds use plain Cargo and do not require it. Install the Rust
- * target with `rustup target add <target>` before building.
+ * --target or WIN_HELPER_TARGET overrides the default. MSVC cross-builds use
+ * cargo-xwin with its LLVM clang/lld backend; GNU builds use plain Cargo.
+ * Install the Rust target with `rustup target add <target>` before building.
  * CARGO overrides the Cargo executable, CARGO_HOME its PATH location, and
  * CARGO_TARGET_DIR the shared output directory (default: native/target).
  */
@@ -30,12 +30,13 @@ export async function buildWinHelper({
   if (!supportedTargets.has(target)) throw new Error(`Unsupported Windows helper Rust target: ${target}`);
   const targetDir = resolve(root, env.CARGO_TARGET_DIR || join("native", "target"));
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-  const cargoHome = resolve(root, env.CARGO_HOME || join(env.HOME || homedir(), ".cargo"));
+  const crossMsvc = platform !== "win32" && target.endsWith("-msvc");
+  const cargoHome = env.CARGO_HOME ? resolve(env.CARGO_HOME) : join(env.HOME || homedir(), ".cargo");
   const buildEnv = {
     ...env,
+    ...(crossMsvc ? { XWIN_CROSS_COMPILER: env.XWIN_CROSS_COMPILER || "clang" } : {}),
     [pathKey]: [join(cargoHome, "bin"), env[pathKey]].filter(Boolean).join(delimiter),
   };
-  const crossMsvc = platform !== "win32" && target.endsWith("-msvc");
   const args = [
     ...(crossMsvc ? ["xwin"] : []),
     "build", "--release", "--locked",

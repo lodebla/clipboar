@@ -1,9 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "./tests/integration/electron",
+  testDir: "./tests/integration/desktop",
   testMatch: "windows-paste-smoke.test.ts",
-  outputDir: "/tmp/klipboard-task6-windows-paste-results",
+  globalSetup: "./tests/e2e-desktop/global-setup.ts",
+  outputDir: ".artifacts/windows-paste/playwright",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   retries: 0,

@@ -19,7 +19,7 @@ export const OCR_ASSET_DIR = "ocr";
 /** Heartbeat period while a job is running (`src-bex/ocr-offscreen.ts`). */
 export const OCR_HEARTBEAT_MS = 20_000;
 
-/** Pause after a failed engine initialization (`src-bex/ocr-offscreen.ts`, `src-electron/ocr/recognition-worker.cjs`). */
+/** Pause after a failed local OCR engine initialization. */
 export const OCR_BACKOFF_MS = 1_000;
 
 /** Longest result Rust accepts, in UTF-16 units (`CLIP_FIELD_LIMITS.ocrText`). */

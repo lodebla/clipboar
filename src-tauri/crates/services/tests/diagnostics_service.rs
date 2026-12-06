@@ -168,6 +168,7 @@ async fn runtime_sources_report_live_component_state() {
         clear_app_icon_cache: noop.clone(),
         stop_ocr: noop,
         unlock_listener: None,
+        sync: None,
     });
     let sources = RuntimeDiagnosticsSources {
         watcher: Some(Arc::new(FakeWatcher(leaky_watcher_status()))),
@@ -219,6 +220,7 @@ async fn absent_components_report_neutral_state() {
         clear_app_icon_cache: noop.clone(),
         stop_ocr: noop,
         unlock_listener: None,
+        sync: None,
     });
     let sources = RuntimeDiagnosticsSources {
         watcher: None,

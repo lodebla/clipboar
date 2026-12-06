@@ -1,0 +1,82 @@
+{
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "display": ":99",
+    "clips": 10500
+  },
+  "tooltipOpen": {
+    "count": 30,
+    "p50": 12.000000000000227,
+    "p95": 56.000000000000114,
+    "max": 64
+  },
+  "historyQuery": {
+    "count": 60,
+    "p50": 1.0000000000009095,
+    "p95": 3.9999999999990905,
+    "max": 57
+  },
+  "searchQuery": {
+    "count": 30,
+    "p50": 2,
+    "p95": 14,
+    "max": 57
+  },
+  "browseQuery": {
+    "count": 30,
+    "p50": 1,
+    "p95": 3.9999999999990905,
+    "max": 4
+  },
+  "tabSwitchToRender": {
+    "count": 45,
+    "p50": 24,
+    "p95": 33.99999999999909,
+    "max": 49.99999999999909
+  },
+  "typedSearchToRender": {
+    "count": 15,
+    "p50": 145,
+    "p95": 150,
+    "max": 150,
+    "debounceMs": 120
+  },
+  "armoryOpen": {
+    "count": 30,
+    "p50": 15.999999999998181,
+    "p95": 57,
+    "max": 61
+  },
+  "maxRenderedCards": 14,
+  "blockingObservation": {
+    "kind": "animation-frame-gap",
+    "maxDurationMs": 0,
+    "count": 0
+  },
+  "renderer": {
+    "blockingSamples": [],
+    "cardCharacters": 934,
+    "maxPreviewCharacters": 1228,
+    "domHasFullBody": false,
+    "responses": [
+      {
+        "hasImageData": false,
+        "hasContent": false,
+        "count": 30,
+        "previewCharacters": 1228,
+        "hasFullBody": false
+      },
+      {
+        "hasImageData": false,
+        "hasContent": false,
+        "count": 30,
+        "previewCharacters": 0,
+        "hasFullBody": false
+      }
+    ],
+    "blockingKind": "animation-frame-gap",
+    "renderedCards": 12
+  }
+}

@@ -9,6 +9,7 @@
 use crate::controllers::{ControllerResult, CryptoController, PairingController};
 use crate::dto::{CryptoActionResult, CryptoMode, CryptoStatus, UnlockResponse};
 use crate::hub::Hub;
+use crate::pairing::SyncComponent;
 use crate::ports::Callback;
 use async_trait::async_trait;
 use desktop_contracts::{
@@ -152,6 +153,8 @@ pub struct CryptoServiceDeps {
     pub stop_ocr: Callback,
     /// Retries deferred work after a successful unlock or reset.
     pub unlock_listener: Option<Arc<dyn UnlockListener>>,
+    /// Present when sync is composed: suspend its sessions across encryption enable.
+    pub sync: Option<Arc<SyncComponent>>,
 }
 
 /// Implements [`CryptoController`].
@@ -170,6 +173,7 @@ pub struct CryptoService {
     clear_app_icon_cache: Callback,
     stop_ocr: Callback,
     unlock_listener: Option<Arc<dyn UnlockListener>>,
+    sync: Option<Arc<SyncComponent>>,
     busy: AtomicBool,
     pending_recovery_key: Mutex<Option<Zeroizing<String>>>,
 }
@@ -233,6 +237,7 @@ impl CryptoService {
             clear_app_icon_cache: deps.clear_app_icon_cache,
             stop_ocr: deps.stop_ocr,
             unlock_listener: deps.unlock_listener,
+            sync: deps.sync,
             busy: AtomicBool::new(false),
             pending_recovery_key: Mutex::new(None),
         })
@@ -287,25 +292,37 @@ impl CryptoService {
     }
 
     async fn enable(&self, passphrase: &str, recovery_key: &str) -> DesktopResult<()> {
-        self.backend
-            .enable_encryption(
-                passphrase,
-                recovery_key,
-                self.key_store.clone(),
-                self.entropy.clone(),
-            )
-            .await?;
-        *self.pending_key() = None;
-        self.announce_lock_state(self.crypto.is_locked());
-        // Paired browsers hold keys of the plain profile: all of them must pair again.
-        let state = self.pairing.get_state().await?;
-        for browser in state.paired {
-            self.pairing.revoke(&browser.pairing_id).await?;
+        let change = async {
+            // Revoke before committing the new mode: a failed revocation must
+            // never leave an old pairing usable after an encrypted restart. A code
+            // or request issued in plain mode must not complete after it either.
+            self.pairing.cancel().await?;
+            let state = self.pairing.get_state().await?;
+            for request in state.pending {
+                self.pairing.reject(&request.pairing_id).await?;
+            }
+            for browser in state.paired {
+                self.pairing.revoke(&browser.pairing_id).await?;
+            }
+            self.backend
+                .enable_encryption(
+                    passphrase,
+                    recovery_key,
+                    self.key_store.clone(),
+                    self.entropy.clone(),
+                )
+                .await?;
+            *self.pending_key() = None;
+            self.announce_lock_state(self.crypto.is_locked());
+            self.hub
+                .record(json!({ "code": "ENCRYPTION_ENABLED_BROWSER_REPAIR_REQUIRED" }));
+            self.hub.pairing_changed();
+            Ok(())
+        };
+        match &self.sync {
+            Some(sync) => sync.change_profile_mode(change).await,
+            None => change.await,
         }
-        self.hub
-            .record(json!({ "code": "ENCRYPTION_ENABLED_BROWSER_REPAIR_REQUIRED" }));
-        self.hub.pairing_changed();
-        Ok(())
     }
 }
 

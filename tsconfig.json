@@ -31,8 +31,6 @@
     "src/**/*.tsx",
     "src-bex/**/*.ts",
     "src-bex/**/*.tsx",
-    "src-electron/**/*.ts",
-    "src-electron/**/*.tsx",
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "vite*.config.ts",

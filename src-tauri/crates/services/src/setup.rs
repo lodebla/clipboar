@@ -22,10 +22,7 @@ use desktop_crypto::{
 use desktop_store::{FileHistoryStore, StoreOptions, migration::profile_root};
 use std::{
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
 };
 use zeroize::Zeroizing;
 
@@ -143,7 +140,7 @@ pub struct SetupService {
     deps: SetupDeps,
     recovery_key: Mutex<Option<Zeroizing<String>>>,
     creating: tokio::sync::Mutex<()>,
-    created: AtomicBool,
+    created: tokio::sync::watch::Sender<bool>,
 }
 
 impl SetupService {
@@ -153,7 +150,7 @@ impl SetupService {
             deps,
             recovery_key: Mutex::new(None),
             creating: tokio::sync::Mutex::new(()),
-            created: AtomicBool::new(false),
+            created: tokio::sync::watch::Sender::new(false),
         })
     }
 
@@ -161,11 +158,17 @@ impl SetupService {
     /// written (it still starts the application), then reports the outcome.
     pub async fn finish(&self) -> SetupOutcome {
         let _settled = self.creating.lock().await;
-        if self.created.load(Ordering::Acquire) {
+        if *self.created.borrow() {
             SetupOutcome::Created
         } else {
             SetupOutcome::Cancelled
         }
+    }
+
+    /// Resolves after durable profile creation, including creation before subscription.
+    pub async fn wait_for_creation(&self) {
+        self.created.subscribe().wait_for(|created| *created).await
+            .expect("the setup service retains its completion sender");
     }
 
     fn session_key(&self) -> std::sync::MutexGuard<'_, Option<Zeroizing<String>>> {
@@ -227,7 +230,7 @@ impl SetupController for SetupService {
         };
         match create_initial_profile(&self.deps, &initial).await {
             Ok(()) => {
-                self.created.store(true, Ordering::Release);
+                self.created.send_replace(true);
                 *self.session_key() = None;
                 Ok(CryptoActionResult {
                     success: true,

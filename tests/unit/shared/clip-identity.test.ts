@@ -1,8 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { clipIdFor, deriveClipIdKey, PLAIN_CLIP_ID_KEY } from "../../../src/shared/clip-identity";
 import { mergeSharedSettings, splitUserSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
 import { createDefaultUserSettings } from "../../../src/shared/data-contracts";
@@ -16,13 +13,7 @@ import { createBrowserSync } from "../../../src-bex/browser-sync";
 import { createBrowserClipIdentity } from "../../../src-bex/clip-identity";
 import type { HistoryStorageArea } from "../../../src-bex/history-repository";
 import type { NativeRequestBody } from "../../../src-bex/native-host-bridge";
-import { MemoryWindowsKeyStore, ProfileCryptoService } from "../../../src-electron/crypto/profile-crypto";
-import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
-
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
+import { createRustSyncInterop, type RustSyncInterop } from "../../helpers/rust-sync-interop";
 
 function memoryArea(): HistoryStorageArea {
   const data = new Map<string, unknown>();
@@ -41,12 +32,12 @@ function memoryArea(): HistoryStorageArea {
   };
 }
 
-async function desktop(actorId = "desktop-app", deduplicateContent = true) {
-  const root = await mkdtemp(join(tmpdir(), "kb-clip-identity-"));
-  roots.push(root);
-  const repository = new FileDesktopHistoryRepository({ root, actorId, profileId: "profile", deduplicateContent });
-  await repository.open();
-  return repository;
+async function desktop(actorId = "desktop-app", deduplicateContent = true): Promise<RustSyncInterop> {
+  return createRustSyncInterop({
+    actorId,
+    profileId: "profile",
+    deduplicateContent,
+  });
 }
 
 const text = (id: string, content: string, timestamp: number, extra: Partial<ClipboardItem> = {}): ClipboardItem => ({
@@ -63,9 +54,12 @@ describe("content-derived clip identity", () => {
   it("preserves every file path byte in identity and separates file and text clips", async () => {
     const path = "/tmp/report  final.txt ";
     const id = await clipIdFor(PLAIN_CLIP_ID_KEY, "file", path);
+    const rust = await createRustSyncInterop({ profileId: "profile" });
+    expect(await rust.clipId("file", path)).toBe(id);
     expect(await clipIdFor(PLAIN_CLIP_ID_KEY, "file", path.trim())).not.toBe(id);
     expect(await clipIdFor(PLAIN_CLIP_ID_KEY, "file", path.replace("  ", " "))).not.toBe(id);
     expect(await clipIdFor(PLAIN_CLIP_ID_KEY, "text", path)).not.toBe(id);
+    expect(await rust.clipId("file", path.trim())).not.toBe(id);
   });
 
   it("keeps distinct browser file paths while recapturing the exact reference", async () => {
@@ -80,11 +74,18 @@ describe("content-derived clip identity", () => {
   it("deduplicates desktop file references only when their paths match exactly", async () => {
     const repository = await desktop();
     for (const [id, path] of [["spaced", "/tmp/report.txt "], ["plain", "/tmp/report.txt"], ["recapture", "/tmp/report.txt "]] as const) {
-      await repository.transact([{ type: "add", item: text(id, path, 1, { type: "file", files: [{ path, name: "report.txt", size: 1, extension: "txt" }] }) }]);
+      await repository.transact([
+        {
+          type: "add",
+          item: text(id, path, 1, {
+            type: "file",
+            files: [{ path, name: "report.txt", size: 1, extension: "txt" }],
+          }),
+        },
+      ]);
     }
-    expect((await repository.getCatalogSnapshot()).entries.map(entry => entry.id).sort()).toEqual(["plain", "recapture"]);
+    expect((await repository.getCatalogSnapshot()).entries.map((entry) => entry.id).sort()).toEqual(["plain", "recapture"]);
     expect((await repository.getPayload("recapture"))?.content).toBe("/tmp/report.txt ");
-    await repository.close();
   });
 
   it("names equal content equally on every surface, keyed per profile", async () => {
@@ -94,14 +95,11 @@ describe("content-derived clip identity", () => {
     expect(await clipIdFor(PLAIN_CLIP_ID_KEY, "code", "hello world")).not.toBe(plain);
     expect(await clipIdFor(PLAIN_CLIP_ID_KEY, "text", "hello world!")).not.toBe(plain);
 
-    // The encrypted profile's key: same on desktop and on a browser holding the master key.
-    const crypto = new ProfileCryptoService({ keyStore: new MemoryWindowsKeyStore(new Uint8Array(32).fill(3)) });
-    await crypto.createEncryptedProfile({ profileId: "enc", passphrase: "correct horse battery staple" });
-    const desktopKey = await crypto.clipIdKey();
-    const browserKey = await deriveClipIdKey(crypto.exportMasterKeyForHandoff());
-    expect(browserKey).toEqual(desktopKey);
-    const keyed = await clipIdFor(desktopKey, "text", "hello world");
-    expect(keyed).not.toBe(plain); // the relay cannot name content without the key
+    const desktop = await createRustSyncInterop({ profileId: "enc", encrypted: true });
+    const browserKey = await deriveClipIdKey(desktop.masterKey!);
+    const browserId = await clipIdFor(browserKey, "text", "hello world");
+    expect(browserId).toBe(await desktop.clipId("text", "hello world"));
+    expect(browserId).not.toBe(plain); // the relay cannot name content without the key
   });
 
   it("the same content copied on the browser and on the desktop is one clip after sync", async () => {
@@ -123,7 +121,14 @@ describe("content-derived clip identity", () => {
         request: async (body: NativeRequestBody) => {
           if (body.type === "PUSH_OPERATIONS") {
             await repository.applyOperations(body.operations);
-            return reply({ type: "ACK", ack: { actorId: "desktop-app", vector: {}, operationIds: body.operations.map((op) => op.operationId) } });
+            return reply({
+              type: "ACK",
+              ack: {
+                actorId: repository.actorId,
+                vector: await repository.getRevisionVector(),
+                operationIds: body.operations.map((operation) => operation.operationId),
+              },
+            });
           }
           if (body.type === "PULL_OPERATIONS") {
             return reply({ type: "PUSH_OPERATIONS", operations: await repository.exportOperations(body.since, body.limit) });
@@ -149,7 +154,6 @@ describe("content-derived clip identity", () => {
     expect(desktopEntries.map((entry) => entry.id)).toEqual([id]);
     expect(browserEntries.map((entry) => entry.id)).toEqual([id]);
     expect(desktopEntries[0]!.timestamp).toBe(2_000); // the newer capture's clock won
-    await repository.close();
   });
 
   it("renames existing browser clips when the key changes, merging duplicates and moving slots", async () => {
@@ -270,12 +274,12 @@ describe("content-derived clip identity", () => {
     await d.applyOperations(seed.operations);
     await a.applyOperations(onB.operations);
     await b.applyOperations(onA.operations);
-    const view = async (repo: FileDesktopHistoryRepository) => ({
+    const view = async (repo: RustSyncInterop) => ({
       entries: (await repo.getCatalogSnapshot()).entries.map(({ id: entryId, isPinned }) => ({ id: entryId, isPinned })),
       slots: await repo.getQuickSlots(),
       // Each replica's vector also counts its own actor; compare the shared actors.
       vector: Object.fromEntries(
-        Object.entries((await repo.open()).revisionVector).filter(([actor]) => actor === "actor-a" || actor === "actor-b"),
+        Object.entries(await repo.getRevisionVector()).filter(([actor]) => actor === "actor-a" || actor === "actor-b"),
       ),
     });
     const reference = await view(a);
@@ -288,6 +292,5 @@ describe("content-derived clip identity", () => {
       expect(materializeQuickSlots(state)).toEqual(reference.slots);
       expect(Object.keys(state.items).sort()).toEqual(reference.entries.map((entry) => entry.id).sort());
     }
-    for (const repo of [a, b, c, d]) await repo.close();
   });
 });

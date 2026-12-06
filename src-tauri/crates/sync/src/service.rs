@@ -407,6 +407,16 @@ impl DesktopSync {
             stopping: AtomicBool::new(false),
         });
         let startup = async {
+            // A descriptor for another profile or mode must not outlive a failed
+            // start: after encryption, a stale `plain` one would let the native
+            // host queue plaintext mailbox records. A same-mode descriptor stays
+            // so a locked profile keeps receiving sealed offline records.
+            if endpoint::read_desktop_endpoint(&state.options.config_dir).is_some_and(|published| {
+                published.profile_id != state.options.crypto.profile_id()
+                    || published.profile_mode != state.mode
+            }) {
+                endpoint::remove_desktop_endpoint(&state.options.config_dir).await?;
+            }
             let cwd = std::env::current_dir().map_err(|_| internal())?;
             let profile_root = endpoint::resolve_path(&state.options.profile_root, &cwd);
             let link_endpoint = endpoint::desktop_link_endpoint(

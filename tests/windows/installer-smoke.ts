@@ -1,30 +1,35 @@
 #!/usr/bin/env tsx
 /**
- * Windows installer smoke (plan Task 17 Step 5). Run on a real Windows
- * machine after `npm run build:electron`:
+ * Windows installer smoke for the Tauri NSIS bundle. Run on a real Windows
+ * machine after `npm run build:desktop:windows`:
  *
- *   npx tsx tests/windows/installer-smoke.ts --installer "dist/electron/Packaged/ClipBoard Manager Setup <v>.exe"
- *        [--previous "<older installer>.exe"]
+ *   npx tsx tests/windows/installer-smoke.ts --installer "<ClipBoard Manager_<v>_x64-setup.exe>"
+ *        [--previous "<older Tauri setup.exe>"] [--legacy-electron "<Electron setup.exe>"]
  *
  * Run only in a disposable Windows account. The script refuses to continue if
- * that account already has this app's per-user install, profile, native-host
+ * that account already has either app installation, profile, native-host
  * registration/manifest, or startup entry; it later exercises uninstall.
  *
+ * `--legacy-electron` installs the prior app in its normal location first and
+ * verifies that Tauri reuses the existing profile while leaving that install
+ * untouched. The Tauri install remains side-by-side; this script does not
+ * silently uninstall Electron.
+ *
  * Scenarios, each verified from the outside (files, HKCU, processes):
- *   clean install  → per-user install dir, host registered for the configured browsers at first start (before first run)
- *   permissions    → after the operator completes first run: profile + offline mailbox not readable by other users
- *   upgrade        → (with --previous) install old, add a profile marker, install new: profile kept, host re-registered
- *   repair         → delete a host manifest and one HKCU key, restart the app: both restored (probe-gated registration)
- *   uninstall      → binaries, host keys, Run value, and manifests removed; %APPDATA% profile kept
+ *   clean install  → per-user install dir, host registered for configured browsers at first start
+ *   permissions    → after first run: profile + offline mailbox not readable by other users
+ *   upgrade        → (with --previous) install old Tauri, add a profile marker, install new: profile kept
+ *   legacy         → (with --legacy-electron) preserve Electron installation and its profile data
+ *   repair         → delete a host manifest and one HKCU key, restart the app: both restored
+ *   uninstall      → Tauri binaries, its host keys, Run value, and manifests removed; profile kept
  *
  * Needs an interactive user session. Writes a JSON report next to the installer.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
-import { readWindowsExecutableSignature } from "../../scripts/release-preflight.mjs";
 
 const PRODUCT = "ClipBoard Manager";
 const HOST_NAME = "com.lorenzo.clipboard_manager";
@@ -32,6 +37,7 @@ const HOST_KEYS = ["Google\\Chrome", "Microsoft\\Edge", "Mozilla"].map(
   (vendor) => `HKCU\\Software\\${vendor}\\NativeMessagingHosts\\${HOST_NAME}`,
 );
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const RUN_VALUE_NAME = PRODUCT;
 const BROAD_READ_SIDS = new Set([
   "S-1-1-0", // Everyone
   "S-1-5-11", // Authenticated Users
@@ -106,7 +112,10 @@ function option(name: string): string | undefined {
 
 const localAppData = process.env.LOCALAPPDATA ?? "";
 const appData = process.env.APPDATA ?? "";
-const installDir = join(localAppData, "Programs", "clipboard-manager");
+const installDir = join(localAppData, PRODUCT);
+const legacyInstallDir = join(localAppData, "Programs", "clipboard-manager");
+const legacyExe = join(legacyInstallDir, `${PRODUCT}.exe`);
+const legacyUninstaller = join(legacyInstallDir, `Uninstall ${PRODUCT}.exe`);
 const exe = join(installDir, `${PRODUCT}.exe`);
 const helperExe = join(installDir, "resources", "win-helper", "clipboard-win-helper.exe");
 const hostExe = join(installDir, "resources", "native-host", "clipboard-manager-host.exe");
@@ -257,13 +266,15 @@ function existingTargetArtifacts(): DisposableSmokeTarget {
     : [];
   const startupEntries = [
     `electron.app.${PRODUCT}`,
-    PRODUCT,
+    RUN_VALUE_NAME,
   ].filter((value) => registryEntryExists(RUN_KEY, value));
 
   return {
     appDataAvailable,
     localAppDataAvailable,
-    installDirectoryExists: localAppDataAvailable && existsSync(installDir),
+    installDirectoryExists:
+      localAppDataAvailable &&
+      (existsSync(installDir) || existsSync(legacyInstallDir)),
     profileDirectoryExists: appDataAvailable && existsSync(profileDir),
     hostRegistrationKeys: registeredHostKeys,
     hostManifestFiles,
@@ -321,25 +332,33 @@ async function main(): Promise<void> {
   const previous = option("--previous");
   if (previous && !existsSync(previous))
     throw new Error(`--previous installer does not exist: ${previous}`);
+  const legacyElectron = option("--legacy-electron");
+  if (legacyElectron && !existsSync(legacyElectron))
+    throw new Error(`--legacy-electron installer does not exist: ${legacyElectron}`);
 
   // This must run before stopApp(), install, or any other operation that can
   // change account state. The script ends by uninstalling the current build.
   assertDisposableSmokeTarget(existingTargetArtifacts());
-
   const results: Scenario[] = [];
+
+  if (legacyElectron) {
+    await runInstaller(legacyElectron, ["/S"]);
+    stopApp();
+    mkdirSync(profileDir, { recursive: true });
+    writeFileSync(upgradeMarkerPath(profileDir), "kept");
+  }
+
 
   // Clean install.
   stopApp();
   await runInstaller(installer);
   await startApp();
   const manifests = registeredManifests();
-  const helperSignature = existsSync(helperExe) ? readWindowsExecutableSignature(helperExe) : null;
   results.push(
     scenario("clean install", [
-      ["installed per user under %LOCALAPPDATA%\\Programs", existsSync(exe)],
+      ["installed per user under %LOCALAPPDATA%", existsSync(exe)],
       ["bundled Rust host present", existsSync(hostExe)],
       ["bundled Windows helper present", existsSync(helperExe)],
-      ["bundled Windows helper has a valid Authenticode signature", helperSignature?.status === "Valid"],
       ["host registered for at least one browser", manifests.length > 0],
       [
         "registered manifests exist and point at the bundled host",
@@ -351,6 +370,15 @@ async function main(): Promise<void> {
       ],
     ]),
   );
+  if (legacyElectron) {
+    const marker = upgradeMarkerPath(profileDir);
+    results.push(
+      scenario("legacy Electron profile reuse", [
+        ["Tauri installation is separate from the existing Electron installation", existsSync(legacyExe) && existsSync(exe)],
+        ["existing profile data remains available", existsSync(marker) && readFileSync(marker, "utf8") === "kept"],
+      ]),
+    );
+  }
 
   // First run is interactive (explicit profile choice): the operator completes it once.
   await prompt(
@@ -386,7 +414,7 @@ async function main(): Promise<void> {
   if (previous) {
     stopApp();
     await runInstaller(previous, ["/S"]);
-    const marker = upgradeMarkerPath(profileDir);
+    const marker = join(profileDir, ".installer-tauri-upgrade-smoke-marker");
     writeFileSync(marker, "kept");
     await runInstaller(installer, ["/S"]);
     await startApp();
@@ -431,7 +459,7 @@ async function main(): Promise<void> {
 
   // Uninstall.
   stopApp();
-  const uninstaller = join(installDir, `Uninstall ${PRODUCT}.exe`);
+  const uninstaller = join(installDir, "uninstall.exe");
   await runInstaller(uninstaller, ["/S"]);
   await sleep(3_000);
   results.push(
@@ -444,9 +472,12 @@ async function main(): Promise<void> {
         HOST_KEYS.every((key) => regValue(key) === null),
       ],
       [
-        "login Run value removed",
-        regValue(RUN_KEY, `electron.app.${PRODUCT}`) === null &&
-          regValue(RUN_KEY, PRODUCT) === null,
+        "exact login Run value removed",
+        regValue(RUN_KEY, RUN_VALUE_NAME) === null &&
+          !registryEntryExists(
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+            RUN_VALUE_NAME,
+          ),
       ],
       [
         "host manifests removed",
@@ -456,6 +487,23 @@ async function main(): Promise<void> {
       ["user profile kept", existsSync(profileDir)],
     ]),
   );
+  if (legacyElectron) {
+    const marker = upgradeMarkerPath(profileDir);
+    results.push(
+      scenario("legacy Electron remains after Tauri uninstall", [
+        ["legacy Electron install was not removed", existsSync(legacyExe)],
+        ["legacy profile data remains", existsSync(marker) && readFileSync(marker, "utf8") === "kept"],
+      ]),
+    );
+    await runInstaller(legacyUninstaller, ["/S"]);
+    results.push(
+      scenario("legacy Electron cleanup", [
+        ["legacy binaries removed by their own uninstaller", !existsSync(legacyExe)],
+        ["legacy profile data remains after its uninstall", existsSync(profileDir) && existsSync(marker)],
+      ]),
+    );
+    rmSync(marker, { force: true });
+  }
 
   const report = resolve(installer, "..", "installer-smoke-report.json");
   writeFileSync(

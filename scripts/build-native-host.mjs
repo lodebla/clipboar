@@ -14,21 +14,25 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const native = join(root, "native");
-const targetDir = join(native, "target");
 const nativeTarget = `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
 const builds = new Map();
 
-function compileHost(target) {
+function targetDirectory(env) {
+  return resolve(root, env.CARGO_TARGET_DIR || join("native", "target"));
+}
+
+function compileHost(target, env = process.env) {
   if (target !== "win-x64" && target !== nativeTarget) {
     throw new Error(`Unsupported native host target ${target} on ${nativeTarget}`);
   }
   const rustTarget = target === "win-x64" ? "x86_64-pc-windows-gnu" : undefined;
+  const targetDir = targetDirectory(env);
   const filename = `clipboard-manager-host${target.startsWith("win-") ? ".exe" : ""}`;
   const executable = join(targetDir, ...(rustTarget ? [rustTarget] : []), "release", filename);
-  const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-  const env = {
-    ...process.env,
-    [pathKey]: [join(process.env.HOME || homedir(), ".cargo", "bin"), process.env[pathKey]].filter(Boolean).join(delimiter),
+  const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+  const buildEnv = {
+    ...env,
+    [pathKey]: [join(env.HOME || homedir(), ".cargo", "bin"), env[pathKey]].filter(Boolean).join(delimiter),
   };
   const args = [
     "build",
@@ -39,7 +43,7 @@ function compileHost(target) {
     ...(rustTarget ? ["--target", rustTarget] : []),
   ];
   return new Promise((resolveBuild, reject) => {
-    const child = spawn("cargo", args, { cwd: root, env, stdio: "inherit", windowsHide: true });
+    const child = spawn(env.CARGO || "cargo", args, { cwd: root, env: buildEnv, stdio: "inherit", windowsHide: true });
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code === 0) resolveBuild(executable);
@@ -48,11 +52,13 @@ function compileHost(target) {
   });
 }
 
-export async function buildNativeHost(outdir = join(root, "dist", "native-host"), target = nativeTarget) {
-  let build = builds.get(target);
+export async function buildNativeHost(outdir = join(root, "dist", "native-host"), target = nativeTarget, env = process.env) {
+  const targetDir = targetDirectory(env);
+  const buildKey = `${targetDir}\0${target}`;
+  let build = builds.get(buildKey);
   if (!build) {
-    build = compileHost(target);
-    builds.set(target, build);
+    build = compileHost(target, env);
+    builds.set(buildKey, build);
   }
   const source = await build;
   const directory = resolve(outdir);
@@ -64,8 +70,8 @@ export async function buildNativeHost(outdir = join(root, "dist", "native-host")
   // Chrome/Edge release ids come from the environment; Firefox comes from the manifest.
   const manifest = JSON.parse(await readFile(join(root, "src-bex", "manifest.json"), "utf8"));
   const ids = {
-    ...(process.env.CLIPBOARD_CHROME_EXTENSION_ID ? { chrome: process.env.CLIPBOARD_CHROME_EXTENSION_ID } : {}),
-    ...(process.env.CLIPBOARD_EDGE_EXTENSION_ID ? { edge: process.env.CLIPBOARD_EDGE_EXTENSION_ID } : {}),
+    ...(env.CLIPBOARD_CHROME_EXTENSION_ID ? { chrome: env.CLIPBOARD_CHROME_EXTENSION_ID } : {}),
+    ...(env.CLIPBOARD_EDGE_EXTENSION_ID ? { edge: env.CLIPBOARD_EDGE_EXTENSION_ID } : {}),
     firefox: manifest.firefox.browser_specific_settings.gecko.id,
   };
   await writeFile(join(directory, "extension-ids.json"), `${JSON.stringify(ids, null, 2)}\n`);

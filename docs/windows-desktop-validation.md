@@ -9,13 +9,53 @@ This procedure closes the Windows-only gates in `docs/plans/desktop-app-implemen
 3. Have the published Chrome and Edge extension IDs available as `CLIPBOARD_CHROME_EXTENSION_ID` and `CLIPBOARD_EDGE_EXTENSION_ID`. Both must be 32 lowercase letters from `a` through `p`. The Firefox ID comes from the extension manifest. Pair and test the actual extension builds that will ship.
 4. Keep a previous installer if upgrade coverage is required. Use test data only; record the app version, Windows build, browser versions, and whether Teams or Slack was tested.
 
+## Tauri desktop build and packaging
+
+`package.json` is the release-version source of truth. The `prebuild:desktop` and `prebuild:desktop:windows` lifecycle hooks synchronize it into the extension manifest, TypeScript version, Tauri configuration, Cargo package metadata, and lockfiles. Release wrappers do not enable the test-only `e2e` feature.
+
+```powershell
+npm run dev:desktop
+npm run build:desktop
+npm run build:desktop:windows
+```
+
+`dev:desktop` starts the Tauri shell and its Vite UI on `127.0.0.1:9000`. `build:desktop` produces a Linux `.deb` with the standalone native host. `build:desktop:windows` stages the Windows GNU native host and helper as separate resources, then builds the Tauri application and NSIS bundle for `x86_64-pc-windows-msvc`; on Linux/macOS it uses `cargo-xwin`. Use Tauri's supported MSVC target for the app bundle, not the helper's GNU target. `CARGO_TARGET_DIR`, when set, is shared by the Cargo build steps. The direct `tauri:dev` and `tauri:build` scripts are available for Tauri CLI work; use the platform wrappers for distributable bundles.
+
+On Linux, the Windows wrapper uses `cargo-xwin` with its LLVM `clang` backend and `lld-link` to build the supported `x86_64-pc-windows-msvc` Tauri application. Install both Windows Rust targets, `cargo-xwin`, LLVM tools (`clang`, `lld-link`, `llvm-rc`, `llvm-lib`, and `llvm-ar`), Ninja, and MinGW-w64 (`x86_64-w64-mingw32-gcc`) for the standalone GNU resources:
+
+```sh
+rustup target add x86_64-pc-windows-msvc x86_64-pc-windows-gnu
+cargo install --locked cargo-xwin
+cargo xwin cache windows-msvc-sysroot
+CARGO_TARGET_DIR=/path/to/shared-cargo-target npm run build:desktop:windows
+```
+
+The sysroot cache command is optional when online; `cargo-xwin` fetches it on demand. On native Windows, install MSVC Build Tools and the Windows SDK for the Tauri bundle, plus the GNU Rust target and MinGW-w64 for the standalone resources, then run `npm run build:desktop:windows`.
+
+The Windows bundle is a current-user NSIS installer under `%LOCALAPPDATA%\ClipBoard Manager`. It embeds the WebView2 bootstrapper (about 1.8 MB; internet required, not the roughly 127 MB offline installer). The standalone host and helper are bundled under `resources\native-host` and `resources\win-helper`. The existing profile stays at `%APPDATA%\ClipBoard Manager\profile`; host manifests are in `%LOCALAPPDATA%\ClipBoardManager\native-host`.
+
+The Tauri installer does not run or remove the older Electron installer, and it does not delete the Electron installation or profile. They install side by side: the installer smoke expects the Electron app at `%LOCALAPPDATA%\Programs\clipboard-manager` and the Tauri app at `%LOCALAPPDATA%\ClipBoard Manager`. Both use the existing per-user profile location. Tauri uninstall removes only its own browser host registrations when the registry value still points at its manifest, and removes the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named exactly `ClipBoard Manager` (and matching StartupApproved entry) only when it still contains the Tauri executable command. It preserves the profile and unrelated installs/data.
+
+For a local unsigned Windows package, run `npm run build:desktop:windows`; without signing credentials the signing hook explicitly leaves binaries unsigned. Signed release validation is a separate Windows-only operation:
+
+```powershell
+$env:CLIPBOARD_CHROME_EXTENSION_ID = "<published Chrome extension ID>"
+$env:CLIPBOARD_EDGE_EXTENSION_ID = "<published Edge extension ID>"
+$env:WIN_CSC_FILE = "C:\secure\release.pfx"
+$env:WIN_CSC_KEY_PASSWORD = "<secret from the release secret store>"
+npm run release:desktop:windows
+```
+
+The release command requires valid published Chrome/Edge IDs, the Firefox ID in `src-bex/manifest.json`, and a readable PFX plus password. It builds the bundle, checks the exact staged IDs, and verifies every embedded Authenticode signature on the standalone host, helper, app executable, and installer against a signer leaf in the supplied PFX; chain roots and timestamp certificates are not treated as executable signers. It then reports the installer SHA-256 and never publishes artifacts. Do not put the password in logs or reports. `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD` must be set together; release preflight must pass on Windows before treating the installer as signed.
+
 ## Automated suites
 
 Run from the repository root, and keep each complete log/report:
 
 ```powershell
-npm run version:patch
+npm run version:sync
 npm run test:release
+npm run test:desktop:e2e
 npx playwright test tests/e2e/armory-navigation.spec.ts tests/e2e/armory-paste.spec.ts tests/e2e/armory-reactivity.spec.ts tests/e2e/content-script-armory.spec.ts tests/e2e/tooltip-navigation.spec.ts tests/e2e/tooltip-search-performance.spec.ts
 npx playwright test --config playwright.windows-paste.config.ts
 npx tsx tests/windows/paste-matrix.ts --adapter window-keystroke --report artifacts/paste-window-keystroke.json
@@ -48,17 +88,19 @@ Questa verifica usa l'app normalmente, senza eseguire lo smoke test dell'install
 
 Riporta versione, prima apertura, riaperture e risultato dell'incolla. Il tempo misurato nei test con un adattatore simulato non certifica il tempo del componente Windows reale.
 
-Build and smoke-test in the disposable Windows user only:
+Build and smoke-test only in a disposable Windows user or fresh VM:
 
 ```powershell
-npm run version:patch
-npm run build:electron
-npx tsx tests/windows/installer-smoke.ts --installer "dist/electron/Packaged/ClipBoard Manager Setup <version>.exe" --previous "<previous setup.exe>"
+npm run build:desktop:windows
+$version = node -p "require('./package.json').version"
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "src-tauri/target" }
+$installer = Join-Path $targetDir "x86_64-pc-windows-msvc\release\bundle\nsis\ClipBoard Manager_${version}_x64-setup.exe"
+npx tsx tests/windows/installer-smoke.ts --installer $installer --previous "<older Tauri setup.exe>" --legacy-electron "<Electron setup.exe>"
 ```
 
-Omit `--previous` only when no prior installer is available, and mark upgrade unverified. The script pauses for first-run input and writes `installer-smoke-report.json` beside the installer. Verify clean install, upgrade, registration repair, profile/mailbox ACL, and uninstall. The user's profile should remain after uninstall. Do not run this script in the normal Windows account.
+Omit `--previous` when no older Tauri installer is available and mark that upgrade case unverified; omit `--legacy-electron` only when no Electron installer is available and mark the Electron transition unverified. The script pauses for first-run input and writes `installer-smoke-report.json` beside the installer. It checks clean install, Tauri upgrade, side-by-side Electron preservation, registration repair, profile/mailbox ACL, exact uninstall cleanup, and profile preservation. Tauri uninstallation never invokes the Electron uninstaller; the smoke test uses the Electron installer’s own uninstaller only after verifying the Tauri uninstall left it and the profile intact. Do not run this script in the normal Windows account.
 
-Only after every gate above passes, run `npm run version:minor` and set the signing inputs `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD` in the release environment. Then run `npm run build:electron:release`, smoke-test that final installer in a **new disposable Windows account or fresh VM snapshot**, and record its path and SHA-256 hash. The first smoke test keeps its profile after uninstall, so its account no longer passes the script's clean-account guard. Do not put the signing password in a log or report.
+The signed release wrapper builds and validates Authenticode signatures and reports the final installer hash, but it does not install or publish the installer. Smoke-test that signed installer in a **new disposable Windows account or fresh VM snapshot** and record its path and SHA-256. The first smoke test keeps the profile, so that account no longer passes the clean-account guard. Do not bump the package version to repeat smoke tests; for a newly approved release, run `npm run version:minor` exactly once before building and signing. Do not put the signing password in a log or report.
 
 Record each gate as **pass**, **fail**, or **not run**, with the command, date, environment, report path, and failing case IDs. Keep incomplete or environment-blocked gates open in the implementation plan.
 

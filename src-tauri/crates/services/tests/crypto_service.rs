@@ -67,6 +67,7 @@ impl Harness {
             clear_app_icon_cache: icon,
             stop_ocr: ocr,
             unlock_listener: Some(Arc::new(UnlockCounter(unlocks.clone()))),
+            sync: None,
         });
         Self {
             fixture,

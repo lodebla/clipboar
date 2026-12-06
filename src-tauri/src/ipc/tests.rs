@@ -102,6 +102,11 @@ fn each_capability_grants_exactly_what_the_surface_may_invoke() {
             // The tooltip header is a drag region (`data-tauri-drag-region`).
             expected.insert("core:window:allow-start-dragging".to_owned());
         }
+        if surface == Surface::Settings {
+            // `tauri-plugin-dialog` backs `window.confirm` with this command; the
+            // destructive Settings actions await that native confirmation.
+            expected.insert("dialog:allow-message".to_owned());
+        }
         if surface == Surface::OcrRuntime {
             expected.insert(permission("ocr_complete"));
         }

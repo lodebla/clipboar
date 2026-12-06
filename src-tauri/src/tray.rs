@@ -132,7 +132,10 @@ impl<R: Runtime> TrayFactory for TauriTrayFactory<R> {
             .show_menu_on_left_click(false)
             .on_menu_event(move |_app, event| {
                 if let Some(clicks) = weak.upgrade() {
-                    clicks.dispatch(event.id.as_ref());
+                    let id = event.id.as_ref().to_owned();
+                    tauri::async_runtime::spawn(async move {
+                        clicks.dispatch(&id);
+                    });
                 }
             })
             .build(&self.app)

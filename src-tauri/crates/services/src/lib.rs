@@ -8,9 +8,6 @@
 //!
 //! Behavioral oracle: `src-electron/**` until it is deleted; each module names
 //! the TypeScript file it ports.
-//!
-//! The `slice-*` features exist only while the slices are developed in
-//! parallel; the default feature set builds everything.
 
 pub mod controllers;
 pub mod deps;
@@ -20,38 +17,23 @@ pub mod hub;
 pub mod invoke;
 pub mod ports;
 
-#[cfg(feature = "slice-history")]
 pub mod capture;
-#[cfg(feature = "slice-history")]
 pub mod history;
-#[cfg(feature = "slice-history")]
 pub mod ocr_queue;
-
-#[cfg(feature = "slice-settings")]
 pub mod crypto;
-#[cfg(feature = "slice-settings")]
 pub mod migration;
-#[cfg(feature = "slice-settings")]
 pub mod native_host;
-#[cfg(feature = "slice-settings")]
 pub mod onboarding;
-#[cfg(feature = "slice-settings")]
 pub mod pairing;
-#[cfg(feature = "slice-settings")]
 pub mod settings;
-#[cfg(feature = "slice-settings")]
 pub mod setup;
-
-#[cfg(feature = "slice-windows")]
 pub mod overlays;
-#[cfg(feature = "slice-windows")]
 pub mod paste;
-#[cfg(feature = "slice-windows")]
 pub mod shortcuts;
-#[cfg(feature = "slice-windows")]
 pub mod tray;
-#[cfg(all(feature = "slice-windows", any(test, feature = "e2e")))]
+
+#[cfg(any(test, feature = "e2e"))]
 pub mod testing;
 
-#[cfg(feature = "slice-runtime")]
 pub mod runtime;
+

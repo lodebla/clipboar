@@ -20,6 +20,7 @@ const desktop = {
   cancelPairing: vi.fn(), approvePairing: vi.fn(), rejectPairing: vi.fn(), revokePairing: vi.fn(),
   onSettingsInvalidated: vi.fn(), onLockStateChanged: vi.fn(), onSyncStatusChanged: vi.fn(),
   onQuickArmoryInvalidated: vi.fn(), onPairingChanged: vi.fn(), getOnboardingState: vi.fn(),
+  clearHistory: vi.fn(), resetSettings: vi.fn(),
 };
 const onboarding = (overrides = {}) => ({
   active: false, completedAt: 1, browserPairing: "paired", profileMode: "plain", launchAtLogin: true,
@@ -100,14 +101,36 @@ describe("desktop browser pairing", () => {
     desktop.getPairingState.mockResolvedValueOnce(state({ paired: [paired] }));
     desktop.onPairingChanged.mock.calls[0][0]({ type: "pairing-changed" });
     await settle();
-    const confirm = vi.fn().mockReturnValue(false);
+    // The desktop dialog plugin's window.confirm resolves the answer asynchronously.
+    const confirm = vi.fn().mockResolvedValue(false);
     vi.stubGlobal("confirm", confirm);
     await clickButton(container, "Revoca");
+    expect(confirm).toHaveBeenCalledOnce();
     expect(desktop.revokePairing).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     desktop.revokePairing.mockResolvedValue(state());
     await clickButton(container, "Revoca");
     expect(desktop.revokePairing).toHaveBeenCalledWith("browser_123");
+  });
+
+  it("clears history and resets settings only after the asynchronous confirmation accepts", async () => {
+    const { container } = renderComponent(DesktopSettingsPage);
+    await settle();
+    const confirm = vi.fn().mockResolvedValue(false);
+    vi.stubGlobal("confirm", confirm);
+    await clickButton(container, "Svuota cronologia");
+    await clickButton(container, "Ripristina impostazioni");
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(desktop.clearHistory).not.toHaveBeenCalled();
+    expect(desktop.resetSettings).not.toHaveBeenCalled();
+
+    confirm.mockResolvedValue(true);
+    desktop.clearHistory.mockResolvedValue({ undoToken: "undo_1" });
+    desktop.resetSettings.mockResolvedValue(undefined);
+    await clickButton(container, "Svuota cronologia");
+    await clickButton(container, "Ripristina impostazioni");
+    expect(desktop.clearHistory).toHaveBeenCalledOnce();
+    expect(desktop.resetSettings).toHaveBeenCalledOnce();
   });
 
   it("continues first-run onboarding and flags a postponed browser pairing as incomplete", async () => {

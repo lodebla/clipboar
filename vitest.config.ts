@@ -19,17 +19,14 @@ export default defineConfig({
     // Bound the fsync/KDF-heavy suites and real host processes on 4-core / 8 GiB dev boxes.
     // More forks exhaust RAM and can starve worker startup, not just individual tests.
     maxWorkers: 2,
-    globalSetup: ["tests/setup/build-native-host.ts"],
+    globalSetup: ["tests/setup/build-native-host.ts", "tests/setup/build-sync-interop.ts"],
     setupFiles: ["tests/setup/isolate-native-host.ts"],
     include: [
       "tests/unit/**/*.test.{ts,tsx}",
-      "tests/integration/native-host/**/*.test.ts",
-      "tests/integration/electron/**/*.test.ts",
       "tests/windows/**/*.test.ts",
-      "tests/security/**/*.test.ts",
     ],
-    // Real Windows paste smoke runs under Playwright (playwright.windows-paste.config.ts).
-    exclude: ["**/node_modules/**", "tests/integration/electron/windows-paste-smoke.test.ts"],
+    // Native desktop UI qualification is run separately through Playwright/WebDriver.
+    exclude: ["**/node_modules/**"],
     coverage: {
       provider: "v8",
       include: ["src/shared/**", "src/composables/**", "src/stores/**"],

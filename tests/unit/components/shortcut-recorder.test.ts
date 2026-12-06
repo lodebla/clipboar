@@ -63,7 +63,7 @@ describe("ShortcutRecorder accessibility", () => {
     expect(document.activeElement).toBe(query(container, ".edit-btn"));
   });
 
-  it("uses Electron accelerator names for desktop arrow, space, plus, and Meta keys", async () => {
+  it("normalizes desktop arrow, space, plus, and Meta accelerators", async () => {
     const { container, onUpdate, rerender } = renderRecorder({ mode: "desktop" });
     await click(query(container, '[aria-label="Modifica scorciatoia: Apri/chiudi Tooltip"]'));
     await key(query(container, "input"), { key: "ArrowUp", ctrlKey: true, shiftKey: true });

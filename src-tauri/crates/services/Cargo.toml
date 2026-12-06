@@ -5,12 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-default = ["slice-history", "slice-settings", "slice-windows", "slice-runtime"]
-# Development slices (removed once the slices are integrated).
-slice-history = []
-slice-settings = []
-slice-windows = []
-slice-runtime = ["slice-history", "slice-settings", "slice-windows"]
+default = []
 # Test-only seams (fake paste target, E2E hooks). Never enabled for a release build.
 e2e = ["desktop-platform/e2e"]
 

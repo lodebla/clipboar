@@ -7,10 +7,54 @@
  * rounded to KiB). It is not a peak-RSS or cold-cache measurement.
  */
 import { execFileSync, spawn } from "node:child_process";
+import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { resolveWinHelperPath } from "../../src-electron/windows/win-helper-path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const HELPER_NAME = "clipboard-win-helper.exe";
+
+export function resolveWinHelperPath(options: {
+  override?: string;
+  env?: NodeJS.ProcessEnv;
+  root?: string;
+} = {}): string {
+  const root = options.root ?? ROOT;
+  const env = options.env ?? process.env;
+  const explicit = options.override ?? env.CLIPBOARD_WIN_HELPER;
+  const isFile = (candidate: string): boolean => {
+    const path = isAbsolute(candidate) ? candidate : resolve(root, candidate);
+    try {
+      return statSync(path).isFile();
+    } catch {
+      return false;
+    }
+  };
+  if (explicit) {
+    const path = isAbsolute(explicit) ? explicit : resolve(root, explicit);
+    if (!isFile(path))
+      throw new Error(`Windows helper override is not a file: ${path}`);
+    return path;
+  }
+  const candidates = [
+    join(root, "dist", "win-helper", HELPER_NAME),
+    join(root, "resources", "win-helper", HELPER_NAME),
+    ...[env.LOCALAPPDATA, env.ProgramFiles]
+      .filter((directory): directory is string => Boolean(directory))
+      .flatMap((directory) => [
+        join(directory, "ClipBoard Manager", "resources", "win-helper", HELPER_NAME),
+        join(directory, "Programs", "ClipBoard Manager", "resources", "win-helper", HELPER_NAME),
+      ]),
+  ];
+  const helper = candidates.find(isFile);
+  if (!helper) {
+    throw new Error(
+      "Windows helper is unavailable; build it with scripts/build-win-helper.mjs or pass --helper",
+    );
+  }
+  return isAbsolute(helper) ? helper : resolve(root, helper);
+}
 
 type HelperMode = "paste" | "clipboard";
 
@@ -115,10 +159,7 @@ async function main(): Promise<void> {
   }
   if (!["paste", "clipboard", "both"].includes(mode)) throw new Error("--mode must be paste, clipboard, or both");
   if (process.platform !== "win32") throw new Error("This benchmark requires real Windows Win32 APIs");
-  const helper = resolveWinHelperPath({
-    env: { ...process.env, ...(override ? { CLIPBOARD_WIN_HELPER: override } : {}) },
-  });
-  if (!helper) throw new Error("Windows helper is unavailable; build it or use --helper");
+  const helper = resolveWinHelperPath({ override });
   const modes: HelperMode[] = mode === "both" ? ["paste", "clipboard"] : [mode as HelperMode];
   const reports = [];
   for (const selected of modes) {

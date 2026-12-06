@@ -58,12 +58,14 @@ describe("Windows helper build", () => {
     expect(options.env.Path).toBe(`${join(cargoHome, "bin")}${delimiter}original-path`);
   });
 
-  it("uses cargo-xwin only for an explicit MSVC cross-build", async () => {
+  it("uses cargo-xwin with the LLVM clang backend for an explicit MSVC cross-build", async () => {
     const target = "x86_64-pc-windows-msvc";
     const { root, targetDir } = fixture(target);
     await buildWinHelper({ outdir: join(root, "out"), platform: "linux", env: { CARGO_TARGET_DIR: targetDir, WIN_HELPER_TARGET: target } });
     expect(spawn.mock.calls[0]![1].slice(0, 2)).toEqual(["xwin", "build"]);
+    expect(spawn.mock.calls[0]![2].env.XWIN_CROSS_COMPILER).toBe("clang");
   });
+
 
   it("lets a CLI target override the environment without requiring cargo-xwin for GNU", async () => {
     const target = "x86_64-pc-windows-gnu";

@@ -11,6 +11,7 @@
 //! observed (which [`TauriOcrHost::open`] waits for before re-creating the window).
 use super::window::{LostCallback, OcrWindow, OcrWindowHost, WindowError};
 use crate::registry::{LABEL_OCR_RUNTIME, WindowRegistry};
+use crate::windows::NavigationPolicy;
 use async_trait::async_trait;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -51,18 +52,18 @@ fn mark_destroyed(state: &watch::Sender<PageState>) {
     state.send_replace(PageState::Destroyed);
 }
 
-/// Whether `url` is the OCR document of this app: the app protocol origin (`tauri://localhost` on
-/// macOS/Linux, `http(s)://tauri.localhost` on Windows) and exactly [`RUNTIME_PATH`]. The page is a
-/// closed local document, so any other navigation (including to a remote origin) is refused.
-fn is_runtime_url(url: &Url) -> bool {
+/// Whether `url` is the OCR document on an app origin or the explicitly configured dev-server
+/// origin. The shared window policy restricts each origin to this document; credentials are
+/// refused as well.
+fn is_runtime_url(url: &Url, policy: &NavigationPolicy) -> bool {
     url.path() == RUNTIME_PATH
-        && url.port().is_none()
         && url.username().is_empty()
         && url.password().is_none()
-        && matches!(
-            (url.scheme(), url.host_str()),
-            ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
-        )
+        && policy.allows(url)
+}
+
+fn runtime_navigation_policy(dev_url: Option<&Url>) -> NavigationPolicy {
+    NavigationPolicy::for_document(OCR_ROUTE, dev_url)
 }
 
 /// Creates the hidden `ocr-runtime` window through Tauri.
@@ -154,6 +155,13 @@ impl HostInner {
 
 /// A hidden, unfocusable window with no chrome. It never shows: the page is a worker host, not UI.
 fn build_window(app: &AppHandle, state: Arc<watch::Sender<PageState>>) -> tauri::Result<WebviewWindow> {
+    let dev_url = if tauri::is_dev() {
+        app.config().build.dev_url.clone()
+    } else {
+        None
+    };
+    let navigation_policy = runtime_navigation_policy(dev_url.as_ref());
+    let page_load_policy = navigation_policy.clone();
     WebviewWindowBuilder::new(app, LABEL_OCR_RUNTIME, WebviewUrl::App(OCR_ROUTE.into()))
         .title("ClipBoard Manager OCR")
         .visible(false)
@@ -165,9 +173,11 @@ fn build_window(app: &AppHandle, state: Arc<watch::Sender<PageState>>) -> tauri:
         .resizable(false)
         .minimizable(false)
         .maximizable(false)
-        .on_navigation(is_runtime_url)
+        .on_navigation(move |url| is_runtime_url(url, &navigation_policy))
         .on_page_load(move |_window, payload| {
-            if payload.event() == PageLoadEvent::Finished && is_runtime_url(payload.url()) {
+            if payload.event() == PageLoadEvent::Finished
+                && is_runtime_url(payload.url(), &page_load_policy)
+            {
                 mark_loaded(&state);
             }
         })
@@ -218,17 +228,46 @@ mod tests {
         Url::parse(text).expect("test URL")
     }
 
-    // Navigation policy: only the app's own OCR document, on the app protocol origin.
+    // Navigation policy: only the app's OCR document, or that same document on the
+    // configured dev origin.
     #[test]
     fn accepts_the_ocr_document_on_every_app_origin() {
-        assert!(is_runtime_url(&url("tauri://localhost/ocr.html")));
-        assert!(is_runtime_url(&url("http://tauri.localhost/ocr.html")));
-        assert!(is_runtime_url(&url("https://tauri.localhost/ocr.html")));
-        assert!(is_runtime_url(&url("tauri://localhost/ocr.html?x=1#frag")));
+        let policy = runtime_navigation_policy(None);
+        assert!(is_runtime_url(
+            &url("tauri://localhost/ocr.html"),
+            &policy
+        ));
+        assert!(is_runtime_url(
+            &url("http://tauri.localhost/ocr.html"),
+            &policy
+        ));
+        assert!(is_runtime_url(
+            &url("https://tauri.localhost/ocr.html"),
+            &policy
+        ));
+        assert!(is_runtime_url(
+            &url("tauri://localhost/ocr.html?x=1#frag"),
+            &policy
+        ));
+    }
+
+    #[test]
+    fn accepts_the_ocr_document_on_the_configured_dev_origin() {
+        let dev_url = url("http://127.0.0.1:9000");
+        let policy = runtime_navigation_policy(Some(&dev_url));
+        assert!(is_runtime_url(
+            &url("http://127.0.0.1:9000/ocr.html"),
+            &policy
+        ));
+        assert!(is_runtime_url(
+            &url("http://127.0.0.1:9000/ocr.html?x=1#frag"),
+            &policy
+        ));
     }
 
     #[test]
     fn refuses_other_documents_and_origins() {
+        let policy = runtime_navigation_policy(None);
         for refused in [
             "tauri://localhost/index.html",
             "tauri://localhost/ocr.html/extra",
@@ -236,6 +275,7 @@ mod tests {
             "tauri://localhost/",
             "https://example.com/ocr.html",
             "http://localhost/ocr.html",
+            "http://127.0.0.1:9000/ocr.html",
             "http://tauri.localhost:8080/ocr.html",
             "https://tauri.localhost.evil.example/ocr.html",
             "https://user:pw@tauri.localhost/ocr.html",
@@ -245,7 +285,24 @@ mod tests {
             "data:text/html,<script>alert(1)</script>",
             "blob:tauri://localhost/00000000-0000-0000-0000-000000000000",
         ] {
-            assert!(!is_runtime_url(&url(refused)), "{refused}");
+            assert!(!is_runtime_url(&url(refused), &policy), "{refused}");
+        }
+    }
+
+    #[test]
+    fn configured_dev_origin_allows_only_its_ocr_document_without_credentials() {
+        let dev_url = url("http://127.0.0.1:9000");
+        let policy = runtime_navigation_policy(Some(&dev_url));
+        for refused in [
+            "http://127.0.0.1:9000/index.html",
+            "http://127.0.0.1:9000/ocr.html/extra",
+            "http://127.0.0.1:9000/ocr/worker.min.js",
+            "http://127.0.0.1:9001/ocr.html",
+            "http://localhost:9000/ocr.html",
+            "https://127.0.0.1:9000/ocr.html",
+            "http://user:pw@127.0.0.1:9000/ocr.html",
+        ] {
+            assert!(!is_runtime_url(&url(refused), &policy), "{refused}");
         }
     }
 

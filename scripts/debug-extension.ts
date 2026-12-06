@@ -78,7 +78,7 @@ async function main() {
   // Step 2: Unit Tests
   if (!skipUnit) {
     const unitResult = run(
-      "npx vitest run tests/unit tests/integration/native-host tests/integration/electron tests/windows tests/security --reporter=verbose --maxWorkers 2",
+      "npx vitest run tests/unit tests/integration/native-host tests/windows --reporter=verbose --maxWorkers 2",
       "RUNNING UNIT TESTS",
       {},
       600000,

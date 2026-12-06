@@ -103,6 +103,7 @@ fn ensure_directory(
     if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
         ensure_directory(parent, batch.as_deref_mut())?;
     }
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {

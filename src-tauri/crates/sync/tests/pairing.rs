@@ -407,3 +407,52 @@ async fn locking_during_real_handoff_wrap_invalidates_the_key_snapshot_before_re
     resume.send(()).unwrap();
     refused(session.await.unwrap().unwrap(), "PROFILE_LOCKED");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn failed_revocation_publication_stays_retryable_and_durable_after_restart() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Environment::encrypted().await;
+    let service = env.pairing();
+    let browser = handoff::generate_identity_key_pair(env.entropy.as_ref()).unwrap();
+    let (pairing_id, _) = pair(&service, &browser, "Chrome fixture").await;
+    let directory = env.temporary.path().join("pairing");
+    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let failed = service.revoke(&pairing_id).await;
+    let listed_after_failure = service.state().await.unwrap().paired.len();
+    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(failed.is_err(), "read-only pairing directory must reject publication");
+    assert_eq!(listed_after_failure, 1, "an unpublished revocation disappeared from memory");
+    assert!(service.is_paired(&pairing_id).await.unwrap());
+
+    service.revoke(&pairing_id).await.unwrap();
+    drop(service);
+    let restarted = env.pairing();
+    assert!(!restarted.is_paired(&pairing_id).await.unwrap());
+    assert!(restarted.state().await.unwrap().paired.is_empty());
+}
+
+#[tokio::test]
+async fn unreadable_pairing_state_fails_closed_without_replacing_stored_pairings() {
+    let env = Environment::encrypted().await;
+    let directory = env.temporary.path().join("pairing");
+    let file = directory.join("pairing.json");
+    let stored = env.temporary.path().join("pairing.json.saved");
+    let service = frozen(&env);
+    let vector = fixture_value("pairing/lifecycle.json");
+    let session: KeySessionRequest =
+        serde_json::from_value(vector["sessionRequest"].clone()).unwrap();
+    drop(service);
+
+    // A path that exists but cannot be read as a file, unlike a missing one.
+    std::fs::rename(&file, &stored).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    let restarted = env.pairing();
+    assert!(restarted.state().await.is_err());
+    assert!(restarted.is_paired(&session.pairing_id).await.is_err());
+    std::fs::remove_dir(&file).unwrap();
+    std::fs::rename(&stored, &file).unwrap();
+
+    assert!(restarted.is_paired(&session.pairing_id).await.unwrap());
+    assert_eq!(std::fs::read(&file).unwrap(), fixture("pairing/state.json"));
+}

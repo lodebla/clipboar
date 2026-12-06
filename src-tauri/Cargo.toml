@@ -4,7 +4,7 @@ members = [".", "crates/*"]
 
 [package]
 name = "clipboard-desktop"
-version = "0.12.1"
+version = "0.13.0"
 description = "ClipBoard Manager desktop application"
 edition = "2024"
 license = "MIT"
@@ -19,14 +19,12 @@ name = "clipboard-desktop"
 path = "src/main.rs"
 
 [features]
-default = ["dev-ipc", "dev-shell", "dev-ocr"]
-# Development slices of the shell (removed once the slices are integrated).
-dev-ipc = []
-dev-shell = []
-dev-ocr = []
+default = []
+# Selected by the Tauri CLI and packaged-mode smoke/benchmark binaries.
+custom-protocol = ["tauri/custom-protocol"]
 # Test-only hooks (fake paste target, control socket, isolated profile override).
 # Never enabled for a release build.
-e2e = ["desktop-services/e2e", "desktop-platform/e2e"]
+e2e = ["desktop-services/e2e", "desktop-platform/e2e", "dep:desktop-e2e-tools"]
 
 [build-dependencies]
 tauri-build = "2.7"
@@ -36,10 +34,12 @@ async-trait.workspace = true
 base64.workspace = true
 clipboard-manager-host.workspace = true
 desktop-contracts = { path = "crates/contracts" }
+desktop-crypto = { path = "crates/crypto" }
+desktop-e2e-tools = { path = "crates/e2e-tools", optional = true }
 desktop-platform = { path = "crates/platform" }
-# Core only while the shell and the services slices are developed in parallel; the
-# integration step enables the full default feature set.
-desktop-services = { path = "crates/services", default-features = false }
+desktop-services = { path = "crates/services" }
+desktop-sync = { path = "crates/sync" }
+image = { version = "0.25", default-features = false, features = ["png"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.12", features = ["tray-icon", "image-png", "image-ico"] }
@@ -47,12 +47,15 @@ tauri-plugin-dialog = "2.8"
 tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-single-instance = "2.5"
 tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Layered-window alpha, ShellExecuteExW and COM for opening links; windows-registry is the safe
 # Run-key API behind launch-at-login (no autostart plugin: exact value name and quoting).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-registry = "0.6"
+drag = "2.1.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # GTK window opacity; the same gtk-rs version tauri's GTK window type comes from.

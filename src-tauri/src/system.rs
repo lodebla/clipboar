@@ -236,18 +236,12 @@ impl<R: Runtime> SystemShell for TauriSystemShell<R> {
     /// Opens an `http`/`https` link. Anything else (other schemes, relative or malformed text) is
     /// refused, even though the caller validated it already: this is the last line before the OS.
     fn open_external(&self, url: &str) -> DesktopResult<()> {
-        let parsed = Url::parse(url)
-            .map_err(|_| DesktopError::new("LINK_INVALID", "The link is not a valid URL."))?;
-        if !matches!(parsed.scheme(), "http" | "https") {
-            return Err(DesktopError::new(
-                "LINK_PROTOCOL_UNSUPPORTED",
-                "Only http and https links can be opened.",
-            ));
-        }
-        self.opener.open(parsed.as_str()).map_err(|_| {
+        let url = validate_external_url(url)?;
+        self.opener.open(&url).map_err(|_| {
             DesktopError::new("OPEN_EXTERNAL_FAILED", "The link could not be opened.")
         })
     }
+
 
     fn set_launch_at_login(&self, enabled: bool) -> DesktopResult<()> {
         self.launch.apply(enabled)
@@ -266,6 +260,20 @@ impl<R: Runtime> SystemShell for TauriSystemShell<R> {
     fn quit(&self) {
         self.app.exit(0);
     }
+}
+/// Parses and normalizes a URL accepted by the system shell.
+///
+/// The E2E recorder uses the same validation without launching a real browser.
+pub fn validate_external_url(url: &str) -> DesktopResult<String> {
+    let parsed = Url::parse(url)
+        .map_err(|_| DesktopError::new("LINK_INVALID", "The link is not a valid URL."))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(DesktopError::new(
+            "LINK_PROTOCOL_UNSUPPORTED",
+            "Only http and https links can be opened.",
+        ));
+    }
+    Ok(parsed.to_string())
 }
 
 /// Integration settings of the shell adapters.

@@ -1,6 +1,7 @@
 import { h } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src-bex/ui/controls";
+import { confirmAction } from "../desktop-bridge/confirm";
 import type { DesktopPairingState } from "../shared/pairing-contracts";
 import "./DesktopBrowserPairing.css";
 
@@ -69,9 +70,8 @@ export default function DesktopBrowserPairing({
     }
   }
 
-  function revoke(pairingId: string, label: string): Promise<void> {
-    if (!window.confirm(`Revocare l'associazione di ${label}?`))
-      return Promise.resolve();
+  async function revoke(pairingId: string, label: string): Promise<void> {
+    if (!(await confirmAction(`Revocare l'associazione di ${label}?`))) return;
     return act(
       () => window.clipboardDesktop.revokePairing(pairingId),
       "Browser revocato.",

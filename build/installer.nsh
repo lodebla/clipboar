@@ -1,14 +1,51 @@
-; Per-user uninstall cleanup (plan Task 17). The app registers its native
-; messaging host and login item under HKCU at runtime; remove them with the
-; binaries. The user profile (%APPDATA%\ClipBoard Manager) is kept: clearing it
-; is an explicit Settings action.
-!macro customUnInstall
-  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\com.lorenzo.clipboard_manager"
-  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.lorenzo.clipboard_manager"
-  DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\com.lorenzo.clipboard_manager"
-  ; The app writes this value name (setLoginItemSettings name); the second is Electron's default.
+; The profile lives at %APPDATA%\ClipBoard Manager\profile and is deliberately preserved.
+; The Run value shares its name with the legacy Electron install. Keep a foreign command
+; in memory because Tauri's generated uninstaller removes that registry value itself.
+Var ClipBoardPreviousRun
+Var ClipBoardRunWasOwned
+
+!macro NSIS_HOOK_PREUNINSTALL
+  StrCpy $ClipBoardPreviousRun ""
+  StrCpy $ClipBoardRunWasOwned "0"
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClipBoard Manager"
+  StrCmp $0 "" clip_mgr_preuninstall_run_done
+  StrCmp $0 "$\"$INSTDIR\${MAINBINARYNAME}.exe$\"" clip_mgr_preuninstall_run_owned
+  StrCpy $ClipBoardPreviousRun "$0"
+  Goto clip_mgr_preuninstall_run_done
+clip_mgr_preuninstall_run_owned:
+  StrCpy $ClipBoardRunWasOwned "1"
+clip_mgr_preuninstall_run_done:
+
+  ; The helper validates each manifest's JSON `path` against this install's host executable.
+  ClearErrors
+  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --cleanup-owned-registration' $1
+  IfErrors clip_mgr_cleanup_failed
+  StrCmp $1 "0" clip_mgr_cleanup_done
+clip_mgr_cleanup_failed:
+  MessageBox MB_ICONSTOP|MB_OK "ClipBoard Manager could not safely remove its browser registrations. Uninstall was stopped to avoid changing another installation."
+  Quit
+clip_mgr_cleanup_done:
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Remove the startup approval only when the Run value still belongs to this install
+  ; (or the generated uninstaller has already removed it).
+  StrCmp $ClipBoardRunWasOwned "1" 0 clip_mgr_restore_foreign_run
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClipBoard Manager"
+  StrCmp $0 "" clip_mgr_remove_owned_approval
+  StrCmp $0 "$\"$INSTDIR\${MAINBINARYNAME}.exe$\"" clip_mgr_remove_owned_run
+  Goto clip_mgr_restore_foreign_run
+clip_mgr_remove_owned_run:
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClipBoard Manager"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.ClipBoard Manager"
-  Delete "$LOCALAPPDATA\ClipBoardManager\native-host\com.lorenzo.clipboard_manager.chromium.json"
-  Delete "$LOCALAPPDATA\ClipBoardManager\native-host\com.lorenzo.clipboard_manager.firefox.json"
+clip_mgr_remove_owned_approval:
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "ClipBoard Manager"
+
+clip_mgr_restore_foreign_run:
+  StrCmp $ClipBoardPreviousRun "" clip_mgr_uninstall_done
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClipBoard Manager"
+  StrCmp $0 "" clip_mgr_restore_run
+  Goto clip_mgr_uninstall_done
+clip_mgr_restore_run:
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ClipBoard Manager" "$ClipBoardPreviousRun"
+clip_mgr_uninstall_done:
 !macroend

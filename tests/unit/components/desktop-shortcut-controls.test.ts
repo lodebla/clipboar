@@ -17,22 +17,7 @@ describe("DesktopShortcutControls", () => {
     expect(queryAll(query(container, "details"), '[data-shortcut-name^="pasteItem"]')).toHaveLength(9);
   });
 
-  it("shows Italian labels and current Electron shortcuts for every desktop action", () => {
-    const bindings = { ...createDefaultDesktopSettings().shortcuts, toggleTooltip: "CommandOrControl+Shift+T" };
-    const { container } = renderComponent(DesktopShortcutControls, { bindings });
-
-    expect(text(query(container, '[data-shortcut-name="toggleTooltip"]'))).toContain("Apri/chiudi Tooltip");
-    expect(text(query(container, '[data-shortcut-name="toggleTooltip"] .shortcut-key'))).toBe("CommandOrControl+Shift+T");
-    expect(text(query(container, '[data-shortcut-name="toggleArmory"]'))).toContain("Apri/chiudi Quick Armory");
-    expect(text(query(container, '[data-shortcut-name="pauseWatcher"]'))).toContain("Pausa/riprendi cattura appunti");
-    expect(queryAll(container, ".edit-btn")).toHaveLength(12);
-    expect(text(query(container, "summary"))).toBe("Incolla rapido");
-    for (let index = 1; index <= 9; index++) {
-      expect(text(query(container, `[data-shortcut-name="pasteItem${index}"]`))).toContain(`Control+Alt+${index}`);
-    }
-  });
-
-  it("emits a desktop setting key and Electron accelerator after recording", async () => {
+  it("emits a desktop setting key and canonical accelerator after recording", async () => {
     const onUpdate = vi.fn();
     const { container } = renderComponent(DesktopShortcutControls, { bindings: createDefaultDesktopSettings().shortcuts, onUpdate });
     await click(query(container, '[aria-label="Modifica scorciatoia: Apri/chiudi Quick Armory"]'));

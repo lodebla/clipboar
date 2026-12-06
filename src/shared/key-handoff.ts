@@ -1,7 +1,7 @@
 /**
  * Pairing identities and the authenticated ECDH key handoff (plan Task 13).
- * WebCrypto only, so the same code runs in the extension service worker and
- * in Electron main.
+ * Browser-side WebCrypto implementation, interoperable with the Rust desktop
+ * implementation of the same signed transcript and key-wrapping protocol.
  *
  * - Identities are ECDSA P-256. The browser keeps a non-extractable private
  *   key; the desktop keeps its private key protected by the Windows key store.

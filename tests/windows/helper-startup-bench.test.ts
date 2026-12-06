@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { parseTasklistRss, summarizeSamples } from "./helper-startup-bench";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  parseTasklistRss,
+  resolveWinHelperPath,
+  summarizeSamples,
+} from "./helper-startup-bench";
 
 describe("Windows helper benchmark reporting", () => {
   it("reports nearest-rank p50/p95 without dropping the cold first sample", () => {
@@ -23,5 +30,50 @@ describe("Windows helper benchmark reporting", () => {
   it("never silently reports a missing helper's RSS as zero", () => {
     expect(() => parseTasklistRss('INFO: No tasks are running which match the specified criteria.', 42)).toThrow(/working-set/);
     expect(() => parseTasklistRss('"helper.exe","43","Console","1","123 K"', 42)).toThrow(/working-set/);
+  });
+  it("resolves the helper built into the Rust resource pipeline", () => {
+    const root = mkdtempSync(join(tmpdir(), "clipboard-rust-helper-"));
+    const helper = join(root, "dist", "win-helper", "clipboard-win-helper.exe");
+    try {
+      mkdirSync(dirname(helper), { recursive: true });
+      writeFileSync(helper, "Rust helper");
+      expect(resolveWinHelperPath({ root, env: {} })).toBe(helper);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts an installed resource or explicit helper override", () => {
+    const root = mkdtempSync(join(tmpdir(), "clipboard-rust-helper-"));
+    const resourceRoot = join(root, "installed");
+    const packaged = join(
+      resourceRoot,
+      "ClipBoard Manager",
+      "resources",
+      "win-helper",
+      "clipboard-win-helper.exe",
+    );
+    const override = join(root, "override.exe");
+    try {
+      mkdirSync(dirname(packaged), { recursive: true });
+      writeFileSync(packaged, "packaged Rust helper");
+      writeFileSync(override, "override Rust helper");
+      expect(
+        resolveWinHelperPath({
+          root,
+          env: { LOCALAPPDATA: resourceRoot },
+        }),
+      ).toBe(packaged);
+      expect(resolveWinHelperPath({ root, env: {}, override })).toBe(override);
+      expect(() =>
+        resolveWinHelperPath({
+          root,
+          env: {},
+          override: join(root, "missing.exe"),
+        }),
+      ).toThrow(/not a file/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

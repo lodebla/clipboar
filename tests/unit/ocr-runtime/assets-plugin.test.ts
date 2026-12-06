@@ -45,10 +45,37 @@ async function requestedEngineFiles(): Promise<string[]> {
 }
 
 describe("ocr runtime asset packaging", () => {
-  it("is a build-only plugin", () => {
+  it("serves only the allow-listed runtime assets from the repository during development", async () => {
+    type Middleware = (request: { url: string; method: string }, response: DevResponse, next: () => void) => void;
+    interface DevResponse {
+      statusCode: number;
+      body?: Buffer | string;
+      setHeader(name: string, value: unknown): void;
+      end(body?: Buffer | string): void;
+    }
+    let middleware: Middleware | undefined;
     const plugin = ocrRuntimeAssets(root);
-    expect(plugin.name).toBe("ocr-runtime-assets");
-    expect(plugin.apply).toBe("build");
+    const configureServer = plugin.configureServer as unknown as (server: unknown) => void;
+    configureServer({ middlewares: { use: (handler: Middleware) => (middleware = handler) } });
+
+    const request = (url: string) =>
+      new Promise<{ status: number; body?: Buffer | string; passed: boolean }>((done) => {
+        const response: DevResponse = {
+          statusCode: 0,
+          setHeader: () => undefined,
+          end(body) {
+            done({ status: this.statusCode, body, passed: false });
+          },
+        };
+        middleware!({ url, method: "GET" }, response, () => done({ status: 0, passed: true }));
+      });
+
+    const served = await request(`/${OCR_ASSET_DIR}/worker.min.js?v=1`);
+    expect(served.status).toBe(200);
+    expect(Buffer.compare(served.body as Buffer, readFileSync(join(root, OCR_ASSET_SOURCE, "worker.min.js")))).toBe(0);
+    expect((await request(`/${OCR_ASSET_DIR}/../../package.json`)).status).toBe(404);
+    expect((await request(`/${OCR_ASSET_DIR}/unlisted.js`)).status).toBe(404);
+    expect(await request("/tooltip.html")).toEqual({ status: 0, passed: true });
   });
 
   it("emits every runtime asset as ocr/<name> with the exact repository bytes", async () => {

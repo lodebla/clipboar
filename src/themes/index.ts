@@ -1,6 +1,6 @@
 /**
  * Single source of truth for every palette and design token. Each surface
- * (popup/settings SPA, extension shadow roots, Electron overlays) renders the
+ * (popup/settings SPA, extension shadow roots, desktop overlays) renders the
  * same `--cb-*` custom properties through `themeVariablesRule`/`applyTheme`.
  *
  * Ids are persisted in user settings: never rename one, only add new ones.

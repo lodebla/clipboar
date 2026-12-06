@@ -7,7 +7,7 @@ use desktop_contracts::{
     surface_events::SurfaceSyncStatus,
     sync::SyncEnvelope,
 };
-use desktop_crypto::{UnlockSecret, handoff};
+use desktop_crypto::{ProfileCrypto, UnlockSecret, handoff, windows_key_store::UnavailableKeyStore};
 use desktop_store::{
     FileHistoryStore,
     mailbox::{self, MailboxNamespace, MailboxStorage},
@@ -647,5 +647,43 @@ async fn restart_rotates_secret_and_startup_errors_are_visible_without_a_fake_li
     assert_eq!(failed.status(), SurfaceSyncStatus::Error);
     failed.stop().await.unwrap();
     assert_eq!(failed.status(), SurfaceSyncStatus::Offline);
+    env.store.close().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failed_start_withdraws_only_a_descriptor_published_for_another_mode() {
+    let env = Environment::encrypted().await;
+    let healthy = env.sync(None).await;
+    let published = endpoint::read_desktop_endpoint(&env.config).unwrap();
+    healthy.stop().await.unwrap();
+    assert_eq!(published.profile_mode, "encrypted");
+
+    // The same encrypted profile whose OS key store cannot unwrap the mailbox
+    // key: startup fails before it can publish a fresh descriptor.
+    let start_without_mailbox_key = || async {
+        let mut options = env.sync_options(None);
+        options.crypto = Arc::new(
+            ProfileCrypto::load(env.crypto.metadata(), Arc::new(UnavailableKeyStore), env.entropy.clone())
+                .unwrap(),
+        );
+        let failed = DesktopSync::start(options).await.unwrap();
+        assert_eq!(failed.status(), SurfaceSyncStatus::Error);
+        failed.stop().await.unwrap();
+    };
+
+    start_without_mailbox_key().await;
+    let kept = endpoint::read_desktop_endpoint(&env.config)
+        .expect("a same-mode descriptor keeps sealed offline delivery");
+    assert_eq!(kept.mailbox_public_key, published.mailbox_public_key);
+
+    let mut stale = published.clone();
+    stale.profile_mode = "plain".into();
+    stale.mailbox_public_key = None;
+    endpoint::write_desktop_endpoint(&env.config, &stale).await.unwrap();
+    start_without_mailbox_key().await;
+    assert!(
+        endpoint::read_desktop_endpoint(&env.config).is_none(),
+        "a plain descriptor must not survive for an encrypted profile"
+    );
     env.store.close().await.unwrap();
 }

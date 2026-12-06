@@ -16,7 +16,6 @@ export const rendererConfig: UserConfig = {
     alias: {
       src: resolve(root, "src"),
       "src-bex": resolve(root, "src-bex"),
-      "src-electron": resolve(root, "src-electron"),
       "react/jsx-runtime": "preact/jsx-runtime",
       "react/jsx-dev-runtime": "preact/jsx-dev-runtime",
     },

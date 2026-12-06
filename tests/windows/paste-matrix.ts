@@ -13,19 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, firefox, type Browser, type Page } from "playwright";
-import { createWriteSuppression } from "../../src-electron/clipboard/write-suppression";
-import type { WriteSuppression } from "../../src-electron/clipboard/write-suppression";
-import type { PasteTargetAdapter } from "../../src-electron/paste/adapters/paste-target-adapter";
-import type {
-  ClipboardSnapshot,
-  PasteClipboardPort,
-  PasteTransactionService,
-} from "../../src-electron/paste/paste-transaction-service";
-import type { OverlayLeaseCoordinator } from "../../src-electron/paste/overlay-lease-coordinator";
-import type {
-  PasteResult,
-  PasteTargetLease,
-} from "../../src/shared/paste-contracts";
+import { PasteInteropClient, type RustPasteResult, type RustTargetLease } from "./paste-interop-client";
 import {
   aggregateResults,
   evaluateGate,
@@ -48,62 +36,24 @@ const PREVIOUS = "matrix previous clipboard";
 const EXTERNAL = "matrix external clipboard";
 
 type Source = "tooltip" | "quick-armory";
-type MatrixNativeAdapter = PasteTargetAdapter & {
-  warm?(): void | Promise<void>;
-  dispose?(): void | Promise<void>;
+type PasteResult = RustPasteResult;
+type ClipboardSnapshot = {
+  type: "text" | "image";
+  content: string;
+  complete?: boolean;
 };
-type Factories = {
-  createWindowsKeystrokeAdapter(options?: {
-    timeoutMs?: number;
-  }): MatrixNativeAdapter;
-  createTargetCaptureService(options: { adapter: PasteTargetAdapter }): {
-    capture(): Promise<PasteTargetLease | null>;
-  };
-  createOverlayLeaseCoordinator(options: {
-    capture(): Promise<PasteTargetLease | null>;
-    show(source: Source): void | Promise<void>;
-    hide(source: Source): void | Promise<void>;
-  }): OverlayLeaseCoordinator;
-  createPasteTransactionService(options: {
-    clipboard: PasteClipboardPort;
-    suppression: WriteSuppression;
-    adapter: PasteTargetAdapter;
-    overlays: { hideTooltip(): Promise<void>; hideArmory(): Promise<void> };
-    delayMs: number;
-    sleep(ms: number): Promise<void>;
-  }): PasteTransactionService;
+interface PasteClipboardPort {
+  writeText(content: string): void;
+  writeImage(content: string): void;
+  readText(): string;
+  readImage(): string;
+  snapshot(): ClipboardSnapshot;
+}
+type MatrixPayload = {
+  id: string;
+  type: "text" | "image";
+  content: string;
 };
-
-// The native adapter must never load on Linux. Match the dynamic factory loading
-// used by windows-paste-smoke.test.ts, while keeping service types static.
-async function loadFactories(): Promise<Factories> {
-  const [adapter, capture, coordinator, transaction] = await Promise.all([
-    import("../../src-electron/paste/adapters/windows-keystroke-adapter"),
-    import("../../src-electron/paste/target-capture-service"),
-    import("../../src-electron/paste/overlay-lease-coordinator"),
-    import("../../src-electron/paste/paste-transaction-service"),
-  ]);
-  return {
-    createWindowsKeystrokeAdapter: adapter.createWindowsKeystrokeAdapter,
-    createTargetCaptureService: capture.createTargetCaptureService,
-    createOverlayLeaseCoordinator: coordinator.createOverlayLeaseCoordinator,
-    createPasteTransactionService: transaction.createPasteTransactionService,
-  };
-}
-
-/** Keep one warmed native worker for a complete real matrix run. */
-export async function withPreparedMatrixAdapter<T>(
-  createAdapter: () => MatrixNativeAdapter,
-  run: (adapter: MatrixNativeAdapter) => Promise<T>,
-): Promise<T> {
-  const adapter = createAdapter();
-  try {
-    await adapter.warm?.();
-    return await run(adapter);
-  } finally {
-    await adapter.dispose?.();
-  }
-}
 
 interface MatrixDriver {
   prepare(test: MatrixCase): Promise<void>;
@@ -117,6 +67,7 @@ interface MatrixDriver {
   provenance?(): string;
   close(): Promise<void>;
 }
+
 
 function encodedPowerShell(script: string): string {
   return Buffer.from(script, "utf16le").toString("base64");
@@ -353,43 +304,6 @@ class SimulatedDriver implements MatrixDriver {
   }
 }
 
-function simulatedAdapter(
-  driver: SimulatedDriver,
-  clipboard: PasteClipboardPort,
-  adapterId: MatrixOptions["adapter"],
-  injected: () => void,
-  mutate: () => void,
-): PasteTargetAdapter {
-  return {
-    async capture() {
-      if (!driver.isValid()) return null;
-      return {
-        id: "simulated",
-        generation: 0,
-        capturedAt: Date.now(),
-        platform: "win32",
-        windowId: "0x1",
-        processId: 1,
-        displayId: "simulated",
-        adapter: adapterId,
-      };
-    },
-    async isValid() {
-      return driver.isValid();
-    },
-    async reactivate() {
-      return driver.isValid();
-    },
-    async injectPaste() {
-      const snapshot = clipboard.snapshot?.();
-      if (!snapshot) return "failed";
-      await driver.applyPaste(snapshot.content, snapshot.type);
-      injected();
-      mutate();
-      return "confirmed";
-    },
-  };
-}
 
 function sendKeys(title: string, keys: string): void {
   powerShell(`$shell = New-Object -ComObject WScript.Shell
@@ -940,22 +854,57 @@ function failureReason(
   return undefined;
 }
 
+function simulatedResult(
+  status: PasteResult["status"],
+  copied: boolean,
+  injected: boolean,
+): PasteResult {
+  return { status, copied, injected, adapter: "window-keystroke" };
+}
+
+async function simulateDryRunPaste(
+  driver: SimulatedDriver,
+  test: MatrixCase,
+  payload: MatrixPayload,
+  clipboard: PasteClipboardPort,
+): Promise<PasteResult[]> {
+  if (test.id === "escape") return [];
+  if (test.initialTarget.mode === "none") {
+    if (payload.type === "image") clipboard.writeImage(payload.content);
+    else clipboard.writeText(payload.content);
+    return [simulatedResult("copied-only", true, false)];
+  }
+  if (payload.type === "image") clipboard.writeImage(payload.content);
+  else clipboard.writeText(payload.content);
+  if (!driver.isValid())
+    return [simulatedResult("target-stale", true, false)];
+
+  const staged = clipboard.snapshot();
+  await driver.applyPaste(staged.content, staged.type);
+  const results = [simulatedResult("confirmed", true, true)];
+  if (test.id === "double-enter")
+    results.push(simulatedResult("unsupported", false, false));
+  if (test.id === "external-mutation") clipboard.writeText(EXTERNAL);
+  else if (
+    test.source === "quick-armory" &&
+    test.retainConfirmedItemInClipboard === false
+  )
+    clipboard.writeText(PREVIOUS);
+  return results;
+}
+
 async function executeAttempt(
   app: MatrixApp,
   test: MatrixCase,
-  adapterId: MatrixOptions["adapter"],
   dryRun: boolean,
-  factories: Factories,
-  matrixAdapter: MatrixNativeAdapter | undefined,
+  client: PasteInteropClient | undefined,
   repetition: number,
   manualProvenance: Set<string>,
 ): Promise<MatrixAttempt> {
   const driver = driverFor(app, dryRun);
   const overlay = dryRun ? undefined : new OverlayWindow();
-  let injections = 0;
   const clipboard = dryRun ? memoryClipboard() : windowsClipboard();
   let prior: ClipboardSnapshot | undefined;
-  // Replaced by the outcome; stays a failure if the attempt throws before recording one.
   let attempt: MatrixAttempt = {
     appId: app.id,
     caseId: test.id,
@@ -966,11 +915,8 @@ async function executeAttempt(
     required: app.required,
     ...(app.driver === "collaboration" && !dryRun ? { manual: true } : {}),
   };
-  const mutation = (): void => {
-    if (test.id === "external-mutation") clipboard.writeText(EXTERNAL);
-  };
   try {
-    prior = dryRun ? undefined : clipboard.snapshot?.();
+    prior = dryRun ? undefined : clipboard.snapshot();
     if (prior?.complete === false)
       throw new Error(
         "Original clipboard formats cannot be restored faithfully",
@@ -978,118 +924,76 @@ async function executeAttempt(
     await driver.prepare(test);
     if (driver.provenance) manualProvenance.add(driver.provenance());
     clipboard.writeText(PREVIOUS);
-    const nativeAdapter = dryRun
-      ? simulatedAdapter(
-          driver as SimulatedDriver,
-          clipboard,
-          adapterId,
-          () => {
-            injections++;
-          },
-          mutation,
-        )
-      : matrixAdapter;
-    if (nativeAdapter === undefined)
-      throw new Error("Native matrix adapter is unavailable");
-    const adapter: PasteTargetAdapter = dryRun
-      ? nativeAdapter
-      : {
-          capture: () =>
-            test.initialTarget.mode === "none"
-              ? Promise.resolve(null)
-              : nativeAdapter.capture(),
-          isValid: (lease) => nativeAdapter.isValid(lease),
-          reactivate: (lease) => nativeAdapter.reactivate(lease),
-          async injectPaste(lease) {
-            const result = await nativeAdapter.injectPaste(lease);
-            if (result !== "failed") {
-              injections++;
-              if (test.id === "external-mutation") await sleep(100);
-              mutation();
-            }
-            return result;
-          },
-        };
-    const capture = factories.createTargetCaptureService({ adapter });
-    const coordinator = factories.createOverlayLeaseCoordinator({
-      capture: () => capture.capture(),
-      show: (source) => overlay?.show(source),
-      hide: () => overlay?.hide(),
-    });
     await driver.activate();
-    if (test.source === "tooltip") await coordinator.openTooltip();
-    else await coordinator.openArmory();
+
+    let lease: RustTargetLease | null = null;
+    if (!dryRun && test.initialTarget.mode !== "none") {
+      if (!client) throw new Error("Rust paste CLI is unavailable");
+      lease = await client.capture();
+      if (!lease) throw new Error("Target capture returned no lease");
+    }
+    await overlay?.show(test.source);
     if (
       test.initialTarget.mode === "closed" ||
       test.initialTarget.mode === "changed"
-    )
-      await driver.invalidate(test.initialTarget.mode);
-    const service = factories.createPasteTransactionService({
-      clipboard,
-      suppression: createWriteSuppression(Date.now),
-      adapter,
-      overlays: {
-        hideTooltip: () => coordinator.hideFor("tooltip"),
-        hideArmory: () => coordinator.hideFor("quick-armory"),
-      },
-      delayMs: dryRun ? 0 : 75,
-      sleep: dryRun ? async () => undefined : sleep,
-    });
-    const lease = coordinator.leaseFor(test.source);
-    if (
-      !dryRun &&
-      (test.initialTarget.mode === "closed" ||
-        test.initialTarget.mode === "changed")
     ) {
-      const foreground = await nativeAdapter.capture();
-      if (!lease || !foreground || foreground.windowId === lease.windowId)
-        throw new Error("Decoy failed to replace foreground window");
-      if (
-        test.initialTarget.mode === "changed" &&
-        !(await nativeAdapter.isValid(lease))
-      )
-        throw new Error("Original target was closed instead of displaced");
-      if (
-        test.initialTarget.mode === "closed" &&
-        (await nativeAdapter.isValid(lease))
-      )
-        throw new Error("Closed target remains live");
+      await driver.invalidate(test.initialTarget.mode);
+      if (!dryRun) {
+        const foreground = await client!.capture();
+        if (!lease || !foreground || foreground.windowId === lease.windowId)
+          throw new Error("Decoy failed to replace foreground window");
+        const originalValid = await client!.validate(lease);
+        if (test.initialTarget.mode === "changed" && !originalValid)
+          throw new Error("Original target was closed instead of displaced");
+        if (test.initialTarget.mode === "closed" && originalValid)
+          throw new Error("Closed target remains live");
+      }
     }
-    const payload = {
+
+    const payload: MatrixPayload = {
       id: `${test.id}-${repetition}`,
       type: test.kind,
       content: test.payload,
     };
     const pasteStarted = performance.now();
     let results: PasteResult[] = [];
-    if (test.id === "escape") {
-      await coordinator.hideFor(test.source);
+    if (dryRun) {
+      results = await simulateDryRunPaste(
+        driver as SimulatedDriver,
+        test,
+        payload,
+        clipboard,
+      );
+    } else if (test.id === "escape") {
+      await overlay?.hide();
     } else if (test.id === "copy-only-fallback" && lease === null) {
-      results = [
-        await service.copyOnly({
-          payload,
-          source: test.source,
-          adapter: adapterId,
-          diagnosticCode: "MATRIX_NO_TARGET",
-        }),
-      ];
+      results = [await client!.copyOnly(payload, test.source)];
     } else if (lease === null) {
       throw new Error("Target capture returned no lease");
     } else {
-      const request = {
-        lease,
-        payload,
-        source: test.source,
-        retainConfirmedItemInClipboard:
+      // The CLI owns the Rust transaction. The runner hides its real foreground
+      // window here; the transaction then validates and reactivates the lease.
+      await overlay?.hide();
+      const paste = (onRestoreWindow?: () => Promise<void>) =>
+        client!.paste(
+          lease!,
+          payload,
+          test.source,
           test.retainConfirmedItemInClipboard ?? true,
-      };
+          75,
+          onRestoreWindow,
+        );
       if (test.id === "double-enter")
-        results = await Promise.all([
-          service.paste(request),
-          service.paste(request),
-        ]);
-      else results = [await service.paste(request)];
+        results = await Promise.all([paste(), paste()]);
+      else if (test.id === "external-mutation") {
+        results = [
+          await paste(async () => {
+            clipboard.writeText(EXTERNAL);
+          }),
+        ];
+      } else results = [await paste()];
     }
+    const injections = results.filter((result) => result.injected).length;
     const decoy =
       test.initialTarget.mode === "closed" ||
       test.initialTarget.mode === "changed"
@@ -1185,21 +1089,18 @@ export async function runMatrix(
   const parsed =
     matrix ?? parseMatrix(JSON.parse(readFileSync(MATRIX_FILE, "utf8")));
   const runs = expandRuns(parsed, options);
-  const factories = await loadFactories();
   const startedAt = new Date().toISOString();
   const attempts: MatrixAttempt[] = [];
   const manualProvenance = new Set<string>();
   const executeMatrix = async (
-    nativeAdapter: MatrixNativeAdapter | undefined,
+    client: PasteInteropClient | undefined,
   ): Promise<MatrixReport> => {
     for (const run of runs) {
       const attempt = await executeAttempt(
         run.app,
         run.case,
-        options.adapter,
         options.dryRun,
-        factories,
-        nativeAdapter,
+        client,
         run.repetition,
         manualProvenance,
       );
@@ -1237,11 +1138,12 @@ export async function runMatrix(
     );
     return report;
   };
-  if (options.dryRun) return executeMatrix(undefined);
-  return withPreparedMatrixAdapter(
-    () => factories.createWindowsKeystrokeAdapter({ timeoutMs: 4_000 }),
-    executeMatrix,
-  );
+  const client = options.dryRun ? undefined : PasteInteropClient.start();
+  try {
+    return await executeMatrix(client);
+  } finally {
+    await client?.close();
+  }
 }
 
 async function main(): Promise<void> {
@@ -1251,6 +1153,7 @@ async function main(): Promise<void> {
         .write(`Usage: paste-matrix [--adapter window-keystroke] [--report path] [--apps id,id] [--cases id,id] [--repetitions N] [--dry-run] [--simulate-failure-rate 0..1] [--help]
 
 Windows hardware prerequisites: run from an interactive, unlocked Windows desktop (not a service/RDP-disconnected session) with PowerShell 5.1 STA, .NET Windows Forms/System.Drawing, Notepad, VS Code CLI (code), Microsoft Word COM, Chrome, Edge, Firefox, and Playwright browser binaries installed. Permit foreground focus and clipboard access; turn off other clipboard managers for the run. Close unsaved fixtures/popups; the runner creates temporary documents and restores only faithfully representable clipboard formats. Keep --report under artifacts/ (default: artifacts/paste-window-keystroke.json). For collaboration runs, sign into Teams or Slack, choose the actual app and About-screen version, and verify each attempted paste, image pixels/dimensions and decoy draft manually. Only a complete hardware matrix can pass the gate; --dry-run exercises orchestration, not desktop integration.
+Real runs start the desktop-e2e-tools test-only paste-interop CLI, which uses the Rust Windows clipboard, target adapter, and paste transaction service. --dry-run uses deterministic simulated target state and performs no Windows injection.
 `);
       return;
     }

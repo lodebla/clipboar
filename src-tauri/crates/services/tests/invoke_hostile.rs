@@ -3,13 +3,13 @@
 //!
 //! Ported from `tests/unit/electron/ipc-validation.test.ts` ("hostile renderer
 //! requests", `REJECTED_REQUESTS`) and `tests/security/ipc-boundary.test.ts`
-//! (four hostile inputs per channel, native drag boundary, derived-image and
-//! request-size bounds, bounded crypto secrets).
+//! (per-surface hostile payloads and authorization, native drag boundary,
+//! derived-image and request-size bounds, bounded crypto secrets).
 mod invoke_common;
 
 use clipboard_manager_host::json;
 use desktop_contracts::ipc::{MAX_HISTORY_TRANSFER_CHARS, MAX_IPC_REQUEST_CHARS};
-use desktop_contracts::{Channel, DesktopResult};
+use desktop_contracts::{Channel, DesktopResult, Surface};
 use invoke_common::*;
 use serde_json::{Map, Value, json};
 
@@ -26,17 +26,23 @@ fn assert_rejected(result: &DesktopResult<String>, what: &str) {
     }
 }
 
+/// Invokes a hostile request from one specific surface and checks the clean rejection.
+async fn assert_fails_closed_at(
+    harness: &Harness,
+    surface: Surface,
+    channel: Channel,
+    request_json: &str,
+    what: &str,
+) {
+    harness.mock.clear();
+    let result = harness.invoke(surface, channel, request_json).await;
+    assert_rejected(&result, what);
+    assert!(harness.mock.calls().is_empty(), "{what}: reached a controller");
+}
+
 /// Invokes `channel` from its home surface and checks the clean rejection.
 async fn assert_fails_closed(harness: &Harness, channel: Channel, request_json: &str, what: &str) {
-    harness.mock.clear();
-    let result = harness
-        .invoke(home_surface(channel), channel, request_json)
-        .await;
-    assert_rejected(&result, what);
-    assert!(
-        harness.mock.calls().is_empty(),
-        "{what}: reached a controller"
-    );
+    assert_fails_closed_at(harness, home_surface(channel), channel, request_json, what).await;
 }
 
 fn x(units: usize) -> String {
@@ -152,48 +158,99 @@ fn oversized_request(channel: Channel, valid: &Value) -> String {
     text(&Value::String(huge))
 }
 
-// ipc-boundary: "rejects four hostile inputs to %s before reaching a controller".
+// ipc-boundary: every channel rejects hostile requests from every surface.
 #[tokio::test]
-async fn invoke_rejects_four_hostile_inputs_per_channel() {
+async fn invoke_rejects_hostile_requests_at_every_surface_boundary() {
     let harness = Harness::new();
     for channel in Channel::ALL {
         let channel = *channel;
         let name = channel.as_str();
-        let valid = valid_request(channel);
-        let surface = home_surface(channel);
+        let base = valid_request(channel);
+        let oversized = oversized_request(channel, &base);
+        for surface in SURFACES {
+            let valid = match (channel, surface) {
+                (Channel::OverlayGetState, Surface::Armory) => json!({ "surface": "quick-armory" }),
+                _ => base.clone(),
+            };
 
-        // Prove this channel's hostile cases carry an otherwise accepted request.
-        harness.mock.clear();
-        harness
-            .call(surface, channel, &valid)
-            .await
-            .unwrap_or_else(|error| panic!("{name}: the valid fixture was rejected: {error}"));
-        assert_eq!(harness.mock.calls().len(), 1, "{name}: valid fixture must reach controller");
+            harness.mock.clear();
+            let result = harness.call(surface, channel, &valid).await;
+            if channel.allowed(surface) {
+                result.unwrap_or_else(|error| {
+                    panic!("{name} on {surface:?}: valid fixture was rejected: {error}")
+                });
+                assert_eq!(
+                    harness.mock.calls().len(),
+                    1,
+                    "{name} on {surface:?}: valid fixture must reach controller"
+                );
+            } else {
+                assert_rejected(&result, &format!("{name} on {surface:?}: unauthorized"));
+                assert!(
+                    harness.mock.calls().is_empty(),
+                    "{name} on {surface:?}: unauthorized reached controller"
+                );
+            }
 
-        assert_fails_closed(&harness, channel, "null", &format!("{name}: malformed")).await;
-        assert_fails_closed(
-            &harness,
-            channel,
-            &oversized_request(channel, &valid),
-            &format!("{name}: oversized"),
-        )
-        .await;
-        let mut with_unknown = valid.as_object().cloned().expect("object request");
-        with_unknown.insert("__unexpected".to_owned(), Value::Bool(true));
-        assert_fails_closed(
-            &harness,
-            channel,
-            &text(&Value::Object(with_unknown)),
-            &format!("{name}: unknown field"),
-        )
-        .await;
-
-        harness.mock.clear();
-        let result = harness
-            .invoke(foreign_surface(channel), channel, &text(&valid))
+            assert_fails_closed_at(
+                &harness,
+                surface,
+                channel,
+                "null",
+                &format!("{name} on {surface:?}: malformed"),
+            )
             .await;
-        assert_rejected(&result, &format!("{name}: unauthorized window"));
-        assert!(harness.mock.calls().is_empty(), "{name}: unauthorized reached controller");
+            assert_fails_closed_at(
+                &harness,
+                surface,
+                channel,
+                &oversized,
+                &format!("{name} on {surface:?}: oversized"),
+            )
+            .await;
+            let mut with_unknown = valid.as_object().cloned().expect("object request");
+            with_unknown.insert("__unexpected".to_owned(), Value::Bool(true));
+            assert_fails_closed_at(
+                &harness,
+                surface,
+                channel,
+                &text(&Value::Object(with_unknown)),
+                &format!("{name} on {surface:?}: unknown field"),
+            )
+            .await;
+        }
+    }
+}
+
+// ipc-boundary: quick-paste settings accept slots 1..=9, but no unknown key or value type.
+#[tokio::test]
+async fn invoke_quick_paste_settings_accepts_all_nine_slots_and_rejects_unknown_fields() {
+    let harness = Harness::new();
+    for index in 1..=9 {
+        let mut shortcuts = Map::new();
+        shortcuts.insert(format!("pasteItem{index}"), json!(format!("Control+Alt+{index}")));
+        harness
+            .call(
+                home_surface(Channel::SettingsUpdateDesktop),
+                Channel::SettingsUpdateDesktop,
+                &json!({ "shortcuts": shortcuts }),
+            )
+            .await
+            .unwrap_or_else(|error| panic!("pasteItem{index}: {error}"));
+        assert_eq!(harness.mock.calls().len(), 1, "pasteItem{index}");
+        harness.mock.clear();
+    }
+    for shortcuts in [
+        json!({ "pasteItem10": "Control+Alt+0" }),
+        json!({ "pasteItem1": 1 }),
+    ] {
+        assert_fails_closed(
+            &harness,
+            Channel::SettingsUpdateDesktop,
+            &text(&json!({ "shortcuts": shortcuts })),
+            "invalid quick-paste shortcut setting",
+        )
+        .await;
     }
 }
 

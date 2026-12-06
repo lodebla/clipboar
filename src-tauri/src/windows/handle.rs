@@ -1,17 +1,15 @@
 //! `WindowHandle` over a Tauri webview window.
 //!
-//! Threading: every Tauri window call marshals to the main thread by itself and may be made from
-//! any thread. Getters block the caller for that round trip (microseconds when the event loop is
-//! idle). That is safe here because nothing the main thread runs ever waits on the Tokio runtime
-//! or on a lock these methods hold: native callbacks only copy listener lists and spawn tasks.
+//! Threading: synchronous Tauri window calls must run on Tokio workers. Native callbacks only
+//! update registry state and enqueue events; one worker per window invokes service listeners.
 //! The adapter holds no lock across a Tauri call and never uses `block_on`. Shutdown code must
-//! not park the main thread waiting for tasks that call these methods.
+//! not park the main thread waiting on tasks that call these methods.
 use crate::effects::NativeWindowEffects;
 use crate::registry::WindowRegistry;
-use crate::windows::events::{AppFocusHub, EventHub};
+use crate::windows::events::{lock, AppFocusHub, EventHub};
 use desktop_contracts::DesktopRectangle;
 use desktop_services::ports::{Callback, WindowEvent, WindowHandle};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
 
@@ -48,6 +46,8 @@ pub(crate) struct WindowShared {
     registry: Arc<WindowRegistry>,
     hub: EventHub,
     destroyed: AtomicBool,
+    event_sender: tokio::sync::mpsc::UnboundedSender<NativeSignal>,
+    event_receiver: Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<NativeSignal>>>,
 }
 
 impl WindowShared {
@@ -56,35 +56,93 @@ impl WindowShared {
         generation: u64,
         registry: Arc<WindowRegistry>,
     ) -> Self {
+        let (event_sender, event_receiver) = tokio::sync::mpsc::unbounded_channel();
         Self {
             label,
             generation,
             registry,
             hub: EventHub::default(),
             destroyed: AtomicBool::new(false),
+            event_sender,
+            event_receiver: Mutex::new(Some(event_receiver)),
         }
+    }
+
+    pub(crate) fn start_event_worker(self: &Arc<Self>, focus: Arc<AppFocusHub>) {
+        let Some(mut receiver) = lock(&self.event_receiver).take() else {
+            return;
+        };
+        let shared = Arc::downgrade(self);
+        tauri::async_runtime::spawn(async move {
+            while let Some(signal) = receiver.recv().await {
+                let Some(shared) = shared.upgrade() else {
+                    break;
+                };
+                shared.dispatch_queued_signal(signal, &focus);
+            }
+        });
     }
 
     pub(crate) fn is_destroyed(&self) -> bool {
         self.destroyed.load(Ordering::Acquire)
     }
 
+    fn mark_destroyed_state(&self) -> bool {
+        if self.destroyed.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        self.registry.unregister(self.label, self.generation);
+        true
+    }
+
     /// The window is gone: stop authorizing it and fire `Closed`, exactly once however many
     /// paths (the native event, `destroy`) report it.
     pub(crate) fn mark_destroyed(&self) {
-        if self.destroyed.swap(true, Ordering::AcqRel) {
-            return;
+        if self.mark_destroyed_state() {
+            self.hub.emit(WindowEvent::Closed);
         }
-        self.registry.unregister(self.label, self.generation);
-        self.hub.emit(WindowEvent::Closed);
     }
 
     /// The first page of the window finished loading (one-shot `ReadyToShow`).
+    #[cfg(test)]
     pub(crate) fn page_ready(&self) {
         self.hub.emit(WindowEvent::ReadyToShow);
     }
+    pub(crate) fn queue_page_ready(&self) {
+        if !self.is_destroyed() {
+            let _ = self.event_sender.send(NativeSignal::Window(WindowEvent::ReadyToShow));
+        }
+    }
 
-    /// Routes a native window event.
+    /// Routes a native window event away from Tauri's event thread.
+    pub(crate) fn queue_native_event(self: &Arc<Self>, event: &tauri::WindowEvent) {
+        let signal = translate(event);
+        if signal == NativeSignal::Ignored {
+            return;
+        }
+        if signal == NativeSignal::Destroyed {
+            if !self.mark_destroyed_state() {
+                return;
+            }
+        } else if self.is_destroyed() {
+            return;
+        }
+        let _ = self.event_sender.send(signal);
+    }
+
+    fn dispatch_queued_signal(&self, signal: NativeSignal, focus: &AppFocusHub) {
+        match signal {
+            NativeSignal::Window(event) => self.hub.emit(event),
+            NativeSignal::AppFocused => focus.notify(),
+            // Native destruction unregisters synchronously in queue_native_event so stale IPC
+            // identities are refused before the asynchronous listener notification runs.
+            NativeSignal::Destroyed => self.hub.emit(WindowEvent::Closed),
+            NativeSignal::Ignored => {}
+        }
+    }
+
+    /// Synchronous adapter path retained for the focused unit tests.
+    #[cfg(test)]
     pub(crate) fn handle_event(&self, event: &tauri::WindowEvent, focus: &AppFocusHub) {
         match translate(event) {
             NativeSignal::Window(event) => self.hub.emit(event),
@@ -98,6 +156,7 @@ impl WindowShared {
         self.hub.subscribe(event, listener);
     }
 }
+
 
 /// Where an outer rectangle (the port's bounds) lands on the native window: the outer position
 /// and the *inner* size that yields that outer size once the frame is added back.
@@ -206,8 +265,31 @@ impl<R: Runtime> WindowHandle for TauriWindowHandle<R> {
         let _ = self.window.show();
     }
 
+    #[cfg(not(target_os = "linux"))]
     fn focus(&self) {
         let _ = self.window.set_focus();
+    }
+
+    /// Windows created unfocused (the Tooltip) map with GTK accept-focus off; tao only turns it
+    /// back on at the first draw, after the map, so X11 window managers ignore the first
+    /// activation request. An explicit focus request is the moment the window must accept it.
+    /// Only the wry runtime has a GTK window; others (the unit-test mock) use `set_focus`.
+    #[cfg(target_os = "linux")]
+    fn focus(&self) {
+        let Some(window) =
+            (&self.window as &dyn std::any::Any).downcast_ref::<WebviewWindow<tauri::Wry>>()
+        else {
+            let _ = self.window.set_focus();
+            return;
+        };
+        let gtk_owner = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            use gtk::prelude::*;
+            if let Ok(window) = gtk_owner.gtk_window() {
+                window.set_accept_focus(true);
+                window.present();
+            }
+        });
     }
 
     fn hide(&self) {

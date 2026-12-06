@@ -1,8 +1,12 @@
-import type {
-  PasteAdapter,
-  PasteResultStatus,
-  PasteTransactionRequest,
-} from "../../src/shared/paste-contracts";
+type PasteAdapter = "window-keystroke" | "powershell-uia" | "dotnet-helper";
+export type PasteResultStatus =
+  | "confirmed"
+  | "injected-unverified"
+  | "copied-only"
+  | "target-stale"
+  | "permission-denied"
+  | "unsupported";
+type MatrixSource = "tooltip" | "quick-armory";
 
 export interface MatrixApp {
   id: string;
@@ -16,7 +20,7 @@ export interface MatrixCase {
   id: string;
   kind: "text" | "image";
   repetitions: number;
-  source: PasteTransactionRequest["source"];
+  source: MatrixSource;
   retainConfirmedItemInClipboard?: boolean;
   initialTarget: {
     text: string;

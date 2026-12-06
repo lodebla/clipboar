@@ -2,6 +2,7 @@ import { IconCheck, IconPin, IconSettings } from "@tabler/icons-preact";
 import { h, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button, TextField, Toggle } from "../../src-bex/ui/controls";
+import { confirmAction } from "../desktop-bridge/confirm";
 import CategoryRuleEditor from "../components/CategoryRuleEditor";
 import DesktopBrowserPairing from "../components/DesktopBrowserPairing";
 import DesktopIgnoredApps from "../components/DesktopIgnoredApps";
@@ -704,13 +705,13 @@ export default function DesktopSettingsPage() {
     if (currentState.current.error === null) update({ notice: summary });
   }
 
-  function clearHistory(): Promise<void> {
+  async function clearHistory(): Promise<void> {
     if (
-      !window.confirm(
+      !(await confirmAction(
         "Eliminare tutta la cronologia? L'operazione è annullabile per pochi secondi.",
-      )
+      ))
     )
-      return Promise.resolve();
+      return;
     let undoToken: string | null = null;
     return run(async () => {
       const mutation = await window.clipboardDesktop.clearHistory();
@@ -731,11 +732,9 @@ export default function DesktopSettingsPage() {
     }, "Cronologia ripristinata.");
   }
 
-  function resetSettings(): Promise<void> {
-    if (
-      !window.confirm("Ripristinare tutte le impostazioni ai valori predefiniti?")
-    )
-      return Promise.resolve();
+  async function resetSettings(): Promise<void> {
+    if (!(await confirmAction("Ripristinare tutte le impostazioni ai valori predefiniti?")))
+      return;
     return run(async () => {
       await window.clipboardDesktop.resetSettings();
       await load();

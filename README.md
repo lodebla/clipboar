@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-10-28
+lastUpdated: 2026-11-04
 ---
 
 # Clipboar
 
 Clipboard history for your browser and your Windows desktop. Everything stays on your machine. Encryption is optional, and you can sync history locally between the browser and the desktop app.
 
-> **Why "Clipboar"?** It's a clipboard that hoards everything, like a boar. The UI is in Italian for now. Inside the app the product is still called **ClipBoard Manager**: that name sets the install folder and the profile location of existing installs, so it was not renamed.
+> **Why "Clipboar"?** It's a clipboard that hoards everything, like a boar. The UI is in Italian for now. Inside the app the product is still called **ClipBoard Manager**: that identity and the existing profile location were retained for compatibility.
 
 ## Features
 
@@ -27,16 +27,16 @@ Clipboard history for your browser and your Windows desktop. Everything stays on
 | Component | Platforms |
 | --- | --- |
 | Browser extension | Chrome, Edge and other Chromium browsers (Manifest V3); Firefox 109+ |
-| Desktop app | Windows 10/11 x64. Linux and macOS can run it from source for development, but native paste, source app and DPAPI are Windows only. |
+| Desktop app | Windows 10/11 x64 is the current released desktop platform. `npm run build:desktop` can build a Linux `.deb` from source, but the release workflow does not publish Linux desktop artifacts. Native paste, source-app integration and DPAPI are Windows-only. |
 
 ## Install
 
-Download the files from the [latest release](https://github.com/lodebla/clipboar/releases/latest).
+Download files from the [latest release](https://github.com/lodebla/clipboar/releases/latest).
 
 ### Desktop app (Windows)
 
-1. Download `Clipboar-Setup-<version>.exe` and run it. It installs only for the current user (`%LOCALAPPDATA%\Programs\clipboard-manager`) and does not need administrator rights.
-2. Release builds are not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info → Run anyway**. You can check the download against `SHA256SUMS.txt`.
+1. Download `Clipboar-Setup-<version>.exe` and run it. It installs for the current user under `%LOCALAPPDATA%\Programs\ClipBoard Manager` and does not need administrator rights.
+2. Before running a download, verify its SHA-256 checksum and Authenticode signer using a trusted source. A file being available from the release page is not, by itself, verification.
 3. On first start, choose an encrypted or plain profile. If you choose encrypted, store the recovery key somewhere safe. The app then runs from the system tray.
 
 Default desktop shortcuts (change them in Settings → Scorciatoie globali):
@@ -48,7 +48,7 @@ Default desktop shortcuts (change them in Settings → Scorciatoie globali):
 | Pause/resume capture | `Ctrl+Shift+P` |
 | Quick Paste 1–9 | `Ctrl+Alt+1` … `Ctrl+Alt+9` |
 
-Uninstalling keeps your profile in `%APPDATA%\ClipBoard Manager`. Delete that folder to remove all data.
+On Windows, uninstalling keeps the profile in `%APPDATA%\ClipBoard Manager\profile`. Delete that folder to remove the profile data.
 
 ### Browser extension
 
@@ -75,19 +75,36 @@ On startup the desktop app registers its native messaging host for the browsers 
 1. In the desktop app, open Settings → **Browser associati** to get a pairing code.
 2. In the extension popup, open Settings → **App desktop**, enter the code and confirm it.
 
-The installer registers the host for the Firefox extension ID shipped in the manifest. It also registers Chrome and Edge **store** IDs when the release was built with them. An unpacked Chromium extension gets an ID derived from its folder, so you must register the host for that ID once, from a clone of this repository:
+The installer registers the host for the Firefox extension ID shipped in the manifest. It also registers Chrome and Edge **store** IDs when the release was built with them. An unpacked Chromium extension gets an ID derived from its folder, so register the host for that ID once, from a clone of this repository:
 
 ```powershell
 # The extension ID is shown on chrome://extensions
 npm ci
-npm run install:native-host -- --chrome <extension-id> --host "$env:LOCALAPPDATA\Programs\clipboard-manager\resources\native-host\clipboard-manager-host.exe"
+npm run install:native-host -- --chrome <extension-id> --host "$env:LOCALAPPDATA\Programs\ClipBoard Manager\native-host\clipboard-manager-host.exe"
 ```
 
-Use `--edge <id>` for Edge.
+Use `--edge <id>` for Edge. The packaged host resource is under `<install>\native-host\`, not an Electron `resources\native-host\` directory.
+
+## Profile and identity compatibility
+
+The public name remains **Clipboar**. The internal Tauri product and binary names remain **ClipBoard Manager** (`identifier: clipboard-manager`); the existing profile identity is not renamed.
+
+On Windows, user data remains under `%APPDATA%\ClipBoard Manager\`: the shared profile is `profile/`, and per-device settings are in `settings/desktop.json`. The profile keeps its established format: `manifest.json`, `CURRENT`, generation catalogs/settings/slots, enveloped clip/thumbnail/link-preview objects, transactions and mailboxes. Tauri opens the existing profile and profile ID in place rather than importing it to a new format or location.
+
+The Windows runtime uses Chromium-compatible `lockfile` sharing to prevent Tauri and a legacy desktop process from using the profile concurrently. Real Windows runtime qualification is pending; a source build or cross-build is not that qualification. No released Linux legacy desktop supported shared-profile access, so a Linux build does not promise legacy shared-profile compatibility.
 
 ## Build from source
 
-Requirements: Node.js `^20.19` or `>=22.12`, npm 10+, and stable Rust/Cargo. The Windows native host needs `rustup target add x86_64-pc-windows-gnu` and MinGW-w64 (`x86_64-w64-mingw32-gcc`). Building the Windows installer on Linux also needs Wine (including wine32); the Rust host cross-build itself does not use Wine.
+Requirements: Node.js `>=22.12.0`, npm `>=10`, and stable Rust/Cargo.
+
+On Linux, install the Tauri build dependencies used by CI:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf
+```
+
+The Windows app always targets `x86_64-pc-windows-msvc`; its standalone native host and helper resources target Windows GNU. On native Windows, install MSVC Build Tools and the Windows SDK, plus the GNU Rust target and MinGW-w64 for those sidecars. To cross-build the Windows app from Linux, install both Rust targets, `cargo-xwin`, LLVM (`clang-cl`, `lld-link`, `llvm-rc`, `llvm-lib`, `llvm-ar`), Ninja, and MinGW-w64 (`x86_64-w64-mingw32-gcc`). Keep cargo-xwin's default `clang-cl` driver: QuickJS's MSVC build uses C11 compiler switches that the Unix-style `clang` driver does not accept.
 
 ```bash
 git clone https://github.com/lodebla/clipboar.git
@@ -97,25 +114,27 @@ npm ci
 
 | Task | Command | Output |
 | --- | --- | --- |
-| Chrome/Edge extension | `npm run build:extension:chrome` | `dist/bex-chrome/` |
+| Chrome extension | `npm run build:extension:chrome` | `dist/bex-chrome/` |
 | Firefox extension | `npm run build:extension:firefox` | `dist/bex-firefox/` |
-| Windows installer | `npm run build:electron` | `dist/electron/Packaged/` |
+| Desktop UI | `npm run build:desktop-ui` | `dist/desktop-ui/` |
+| Linux desktop `.deb` | `npm run build:desktop` | `native/target/release/bundle/deb/` |
+| Windows desktop NSIS installer | `npm run build:desktop:windows` | `<CARGO_TARGET_DIR>/x86_64-pc-windows-msvc/release/bundle/nsis/ClipBoard Manager_<version>_x64-setup.exe` |
 | Development native host | `npm run build:native-host` | `dist/native-host/clipboard-manager-host[.exe]` |
-| Windows native host | `npm run build:native-host:windows` | `dist/native-host/clipboard-manager-host.exe` |
-| Desktop UI bundle | `npm run build:desktop-ui` | `dist/desktop-ui/` |
-| Run the unpackaged desktop app | `node scripts/build-electron.mjs --skip-pkg && npx electron dist/electron/UnPackaged` | `dist/electron/UnPackaged/` |
-| Extension UI in a normal tab (mocked browser APIs) | `npm run dev` | `http://localhost:9000/` |
+| Windows native helper | `npm run build:win-helper` | `dist/win-helper/clipboard-win-helper.exe` |
+| Run the desktop app in development | `npm run dev:desktop` | Tauri app with Vite UI at `http://127.0.0.1:9000` |
+| Extension UI with mocked browser APIs | `npm run dev` | `http://localhost:9000/` |
 
-`npm run build:electron` first compiles the standalone Rust host (`scripts/build-native-host.mjs --target win-x64`) and Windows helper (`scripts/build-win-helper.mjs`), builds the desktop UI and Electron main/preload bundles, then packages a Windows installer through `electron-builder.yml`. To register the host for store-published extensions, set `CLIPBOARD_CHROME_EXTENSION_ID` / `CLIPBOARD_EDGE_EXTENSION_ID` before building. Signed release builds (`npm run build:electron:release`) also need `WIN_CSC_FILE` and `WIN_CSC_KEY_PASSWORD`.
+The build wrappers use `native/target` by default; set `CARGO_TARGET_DIR` to change it. On Windows the app executable is `ClipBoard Manager.exe` (`mainBinaryName` in `src-tauri/tauri.conf.json`).
+
+`npm run build:desktop:windows` can produce an unsigned local bundle. A signed local release build must run on Windows with `WIN_CSC_FILE` pointing to a PFX and `WIN_CSC_KEY_PASSWORD` set; `npm run release:desktop:windows` also requires `CLIPBOARD_CHROME_EXTENSION_ID` and `CLIPBOARD_EDGE_EXTENSION_ID` and verifies the packaged signatures and installer hash. This command validates but does not publish.
+
+The hosted [release workflow](.github/workflows/release.yml) runs for a `v<package.json version>` tag and first checks that the tag matches `package.json`. It builds Chrome and Firefox extension zips plus the Windows NSIS installer, then publishes SHA-256 checksums. Configure repository variables `CLIPBOARD_CHROME_EXTENSION_ID` and `CLIPBOARD_EDGE_EXTENSION_ID`, and secrets `WIN_CSC_BASE64` and `WIN_CSC_KEY_PASSWORD`; the workflow requires the signing certificate. Tauri names the generated installer `ClipBoard Manager_<version>_x64-setup.exe` under `<CARGO_TARGET_DIR>/x86_64-pc-windows-msvc/release/bundle/nsis/`; the workflow copies it to `Clipboar-Setup-<version>.exe`.
 
 The production extension entry is `popup.html`, emitted as `www/index.html` in each extension output; only the debug `index.html` installs mocked browser APIs. Desktop UI builds contain separate `tooltip.html`, `armory.html`, `settings.html`, and `first-run.html` surfaces.
 
-### Rust desktop data core
+### Tauri desktop runtime and Rust data core
 
-`src-tauri/` contains the runtime-independent data core for the Tauri migration: contracts and
-validation, profile crypto, the durable history/settings store, and desktop link/pairing/sync.
-It does not replace the running Electron shell yet. The existing TypeScript implementation is
-the compatibility oracle; fixture producers import the production modules directly.
+`src-tauri/` is the production Tauri v2/Rust desktop application and data-core workspace. The renderer remains Preact/Vite, shared with the extension. `native/` contains the Rust native messaging host and Windows helper; `scripts/rust-fixtures/` uses pinned legacy TypeScript source archives as compatibility oracles, not production desktop dependencies.
 Undo tombstones retain payloads and thumbnails staged and deleted in the same transaction,
 including `Put` followed by `Delete` or `Clear`, until restore/expiry.
 
@@ -138,8 +157,8 @@ nice -n 10 cargo test --manifest-path src-tauri/Cargo.toml -p desktop-crypto --t
 Regenerate fixtures deliberately with `npx tsx scripts/rust-fixtures/generate.ts --write`.
 `--check` regenerates into a temporary directory, verifies frozen randomized signatures
 semantically, and rejects changed fixture bytes or oracle provenance. Fixture keys and secrets
-are deterministic test data, never real user credentials. Live Electron SafeStorage/DPAPI
-interoperability additionally requires Windows under the same user account.
+are deterministic test data, never real user credentials. CurrentUser DPAPI-backed key
+interoperability and legacy-runtime profile ownership still require real Windows qualification.
 
 For matched profile benchmarks (10,000 text items and 500 deterministic 96×96 PNGs):
 
@@ -191,35 +210,53 @@ write back from TS, and reopen in Rust. The sync test starts the actual native h
 exercises authentication, PUSH/PULL/ACK and oversized CHUNK relay into the durable store.
 
 Remaining validation limits are explicit: the corpus pins `en-US`/UTC/Unicode 17 and is not
-an exhaustive locale/timezone proof; real Windows named-pipe, CurrentUser DPAPI and Electron
-SafeStorage execution still require Windows validation. The frozen TS/native protocol also
-accepts fractional operation HLC times while requiring safe-integer ACK-vector times.
-Both domains are covered separately; the host protocol is not relaxed to hide that constraint.
+an exhaustive locale/timezone proof. Real Windows named-pipe, CurrentUser DPAPI-backed
+profile-key and legacy-runtime ownership qualification require a Windows account and have not
+been established by a cross-build. The frozen TS/native protocol also accepts fractional
+operation HLC times while requiring safe-integer ACK-vector times. Both domains are covered
+separately; the host protocol is not relaxed to hide that constraint.
 
 ## Tests
 
 ```bash
-cargo test --manifest-path native/Cargo.toml --workspace
-cargo clippy --manifest-path native/Cargo.toml -- -D warnings
-npx vitest run                         # unit, security, integration (≈2000 tests)
-# Vitest global setup builds the Rust host before binary integration tests.
-npm run build:extension:chrome && npm run test:e2e   # extension E2E (headed Chromium)
-npx playwright test --config playwright.electron.config.ts  # desktop E2E
+npm run test:security               # Rust security and IPC-boundary tests
+npm run test:rust                   # native/ and src-tauri/ Rust workspaces, including crash recovery
+npx vitest run                      # tests/unit/ and tests/windows/ TypeScript suites
+npm run build:extension:chrome && npm run test:e2e
+# Linux Tauri/WebDriver E2E; requires tauri-driver, WebKitWebDriver, Xvfb, openbox, wmctrl and xdotool:
+CARGO_TARGET_DIR="$PWD/native/target" xvfb-run -a npm run test:desktop:e2e
 ```
 
-Windows-only gates (real paste matrix, installer smoke test) are described in [docs/windows-desktop-validation.md](docs/windows-desktop-validation.md).
+The browser E2E suite uses `tests/e2e/`; the Tauri desktop E2E suite uses `tests/e2e-desktop/` and Playwright as runner with WebDriverIO, `tauri-driver`, and WebKitWebDriver. Install Chromium for the browser suite with `npx playwright install chromium`. The Tauri test setup builds with its test-only `e2e` feature and loopback control harness; it does not register a real native host or real autostart.
+
+Set `CLIPBOARD_DESKTOP_E2E_RELEASE=1` for optimized desktop performance runs. `CLIPBOARD_DESKTOP_E2E_SKIP_BUILD=1` explicitly reuses current, complete artifacts; use it only after building the app with `e2e,custom-protocol`. Rust workspace tests can replace the debug executable without those features, so keep the default rebuild after those tests or source changes.
+
+[docs/perf/tauri-vs-electron.md](docs/perf/tauri-vs-electron.md) compares the Tauri and Electron desktops on one Linux machine:
+
+- Tauri ships about 9× smaller on disk and its `.deb` is 15.1 MiB.
+- Tauri queries are 3–7× faster.
+- Tauri starts slower (1.4 s vs 0.28 s on an empty profile), uses about 28% more idle PSS, and has a higher p95 when opening the Tooltip and Armory.
+
+`scripts/perf/tauri-measure.ts` and `scripts/perf/electron-runner.ts` reproduce it.
+
+On a real, interactive Windows account, run the paste matrix with:
+
+```powershell
+npm run test:windows-paste -- --adapter window-keystroke --report artifacts/paste-window-keystroke.json
+```
+
+The matrix uses the foreground window and system clipboard; `--dry-run` is not a real Windows qualification. Building an installer is not an installer smoke test.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Preact/Vite UI shared by the popup and desktop windows; pure shared logic in `src/shared/` |
+| `src/` | Preact/Vite renderer shared by the extension and desktop windows; pure shared logic in `src/shared/` |
 | `src-bex/` | Browser extension: manifest, background service worker, content script, Tooltip, Quick Armory |
-| `src-electron/` | Electron main process: clipboard watcher, encrypted repository, paste runtime, sync, shortcuts |
-| `native/` | Rust workspace: standalone native messaging host and reusable Windows DPAPI crate |
-| `src-tauri/` | Rust desktop data-core workspace and TS-generated compatibility fixtures |
-| `scripts/` | Build, version and native-host install scripts |
-| `tests/` | Vitest and Playwright suites |
+| `native/` | Rust native messaging host, Windows helper and DPAPI crate |
+| `src-tauri/` | Tauri v2 desktop runtime, Rust profile store, crypto, services, sync and platform crates |
+| `scripts/` | Build, version synchronization, release and native-host install scripts |
+| `tests/` | Vitest, browser and Tauri desktop E2E, Rust integration and Windows qualification suites |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes data flow, storage, crypto and sync in detail.
 

@@ -8,7 +8,8 @@ use crate::deps::RemoteOperationApplier;
 use crate::hub::Hub;
 use async_trait::async_trait;
 use desktop_contracts::{
-    Commit, DesktopPairingState, DesktopResult, HistoryCatalogSnapshot, HistoryCommand,
+    Commit, DesktopError, DesktopPairingState, DesktopResult, HistoryCatalogSnapshot,
+    HistoryCommand,
     HistoryPage, HistoryPayload, HistoryQuery, HistoryThumbnail, ImportResult, PairingCode,
     QuickSlot, RevisionVector, SharedSettings, SurfaceSyncStatus, SyncOperation,
     ports::{Clock, CryptoEntropy, HistoryStore, IdSource, KeyStore},
@@ -20,11 +21,15 @@ use desktop_sync::{
 };
 use serde_json::json;
 use std::{
+    future::Future,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
-use tokio::task::JoinHandle;
+use tokio::sync::Mutex;
 
 /// Actor id of the desktop app in sync operations (`ACTOR_ID` in the TypeScript runtime).
 pub const ACTOR_ID: &str = "desktop-app";
@@ -249,12 +254,13 @@ pub struct SyncComponentDeps {
     pub drain_interval: Duration,
 }
 
-/// Runtime component that publishes the desktop endpoint and relays sync with
-/// browsers. Starting never blocks the caller: publishing the endpoint writes
-/// durable files and, on Windows, protects the link secret through DPAPI.
+/// Publishes the desktop endpoint and owns every live sync session. One gate
+/// serializes start/stop with profile-mode changes, including endpoint publication.
 pub struct SyncComponent {
     deps: SyncComponentDeps,
-    starting: Mutex<Option<JoinHandle<Option<Arc<DesktopSync>>>>>,
+    service: Mutex<Option<Arc<DesktopSync>>>,
+    /// Set by [`SyncComponent::close`] under the service gate; no later start runs.
+    closed: AtomicBool,
 }
 
 impl SyncComponent {
@@ -262,46 +268,66 @@ impl SyncComponent {
     pub fn new(deps: SyncComponentDeps) -> Self {
         Self {
             deps,
-            starting: Mutex::new(None),
+            service: Mutex::new(None),
+            closed: AtomicBool::new(false),
         }
     }
 
-    /// Begins starting the sync service in the background; the live service is
-    /// installed on the hub once it is up. A failed start leaves sync offline.
-    /// Must run inside a Tokio runtime.
-    pub fn start(&self) {
-        let mut starting = self
-            .starting
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if starting.is_some() {
-            return;
-        }
-        let options = self.options();
-        let hub = self.deps.hub.clone();
-        *starting = Some(tokio::spawn(async move {
-            let service = Arc::new(DesktopSync::start(options).await.ok()?);
-            hub.set_sync(Some(service.clone()));
-            Some(service)
-        }));
+    /// Returns only after the endpoint is published and the live service installed.
+    pub async fn start(&self) -> DesktopResult<()> {
+        let mut service = self.service.lock().await;
+        self.start_locked(&mut service).await
     }
 
-    /// Waits for a pending start, then stops the service and clears the hub handle.
+    async fn start_locked(&self, current: &mut Option<Arc<DesktopSync>>) -> DesktopResult<()> {
+        if current.is_some() || self.closed.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let service = Arc::new(DesktopSync::start(self.options()).await?);
+        self.deps.hub.set_sync(Some(service.clone()));
+        *current = Some(service);
+        Ok(())
+    }
+
+    /// Drains existing sessions before returning and clears the hub handle.
     pub async fn stop(&self) -> DesktopResult<()> {
-        let pending = self
-            .starting
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        let service = match pending {
-            Some(handle) => handle.await.ok().flatten(),
-            None => None,
-        };
+        let mut service = self.service.lock().await;
+        self.stop_locked(&mut service).await
+    }
+
+    async fn stop_locked(&self, current: &mut Option<Arc<DesktopSync>>) -> DesktopResult<()> {
         self.deps.hub.set_sync(None);
-        match service {
+        match current.take() {
             Some(service) => service.stop().await,
             None => Ok(()),
         }
+    }
+
+    /// Final stop at app shutdown: a mode change or unlock that finishes later
+    /// must not republish an endpoint against a closing store.
+    pub async fn close(&self) -> DesktopResult<()> {
+        let mut service = self.service.lock().await;
+        self.closed.store(true, Ordering::Release);
+        self.stop_locked(&mut service).await
+    }
+
+    /// No old session or concurrent start may cross the mode transition. Resume
+    /// the actual resulting profile mode even when migration fails; when the old
+    /// service cannot stop, skip the change and resume the unchanged mode.
+    pub async fn change_profile_mode<F>(&self, change: F) -> DesktopResult<()>
+    where
+        F: Future<Output = DesktopResult<()>> + Send,
+    {
+        let mut service = self.service.lock().await;
+        if self.closed.load(Ordering::Acquire) {
+            return Err(DesktopError::new("APP_SHUTTING_DOWN", "The app is shutting down"));
+        }
+        let result = match self.stop_locked(&mut service).await {
+            Ok(()) => change.await,
+            Err(error) => Err(error),
+        };
+        let restarted = self.start_locked(&mut service).await;
+        result.and(restarted)
     }
 
     fn options(&self) -> SyncOptions {

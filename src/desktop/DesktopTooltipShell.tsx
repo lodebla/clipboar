@@ -439,7 +439,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   return (
     <div id="clipboard-manager-tooltip" class="desktop-tooltip" data-theme={themeName}>
       <style>{css}</style>
-      <header class="clipboard-tooltip-header desktop-tooltip-header">
+      <header class="clipboard-tooltip-header desktop-tooltip-header" data-tauri-drag-region="deep">
         <div class="desktop-tooltip-title">
           <span id="clipboard-manager-tooltip-title">Cronologia appunti</span>
           <span
@@ -461,7 +461,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
             <span class="desktop-sr-only">{targetExplanation}</span>
           </span>
         </div>
-        <div class="header-actions desktop-no-drag">
+        <div class="header-actions desktop-no-drag" data-tauri-drag-region="false">
           <span
             class={`desktop-status desktop-status--sync is-${sync}`}
             data-testid="tooltip-sync-status"

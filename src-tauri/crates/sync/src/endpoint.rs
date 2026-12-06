@@ -149,6 +149,16 @@ pub fn read_desktop_endpoint(config_dir: &Path) -> Option<Descriptor> {
     clipboard_manager_host::endpoint::read_descriptor(config_dir)
 }
 
+/// Withdraws the published descriptor; a missing file is already withdrawn.
+pub async fn remove_desktop_endpoint(config_dir: &Path) -> DesktopResult<()> {
+    match tokio::fs::remove_file(config_dir.join(DESKTOP_ENDPOINT_FILE)).await {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(DesktopError::new("IO", "Endpoint withdrawal failed"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The link secret is not an Electron SafeStorage record. Windows uses raw
 /// CurrentUser DPAPI with this protocol's entropy; Unix relies on private files.
 #[async_trait]
