@@ -101,6 +101,53 @@ async function waitFor(what, probe, timeoutMs, intervalMs = 100) {
   }
 }
 
+/**
+ * Polls the clipboard for up to timeoutMs: a busy clipboard (OpenClipboard failing while the app
+ * reads its own change notification) or a read before the write is visible is "try again", not
+ * a result. Returns the accepted read, or null, and every distinct raw read with its repeat count.
+ */
+async function readClipboardUntil(agent, accept, timeoutMs = 5_000, intervalMs = 150) {
+  const reads = [];
+  let lastKey;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let value = null;
+    let entry;
+    try {
+      value = await agent.clipboard();
+      entry = { sequence: value.sequence, ownerPid: value.ownerPid, formats: value.formats, text: value.text };
+    } catch (error) {
+      entry = { error: error.message };
+    }
+    const key = JSON.stringify(entry);
+    if (key === lastKey) reads.at(-1).count++;
+    else reads.push({ ...entry, count: 1 });
+    lastKey = key;
+    if (value && accept(value)) return { value, reads };
+    if (Date.now() > deadline) return { value: null, reads };
+    await sleep(intervalMs);
+  }
+}
+
+/**
+ * Runs write (which puts something on the clipboard) and waits until accept passes on a read-back;
+ * if it never does, runs write once more. Returns the accepted read (null if none) and, per
+ * attempt, the writer's own result and every raw read.
+ */
+async function writeClipboardVerified(agent, write, accept, timeoutMs = 5_000) {
+  const attempts = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const writer = await write(attempt);
+    const { value, reads } = await readClipboardUntil(agent, accept, timeoutMs);
+    attempts.push({ attempt, writer, reads });
+    if (value) return { value, attempts };
+  }
+  return { value: null, attempts };
+}
+
+/** Exit code, stdout and stderr of a spawnSync result, for diagnostics. */
+const spawnResult = (result) => ({ exit: result.status, signal: result.signal, stdout: result.stdout?.trim(), stderr: result.stderr?.trim(), error: result.error?.message });
+
 // ------------------------------------------------------------------ Win32 agent
 
 class Agent {
@@ -516,14 +563,15 @@ async function probe(agent) {
     }, 5_000).catch(async () => agent.text(window.Hwnd));
     const typedOk = normalize(typed.text) === text;
     step("SendInput unicode typing read back with WM_GETTEXT", { ok: typedOk, edit: typed.edit, read: typed.text, codepoints: codepoints(typed.text) });
-    await agent.keys("ctrl+a");
-    await agent.keys("ctrl+c");
-    const clip = await waitFor("Notepad's copy on the clipboard", async () => {
-      const value = await agent.clipboard();
-      return normalize(value.text) === text ? value : null;
-    }, 5_000).catch(async () => agent.clipboard());
-    const copyOk = normalize(clip.text) === text;
-    step("SendInput Ctrl+A, Ctrl+C read back from the clipboard", { ok: copyOk, clipboard: clip });
+    const copied = await writeClipboardVerified(agent, async (attempt) => {
+      if (attempt > 1) await activate(agent, window, "Notepad (probe)");
+      await agent.keys("ctrl+a");
+      await agent.keys("ctrl+c");
+      return "SendInput Ctrl+A, Ctrl+C";
+    }, (value) => normalize(value.text) === text);
+    const clip = copied.value ?? copied.attempts.at(-1).reads.at(-1);
+    const copyOk = Boolean(copied.value);
+    step("SendInput Ctrl+A, Ctrl+C read back from the clipboard", { ok: copyOk, clipboard: clip, attempts: copied.attempts });
     await agent.screenshot("notepad");
     state.probe = { session, notepadEdit: typed.edit?.ClassName, typedOk, copyOk };
     summary([
@@ -606,13 +654,15 @@ async function copy(agent) {
         await agent.keys("ctrl+a");
         await agent.type(textB);
       }
-      await agent.keys("ctrl+a");
-      await agent.keys("ctrl+c");
-      const clip = await waitFor(`copy of ${label} on the clipboard`, async () => {
-        const value = await agent.clipboard();
-        return normalize(value.text) === text ? value : null;
-      }, 5_000);
-      step(`copied ${label} in Notepad with Ctrl+C`, { ownerPid: clip.ownerPid, notepadPid: source.Pid, formats: clip.formats, sequence: clip.sequence });
+      const copied = await writeClipboardVerified(agent, async (attempt) => {
+        if (attempt > 1) await activate(agent, source, "Notepad (source)");
+        await agent.keys("ctrl+a");
+        await agent.keys("ctrl+c");
+        return "SendInput Ctrl+A, Ctrl+C";
+      }, (value) => normalize(value.text) === text);
+      if (!copied.value) throw new Error(`Copy of ${label} not on the clipboard after ${copied.attempts.length} Ctrl+C attempts: ${JSON.stringify(copied.attempts)}`);
+      const clip = copied.value;
+      step(`copied ${label} in Notepad with Ctrl+C`, { ownerPid: clip.ownerPid, notepadPid: source.Pid, formats: clip.formats, sequence: clip.sequence, attempts: copied.attempts.length });
       const firstLine = text.split("\n")[0];
       // The Tooltip page stays loaded while hidden: its history list shows the capture.
       const hidden = await waitFor(`${label} as the newest row of the hidden Tooltip page`, async () => {
@@ -679,16 +729,16 @@ document.querySelector('#image').addEventListener('paste', async (event) => {
  */
 async function putDecoyText(agent, tooltipPage, decoy) {
   const script = `Set-Clipboard -Value ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(decoy)}')))`;
-  const writer = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 });
-  const clip = await waitFor(`the decoy ${JSON.stringify(decoy)} on the clipboard`, async () => {
-    const value = await agent.clipboard();
-    return value.text === decoy ? value : null;
-  }, 5_000).catch(async () => { throw new Error(`Decoy text not on the clipboard (writer exit ${writer.status}, ${writer.stderr?.trim()}): ${JSON.stringify((await agent.clipboard()).text)}`); });
+  const written = await writeClipboardVerified(agent, () => spawnResult(spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 })),
+    (value) => value.text === decoy);
+  if (!written.value) throw new Error(`Decoy text ${JSON.stringify(decoy)} not on the clipboard after ${written.attempts.length} writes: ${JSON.stringify(written.attempts)}`);
+  const clip = written.value;
   const row = await waitFor("the decoy as the newest history row", async () => {
     const view = await tooltipView(tooltipPage);
     return view.rows[0]?.text.includes(decoy) ? view.rows[0].text : null;
   }, 10_000).catch(() => null);
-  step("decoy text on the clipboard", { decoy, sequence: clip.sequence, formats: clip.formats, newestRow: row });
+  step("decoy text on the clipboard", { decoy, sequence: clip.sequence, formats: clip.formats, attempts: written.attempts, newestRow: row });
+  if (!row) throw new Error(`The decoy ${JSON.stringify(decoy)} did not become the newest history row: ${JSON.stringify((await tooltipView(tooltipPage)).rows.slice(0, 3).map((candidate) => candidate.text))}`);
   return { decoy, verified: true, newestRow: row };
 }
 
@@ -912,18 +962,33 @@ $image = [Windows.Forms.Clipboard]::GetImage()
 if ($null -eq $image) { Write-Output 'none'; exit }
 $pixel = ([Drawing.Bitmap]$image).GetPixel([int]($image.Width / 2), [int]($image.Height / 2))
 Write-Output "$($image.Width) $($image.Height) $($pixel.R) $($pixel.G) $($pixel.B)"`;
-  const writer = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", write], { encoding: "utf8", timeout: 60_000 });
-  const reader = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", read], { encoding: "utf8", timeout: 60_000 });
-  const seen = reader.stdout.trim();
-  const verified = seen === `${DECOY_IMAGE.width} ${DECOY_IMAGE.height} ${r} ${g} ${b}`;
+  const expectedSeen = `${DECOY_IMAGE.width} ${DECOY_IMAGE.height} ${r} ${g} ${b}`;
+  // The read-back runs in a third process; a busy clipboard or a read before the write is visible
+  // is retried for up to 5 s, then the writer runs once more.
+  const attempts = [];
+  let seen = "";
+  for (let attempt = 1; attempt <= 2 && seen !== expectedSeen; attempt++) {
+    const writer = spawnResult(spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", write], { encoding: "utf8", timeout: 60_000 }));
+    const reads = [];
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const reader = spawnResult(spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", read], { encoding: "utf8", timeout: 60_000 }));
+      reads.push(reader);
+      seen = reader.stdout ?? "";
+      if (seen === expectedSeen || Date.now() > deadline) break;
+      await sleep(200);
+    }
+    attempts.push({ attempt, writer, reads });
+  }
+  const verified = seen === expectedSeen;
   // Thumbnails may not load while the Tooltip is hidden: here the decoy shows as one more image
   // row; its identity is asserted on the open Tooltip before Enter.
   const row = await waitFor("the decoy image as a new newest history row", async () => {
     const view = await tooltipView(tooltipPage);
     return view.rows[0]?.image && view.rows.filter((candidate) => candidate.image).length > imagesBefore ? view.rows[0] : null;
   }, 15_000).catch(async () => (await tooltipView(tooltipPage)).rows[0]);
-  step("decoy image on the clipboard", { writerExit: writer.status, writerError: writer.stderr.trim(), readBack: seen, verified, imagesBefore, newestRow: row });
-  if (!verified) throw new Error(`The decoy image is not on the clipboard (read back ${JSON.stringify(seen)}, ${reader.stderr.trim()})`);
+  step("decoy image on the clipboard", { attempts, readBack: seen, verified, imagesBefore, newestRow: row });
+  if (!verified) throw new Error(`The decoy image is not on the clipboard after ${attempts.length} writes: ${JSON.stringify(attempts)}`);
   if (!row?.image) throw new Error(`The decoy image did not become the newest history row: ${JSON.stringify(row)}`);
   return { verified, readBack: seen };
 }
@@ -940,10 +1005,14 @@ for ($y = 0; $y -lt ${IMAGE.height}; $y++) { for ($x = 0; $x -lt ${IMAGE.width};
 $bitmap.Save('${join(OUT, "source-image.png").replace(/'/g, "''")}', [Drawing.Imaging.ImageFormat]::Png)
 [Windows.Forms.Clipboard]::SetImage($bitmap)
 Write-Output "copied by pid $PID"`;
-  const copier = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 });
-  const clip = await agent.clipboard();
-  step("image copied by another process", { exit: copier.status, output: copier.stdout.trim(), error: copier.stderr.trim(), clipboard: clip, expectedSha256: expected.sha256 });
-  if (copier.status !== 0) throw new Error("The image copier failed");
+  // Read back with the agent: bitmap formats (CF_BITMAP 2, CF_DIB 8, CF_DIBV5 17) on a newer
+  // clipboard sequence than before the copier ran.
+  const before = (await readClipboardUntil(agent, () => true)).value;
+  const copied = await writeClipboardVerified(agent, () => spawnResult(spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 })),
+    (value) => value.sequence !== before?.sequence && ["2", "8", "17"].some((format) => value.formats?.includes(format)));
+  const copier = copied.attempts.at(-1).writer;
+  step("image copied by another process", { exit: copier.exit, output: copier.stdout, error: copier.stderr, clipboard: copied.value, attempts: copied.attempts, expectedSha256: expected.sha256 });
+  if (!copied.value || copier.exit !== 0) throw new Error(`The image copier failed or its image is not on the clipboard after ${copied.attempts.length} writes: ${JSON.stringify(copied.attempts)}`);
   const tooltipPage = await Page.find(APP_DEVTOOLS, "tooltip.html");
   let result;
   try {
