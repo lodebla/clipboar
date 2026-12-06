@@ -180,7 +180,9 @@ jobs:
         working-directory: electron-src
         run: |
           $start = Get-Date
-          npm ci
+          # main's lock was written by npm 11; npm 10 (bundled with Node 22) rejects it as out of
+          # sync (app-builder-lib's nested @noble/hashes 2.4.0), so install with npm 11.
+          npx --yes npm@11 ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $npmSeconds = [int]((Get-Date) - $start).TotalSeconds
           npm run build:electron
