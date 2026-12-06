@@ -141,7 +141,7 @@ async function main() {
   setup.close();
 
   const pipe = await waitFor("the app pipe", () => appPipe(), 60_000);
-  report.pipe = { pipe, msAfterCreate: Math.round(performance.now() - createdAt) };
+  report.pipe = { pipe, atEpochMs: Date.now(), msAfterCreate: Math.round(performance.now() - createdAt) };
   step("ready: app pipe listed", report.pipe);
 
   const onboarding = await waitFor("the onboarding page", async () => {

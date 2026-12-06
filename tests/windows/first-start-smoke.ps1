@@ -8,16 +8,21 @@
     defender-installer  Defender status, exclusions removed, real-time protection requested,
                         definitions updated, EICAR positive control, installer scanned.
     audit-setup         Process-creation auditing (Security event 4688 with command line),
-                        checked with a positive control.
-    install             Silent install (/S), installed folder and size.
+                        checked with a positive control; snapshot of the running processes.
+    install             Silent install (/S), installed folder and size; the installer must
+                        not start the app.
     first-start         First start on a clean profile: first run completed through the
                         WebView2 DevTools protocol, then the ready signal.
     timed-starts        5 cold and 5 warm starts: process start to ready, tree memory 30 s
                         after ready.
-    audit-check         Every process the app or its descendants created while running;
-                        fails on powershell/pwsh/cmd/wscript/cscript.
     defender-installed  Defender scan of the installed folder and detection history.
-    uninstall           Silent uninstall while the app runs; no process may remain.
+    uninstall           Silent uninstall while the app runs, 30 s after ready; no process
+                        of any app launch may remain.
+    defender-history    Defender detection history after the last launch and the uninstall.
+    audit-check         Every process the app launches created, tracked as process instances;
+                        fails on powershell/pwsh/cmd/wscript/cscript started by the app or by
+                        anything outside the runner's own process tree, on a missing audit
+                        canary, and on a launch observed less than 30 s after ready.
     summary             Criteria table; fails unless every criterion passed.
     diagnostics         Event logs, process list and app logs for the artifact.
 
@@ -25,15 +30,22 @@
   starts the tray, shortcuts and overlays, then sync publishes the endpoint descriptor and
   creates this pipe; it is the last start-up step and what the native host connects to.
 
-  Run only on a disposable machine: it changes Defender settings, enables auditing, purges
-  the standby memory list, and installs/uninstalls the per-user app.
+  Run only on a disposable machine: it changes Defender settings, enables auditing, sets a
+  machine-wide WebView2 policy, purges the standby memory list, and installs/uninstalls the
+  per-user app. Phases that change machine state refuse to run outside a GitHub-hosted runner.
 #>
 param(
   [Parameter(Mandatory)]
   [ValidateSet('environment', 'defender-installer', 'audit-setup', 'install', 'first-start',
-    'timed-starts', 'audit-check', 'defender-installed', 'uninstall', 'summary', 'diagnostics')]
+    'timed-starts', 'defender-installed', 'uninstall', 'defender-history', 'audit-check', 'summary', 'diagnostics')]
   [string]$Phase
 )
+
+$MutatingPhases = @('defender-installer', 'audit-setup', 'install', 'first-start', 'timed-starts', 'defender-installed', 'uninstall')
+if ($Phase -in $MutatingPhases -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) {
+  Write-Host "::error::Refusing to run phase '$Phase' (GITHUB_ACTIONS='$env:GITHUB_ACTIONS', RUNNER_ENVIRONMENT='$env:RUNNER_ENVIRONMENT'): it changes machine-wide state (Defender exclusions and real-time protection, process-creation audit policy, a WebView2 policy for every user, the standby memory list, the per-user app install) and runs only on a disposable GitHub-hosted runner."
+  exit 1
+}
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 1
 
@@ -48,6 +60,8 @@ $UserData = Join-Path $env:APPDATA $ProductName
 $WebViewDataMarker = 'clipboard-manager'
 $PipePrefix = 'clipboard-manager-'
 $Banned = @('powershell.exe', 'pwsh.exe', 'cmd.exe', 'wscript.exe', 'cscript.exe')
+$RunnerRoots = @('runner.listener.exe', 'runner.worker.exe')
+$CanaryExe = "$env:SystemRoot\System32\whoami.exe"
 $IdleSeconds = 30
 $ReadyTimeoutSeconds = 90
 $RunsPerKind = 5
@@ -153,6 +167,7 @@ function Measure-Tree([int]$RootId) {
           privateBytes = $process.PrivateMemorySize64; commandLine = "$($node.CommandLine)" }
       }
     })
+  if (@($rows | Where-Object { $_.pid -eq $RootId }).Count -eq 0) { throw "No app process (pid $RootId) to measure: the app is not running at the idle sample" }
   $workingSet = [int64]0; $private = [int64]0
   foreach ($row in $rows) { $workingSet += $row.workingSetBytes; $private += $row.privateBytes }
   return @{ processCount = $rows.Count; workingSetBytes = $workingSet; privateBytes = $private
@@ -171,15 +186,41 @@ function Start-App($State, [string]$Name) {
   return @{ name = $Name; process = $process; pid = $process.Id; startMs = (ConvertTo-Ms $process.StartTime); stderr = $stderr }
 }
 
-# Returns the milliseconds from process creation to the first poll that lists the app pipe.
+# The launched process must be alive, be the only app process, and the app pipe must be listed:
+# a launch that handed off to another instance and exited, or a second instance, fails.
+function Assert-OwnsInstance($Launch, [string]$When) {
+  if ($Launch.process.HasExited) { throw "$($When): the launched app (pid $($Launch.pid)) has exited with code $($Launch.process.ExitCode)" }
+  $others = @(Get-Process -Name $ProductName -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $Launch.pid })
+  if ($others.Count) { throw "$($When): another app instance runs besides the launched pid $($Launch.pid): $(($others | ForEach-Object Id) -join ', ')" }
+  if ((Get-AppPipes).Count -eq 0) { throw "$($When): the app pipe is not listed (launched pid $($Launch.pid) alive)" }
+}
+
+# Returns the milliseconds from process creation to the first poll that lists the app pipe,
+# and sets $Launch.readyAtMs.
 function Wait-Ready($Launch) {
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
   while ($timer.Elapsed.TotalSeconds -lt $ReadyTimeoutSeconds) {
-    if ((Get-AppPipes).Count -gt 0) { return (Get-NowMs) - $Launch.startMs }
     if ($Launch.process.HasExited) { throw "The app exited with code $($Launch.process.ExitCode) before its ready signal" }
+    if ((Get-AppPipes).Count -gt 0) {
+      $now = Get-NowMs
+      Assert-OwnsInstance $Launch 'At ready'
+      $Launch.readyAtMs = $now
+      return $now - $Launch.startMs
+    }
     Start-Sleep -Milliseconds 20
   }
   throw "No ready signal (\\.\pipe\$PipePrefix*) within $ReadyTimeoutSeconds s"
+}
+
+function Wait-UntilIdle($Launch) {
+  Start-Sleep -Milliseconds ([math]::Max(0, [int64]$Launch.readyAtMs + $IdleSeconds * 1000 - (Get-NowMs)))
+  Assert-OwnsInstance $Launch "$IdleSeconds s after ready"
+}
+
+# End of a launch's observed life: its exit time if it has exited, else now (just before a kill).
+function Get-LaunchEndMs($Launch) {
+  if ($Launch.process.HasExited) { return ConvertTo-Ms $Launch.process.ExitTime }
+  return Get-NowMs
 }
 
 function Stop-AppTree([int]$RootId) {
@@ -218,43 +259,116 @@ function Get-RelatedProcesses($State) {
 
 function Add-Launch($State, $Launch, [int64]$EndMs, $Extra = @{}) {
   $record = @{ name = $Launch.name; pid = [int64]$Launch.pid; startMs = [int64]$Launch.startMs; endMs = $EndMs }
+  if ($Launch.readyAtMs) { $record.readyAtMs = [int64]$Launch.readyAtMs }
   foreach ($key in $Extra.Keys) { $record[$key] = $Extra[$key] }
   $State.launches = @($State.launches) + @($record)
 }
 
-# Security event 4688 (process creation), oldest first.
+# Proves that auditing records at this point: a process started here must appear in 4688.
+function Invoke-AuditCanary($State, [string]$Label) {
+  $process = Start-Process -FilePath $CanaryExe -NoNewWindow -PassThru
+  $process.WaitForExit()
+  $canary = @{ label = $Label; pid = [int64]$process.Id; parentPid = [int64]$PID; timeMs = (ConvertTo-Ms $process.StartTime) }
+  $State.canaries = @(if ($State.canaries) { $State.canaries }) + @($canary)
+}
+
+# Security event 4688 (process creation) in log order (EventRecordID).
 function Get-ProcessCreations([int64]$SinceMs) {
   $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4688; StartTime = (ConvertFrom-Ms ($SinceMs - 2000)) } -ErrorAction SilentlyContinue)
   $rows = foreach ($event in $events) {
     $data = @{}
     foreach ($node in ([xml]$event.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
     [pscustomobject]@{
+      recordId    = [int64]$event.RecordId
       timeMs      = ConvertTo-Ms $event.TimeCreated
       pid         = [Convert]::ToInt64($data['NewProcessId'], 16)
       parentPid   = [Convert]::ToInt64($data['ProcessId'], 16)
       image       = $data['NewProcessName']
       parentImage = $data['ParentProcessName']
       commandLine = $data['CommandLine']
+      key         = $null
+      parentKey   = $null
     }
   }
-  return @($rows | Sort-Object timeMs)
+  return @($rows | Sort-Object recordId)
 }
 
-# Processes created by each launch's process tree during its lifetime.
-function Get-LaunchDescendants($Creations, $Launches) {
-  $found = [System.Collections.Generic.List[object]]::new()
+# Gives every creation a process-instance key (pid@record) and resolves its parent to an
+# instance: the latest earlier creation of that PID in log order (a PID is not reused while
+# its process lives), else the process snapshot taken when auditing started. Returns
+# key -> instance (creations and snapshot entries).
+function Resolve-ProcessInstances($Creations, $Snapshot, [int64]$AuditStartMs) {
+  $instances = @{}
+  $latest = @{}
+  # Processes created after audit start have their own events; older ones exist only in the snapshot.
+  $before = @($Snapshot | Where-Object { [int64]$_.creationMs -lt $AuditStartMs - 2000 })
+  foreach ($process in $before) {
+    $key = "snapshot:$($process.pid)"
+    $instances[$key] = [pscustomobject]@{ key = $key; pid = [int64]$process.pid; parentPid = [int64]$process.parentPid; image = $process.image
+      timeMs = [int64]$process.creationMs; parentKey = $null; commandLine = $process.commandLine }
+    $latest[[int64]$process.pid] = $key
+  }
+  foreach ($instance in @($instances.Values)) {
+    $parent = $latest[[int64]$instance.parentPid]
+    if ($parent -and $parent -ne $instance.key -and $instances[$parent].timeMs -le $instance.timeMs) { $instance.parentKey = $parent }
+  }
+  foreach ($creation in $Creations) {
+    $creation.key = "$($creation.pid)@$($creation.recordId)"
+    $creation.parentKey = $latest[[int64]$creation.parentPid]
+    $instances[$creation.key] = $creation
+    $latest[[int64]$creation.pid] = $creation.key
+  }
+  return $instances
+}
+
+# Each launch's root instance and every instance it created, directly or not, in log order.
+function Get-LaunchTrees($Creations, $Launches) {
+  $roots = @{}
+  $owner = @{}
+  $descendants = [System.Collections.Generic.List[object]]::new()
   foreach ($launch in $Launches) {
-    $tracked = @{ ([int64]$launch.pid) = $true }
-    foreach ($creation in $Creations) {
-      if ($creation.timeMs -lt $launch.startMs - 1000 -or $creation.timeMs -gt $launch.endMs + 1000) { continue }
-      if ($creation.pid -ne $launch.pid -and $tracked.ContainsKey([int64]$creation.parentPid)) {
-        $tracked[[int64]$creation.pid] = $true
-        $found.Add([pscustomobject]@{ launch = $launch.name; timeMs = $creation.timeMs; pid = $creation.pid
-            parentPid = $creation.parentPid; image = $creation.image; parentImage = $creation.parentImage; commandLine = $creation.commandLine })
-      }
+    $root = @($Creations | Where-Object { $_.pid -eq $launch.pid -and $_.image -like "*\$ProductName.exe" -and
+        [math]::Abs($_.timeMs - [int64]$launch.startMs) -le 2000 }) | Select-Object -First 1
+    if ($root) { $roots[$launch.name] = $root.key; $owner[$root.key] = $launch.name }
+  }
+  foreach ($creation in $Creations) {
+    if ($creation.parentKey -and $owner.ContainsKey($creation.parentKey) -and -not $owner.ContainsKey($creation.key)) {
+      $owner[$creation.key] = $owner[$creation.parentKey]
+      $descendants.Add([pscustomobject]@{ launch = $owner[$creation.key]; key = $creation.key; timeMs = $creation.timeMs; pid = $creation.pid
+          parentPid = $creation.parentPid; image = $creation.image; parentImage = $creation.parentImage; commandLine = $creation.commandLine })
     }
   }
-  return $found.ToArray()
+  return @{ roots = $roots; owner = $owner; descendants = $descendants.ToArray() }
+}
+
+function Get-Ancestry($Instances, [string]$Key) {
+  $chain = [System.Collections.Generic.List[object]]::new()
+  $seen = @{}
+  while ($Key -and $Instances.ContainsKey($Key) -and -not $seen.ContainsKey($Key) -and $chain.Count -lt 64) {
+    $seen[$Key] = $true
+    $chain.Add($Instances[$Key])
+    $Key = $Instances[$Key].parentKey
+  }
+  return $chain.ToArray()
+}
+
+function Get-ImageName([string]$Image) { if ($Image) { ($Image -split '[\\/]')[-1].ToLowerInvariant() } else { '' } }
+
+# Live processes that are an app launch root or any of its descendants (same pid, same creation time).
+function Get-SurvivingLaunchProcesses($State) {
+  $creations = @(Get-ProcessCreations $State.auditStartMs)
+  $null = Resolve-ProcessInstances $creations @($State.processSnapshot) ([int64]$State.auditStartMs)
+  $trees = Get-LaunchTrees $creations @($State.launches)
+  $keys = $trees.owner
+  $live = @(Get-AllProcesses)
+  @(foreach ($creation in $creations) {
+      if (-not $keys.ContainsKey($creation.key)) { continue }
+      foreach ($process in $live) {
+        if ($process.ProcessId -eq $creation.pid -and $process.CreationDate -and [math]::Abs((ConvertTo-Ms $process.CreationDate) - $creation.timeMs) -le 2000) {
+          [pscustomobject]@{ launch = $keys[$creation.key]; ProcessId = $process.ProcessId; Name = $process.Name; ExecutablePath = $process.ExecutablePath; CommandLine = $process.CommandLine }
+        }
+      }
+    })
 }
 
 function Test-Banned([string]$Image) { [bool]$Image -and (($Image -split '[\\/]')[-1].ToLowerInvariant() -in $Banned) }
@@ -450,22 +564,36 @@ function Invoke-DefenderInstaller($State) {
   $controlDir = Join-Path $env:RUNNER_TEMP 'defender-control'
   New-Item -ItemType Directory -Force -Path $controlDir | Out-Null
   $eicar = Join-Path $controlDir 'eicar-control.com'
-  $control = 'not run'
+  # Passes only on evidence that Defender identified the EICAR file: the detection history
+  # names it, or the on-demand scan output names the EICAR threat. A failed write or exit 2
+  # alone is not evidence (exit 2 can also mean a scan error).
+  $write = 'written'
   try {
     [System.IO.File]::WriteAllBytes($eicar, [Convert]::FromBase64String($EicarBase64))
     Start-Sleep -Seconds 3
-  } catch { $control = "blocked on write by real-time protection: $($_.Exception.Message)" }
-  if ($control -eq 'not run') {
-    if (-not (Test-Path $eicar)) {
-      $control = 'removed by real-time protection right after the write'
-    } else {
-      $scan = Invoke-MpCmdRun @('-Scan', '-ScanType', '3', '-File', $eicar, '-DisableRemediation') 'defender-eicar-control'
-      $control = if ($scan.code -eq 2) { 'detected by MpCmdRun on-demand scan (exit 2)' } else { "NOT detected by MpCmdRun (exit $($scan.code))" }
-      Remove-Item -Force $eicar -ErrorAction SilentlyContinue
-    }
-  }
+  } catch { $write = "write failed: $($_.Exception.Message)" }
+  $scanOutput = ''
+  if (Test-Path $eicar) {
+    $controlScan = Invoke-MpCmdRun @('-Scan', '-ScanType', '3', '-File', $eicar, '-DisableRemediation') 'defender-eicar-control'
+    $scanOutput = $controlScan.output
+    $write += "; on-demand scan exit $($controlScan.code)"
+    Remove-Item -Force $eicar -ErrorAction SilentlyContinue
+  } else { $write += '; file gone before the on-demand scan' }
+  $evidence = $null
+  $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  do {
+    $threatNames = @{}
+    foreach ($threat in @(Get-MpThreat -ErrorAction SilentlyContinue)) { $threatNames["$($threat.ThreatID)"] = $threat.ThreatName }
+    $hit = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
+        (@($_.Resources) -join ';') -like '*eicar-control.com*' -and "$($threatNames["$($_.ThreatID)"])" -like '*EICAR*' }) | Select-Object -First 1
+    if ($hit) { $evidence = "detection history: $($threatNames["$($hit.ThreatID)"]) on $(@($hit.Resources) -join '; ')"; break }
+    $named = @($scanOutput -split "`n" | Where-Object { $_ -cmatch 'EICAR_Test_File' }) | Select-Object -First 1
+    if ($named) { $evidence = "MpCmdRun output: $($named.Trim())"; break }
+    Start-Sleep -Seconds 2
+  } while ($timer.Elapsed.TotalSeconds -lt 30)
+  $control = if ($evidence) { "detected ($evidence; $write)" } else { "NOT detected: no EICAR detection in Defender's history or scan output ($write)" }
   Write-Host "EICAR control: $control"
-  if ($control -like 'NOT detected*') { Fail "Defender did not detect the EICAR control file: $control" }
+  if (-not $evidence) { Fail "Defender did not detect the EICAR control file: $control" }
   Close-Group
 
   Open-Group 'Installer scan'
@@ -504,6 +632,14 @@ function Invoke-AuditSetup($State) {
   Set-ItemProperty -Path $key -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
   wevtutil sl Security /ms:268435456 | Out-Host
   $State.auditStartMs = Get-NowMs
+  # Processes created before auditing have no 4688 event: their parent links come from this snapshot.
+  $State.processSnapshot = @(Get-AllProcesses | ForEach-Object {
+      @{ pid = [int64]$_.ProcessId; parentPid = [int64]$_.ParentProcessId; image = $(if ($_.ExecutablePath) { $_.ExecutablePath } else { $_.Name })
+        creationMs = $(if ($_.CreationDate) { ConvertTo-Ms $_.CreationDate } else { 0 }) }
+    })
+  $runnerRoots = @($State.processSnapshot | Where-Object { (Get-ImageName $_.image) -in $RunnerRoots })
+  Write-Host "Process snapshot: $($State.processSnapshot.Count) processes; runner roots: $(($runnerRoots | ForEach-Object { "$($_.image)#$($_.pid)" }) -join ', ')"
+  if ($runnerRoots.Count -eq 0) { Fail 'No Runner.Listener/Runner.Worker process found: shells cannot be attributed to the runner' }
 
   # Positive control: a cmd.exe started by this shell must appear with its parent and command line.
   Start-Sleep -Seconds 1
@@ -515,6 +651,7 @@ function Invoke-AuditSetup($State) {
   else { Write-Host "Audit positive control seen: $($seen[0] | ConvertTo-Json -Compress)" }
   $State.audit = @{ method = 'Security event 4688 (auditpol Process Creation success, command line included)'
     controlSeen = ($seen.Count -gt 0); parentRecorded = ($seen.Count -gt 0 -and $seen[0].parentPid -eq $PID) }
+  Invoke-AuditCanary $State 'audit-setup'
   Add-Summary @("Process-creation audit: Security event 4688 enabled; positive control (harness cmd.exe, pid $($control.Id)) $(if ($seen.Count) { 'seen with parent pid ' + $seen[0].parentPid + ' and command line ``' + $seen[0].commandLine + '``' } else { '**NOT seen**' }).", '')
 }
 
@@ -522,6 +659,7 @@ function Invoke-Install($State) {
   $installer = Get-Installer
   if (@(Get-UninstallEntry).Count -gt 0) { throw 'An install of the app already exists on this machine' }
   if (Test-Path (Join-Path $UserData 'profile\manifest.json')) { throw "A profile already exists at $UserData" }
+  Invoke-AuditCanary $State 'install: start'
   $State.installStartMs = Get-NowMs
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
   $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -PassThru
@@ -540,11 +678,19 @@ function Invoke-Install($State) {
   Write-Table ($files | Select-Object @{ n = 'File'; e = { $_.FullName.Substring($installDir.Length + 1) } }, Length)
   $exe = Join-Path $installDir "$ProductName.exe"
   if (-not (Test-Path $exe)) { Fail "App executable not found at $exe" }
-  $running = @(Get-RelatedProcesses @{ installDir = $installDir })
+  # An app started by the installer may appear a moment after the installer exits.
+  $watch = [System.Diagnostics.Stopwatch]::StartNew()
+  do {
+    $running = @(Get-RelatedProcesses @{ installDir = $installDir })
+    if ($running.Count) { break }
+    Start-Sleep -Milliseconds 500
+  } while ($watch.Elapsed.TotalSeconds -lt 5)
   if ($running.Count) {
     Write-Host "Started by the installer: $(($running | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ', ')"
     $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Fail "The installer started the app ($(($running | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ', ')). That launch is not one of the audited launches (no ready signal, no 30 s window); the audit expects the installer not to start the app."
   }
+  Invoke-AuditCanary $State 'install: end'
   if ($process.ExitCode -ne 0) { Fail "Silent install exited with $($process.ExitCode)" }
   $State.installDir = $installDir
   $State.install = @{ exitCode = $process.ExitCode; seconds = $seconds; installedBytes = $size; fileCount = $files.Count
@@ -556,6 +702,7 @@ function Invoke-Install($State) {
 function Invoke-FirstStart($State) {
   if (Test-Path (Join-Path $UserData 'profile\manifest.json')) { throw 'A profile exists: this would not be a first start' }
   if ((Get-AppPipes).Count) { throw "An app pipe already exists: $((Get-AppPipes) -join ', ')" }
+  Invoke-AuditCanary $State 'first-start: start'
   # The runner's processes are elevated: WebView2 then ignores WEBVIEW2_* variables and HKCU
   # overrides, but honours the HKLM AdditionalBrowserArguments policy for this exe name.
   # It is read when the WebView2 environment is created, so it is removed once the driver ends.
@@ -573,23 +720,32 @@ function Invoke-FirstStart($State) {
     Remove-ItemProperty -Path $policyKey -Name "$ProductName.exe" -ErrorAction SilentlyContinue
   }
   $report = Get-Content -Raw (Join-Path $Shots 'first-run-cdp.json') -ErrorAction SilentlyContinue | ConvertFrom-Json -AsHashtable
-  $ready = ($driverExit -eq 0) -and ((Get-AppPipes).Count -gt 0) -and -not $launch.process.HasExited
+  $ready = ($driverExit -eq 0) -and $report -and $report.pipe -and $report.pipe.atEpochMs
   $memory = $null
   if ($ready) {
-    Write-Host "Ready: pipe $((Get-AppPipes) -join ', ') listed $($report.pipe.msAfterCreate) ms after the profile was created"
-    Start-Sleep -Seconds $IdleSeconds
-    $memory = Measure-Tree $launch.pid
-    Save-Screenshot 'first-start-idle'
+    try {
+      Assert-OwnsInstance $launch 'After the first run'
+      $launch.readyAtMs = [int64]$report.pipe.atEpochMs
+      Write-Host "Ready: pipe $((Get-AppPipes) -join ', ') listed $($report.pipe.msAfterCreate) ms after the profile was created"
+      Wait-UntilIdle $launch
+      $memory = Measure-Tree $launch.pid
+      Save-Screenshot 'first-start-idle'
+    } catch {
+      $ready = $false
+      Save-Screenshot 'first-start-failed'
+      Fail "First start: $($_.Exception.Message)"
+    }
   } else {
     Save-Screenshot 'first-start-failed'
     Fail "First start did not reach ready (driver exit $driverExit, app exited: $($launch.process.HasExited))"
   }
-  $endMs = Get-NowMs
+  $endMs = Get-LaunchEndMs $launch
   $stop = Stop-AppTree $launch.pid
   $log = Show-AppLog $launch.stderr
   $onboarding = Get-Content -Raw (Join-Path $UserData 'onboarding.json') -ErrorAction SilentlyContinue
   Write-Host "onboarding.json: $onboarding"
   Add-Launch $State $launch $endMs @{ kind = 'first-start'; ready = $ready; stderr = $log }
+  Invoke-AuditCanary $State 'first-start: end'
   $endpoint = Get-Content -Raw (Join-Path $env:LOCALAPPDATA 'ClipBoardManager\native-host\desktop-endpoint.json') -ErrorAction SilentlyContinue
   Write-Host "desktop-endpoint.json: $endpoint"
   $State.firstStart = @{ ready = $ready; driverExit = $driverExit; pipeMsAfterCreate = $report.pipe.msAfterCreate
@@ -608,6 +764,7 @@ function Invoke-FirstStart($State) {
 function Invoke-TimedStarts($State) {
   $runs = [System.Collections.Generic.List[object]]::new()
   if (-not $State.profileReady) { throw 'No profile was created by the first start: every launch would stop in the first-run window' }
+  Invoke-AuditCanary $State 'timed-starts: start'
   foreach ($kind in @('cold', 'warm')) {
     for ($index = 1; $index -le $RunsPerKind; $index++) {
       $name = "$kind-$index"
@@ -619,8 +776,7 @@ function Invoke-TimedStarts($State) {
       $run = [ordered]@{ name = $name; kind = $kind; pid = $launch.pid; purge = $purge }
       try {
         $run.readyMs = [int64](Wait-Ready $launch)
-        $readyAt = Get-NowMs
-        Start-Sleep -Milliseconds ([math]::Max(0, $readyAt + $IdleSeconds * 1000 - (Get-NowMs)))
+        Wait-UntilIdle $launch
         $launch.process.Refresh()
         $run.mainWindowTitle = $launch.process.MainWindowTitle
         $run.memory = Measure-Tree $launch.pid
@@ -630,18 +786,19 @@ function Invoke-TimedStarts($State) {
         Fail "$($name): $($_.Exception.Message)"
         Save-Screenshot "$name-failed"
       }
-      $endMs = Get-NowMs
+      $endMs = Get-LaunchEndMs $launch
       $run.stop = Stop-AppTree $launch.pid
       $run.stderr = Show-AppLog $launch.stderr
       Add-Launch $State $launch $endMs @{ kind = $kind }
+      Invoke-AuditCanary $State "$($name): end"
       Write-Host "$name ready=$($run.readyMs) ms workingSet=$(if ($run.memory) { Format-MiB $run.memory.workingSetBytes }) private=$(if ($run.memory) { Format-MiB $run.memory.privateBytes }) processes=$(if ($run.memory) { $run.memory.processCount }) standby=$(if ($purge -and $purge.standbyBeforeBytes) { "$(Format-MiB $purge.standbyBeforeBytes) -> $(Format-MiB $purge.standbyAfterBytes)" })"
       $runs.Add($run)
       Start-Sleep -Seconds 2
     }
   }
   $State.timed = @($runs)
-  $cold = @($runs | Where-Object { $_.kind -eq 'cold' -and $_.Contains('readyMs') } | ForEach-Object { [double]$_.readyMs })
-  $warm = @($runs | Where-Object { $_.kind -eq 'warm' -and $_.Contains('readyMs') } | ForEach-Object { [double]$_.readyMs })
+  $cold = @($runs | Where-Object { $_.kind -eq 'cold' -and $_.Contains('readyMs') -and -not $_.Contains('error') } | ForEach-Object { [double]$_.readyMs })
+  $warm = @($runs | Where-Object { $_.kind -eq 'warm' -and $_.Contains('readyMs') -and -not $_.Contains('error') } | ForEach-Object { [double]$_.readyMs })
   $measured = @($runs | Where-Object { $_.Contains('memory') -and $_.memory })
   $workingSet = Get-Median @($measured | ForEach-Object { [double]$_.memory.workingSetBytes })
   $private = Get-Median @($measured | ForEach-Object { [double]$_.memory.privateBytes })
@@ -678,38 +835,107 @@ function Invoke-AuditCheck($State) {
   $launches = @($State.launches)
   if ($launches.Count -eq 0) { throw 'No app launch was recorded' }
   $creations = @(Get-ProcessCreations $State.auditStartMs)
+  $instances = Resolve-ProcessInstances $creations @($State.processSnapshot) ([int64]$State.auditStartMs)
   $creations | Export-Csv -NoTypeInformation -Path (Join-Path $Logs 'process-creations-4688.csv')
-  $descendants = @(Get-LaunchDescendants $creations $launches)
-  $rootsSeen = @($launches | Where-Object { $launch = $_; @($creations | Where-Object { $_.pid -eq $launch.pid -and $_.image -like "*\$ProductName.exe" }).Count -gt 0 })
+  $trees = Get-LaunchTrees $creations $launches
+  $descendants = @($trees.descendants)
+  $rootsSeen = @($launches | Where-Object { $trees.roots.ContainsKey($_.name) })
+  $fmt = { param($ms) (ConvertFrom-Ms ([int64]$ms)).ToString('HH:mm:ss.fff') }
+
+  # Observed window of every launch, from timestamps: ready -> end (app killed or exited).
+  $windows = @($launches | ForEach-Object {
+      $afterReady = if ($_.readyAtMs) { [math]::Round(([int64]$_.endMs - [int64]$_.readyAtMs) / 1000, 1) } else { $null }
+      [pscustomobject]@{ launch = $_.name; pid = $_.pid; start = (& $fmt $_.startMs); ready = $(if ($_.readyAtMs) { & $fmt $_.readyAtMs } else { 'never' })
+        end = (& $fmt $_.endMs); secondsAfterReady = $afterReady; startMs = [int64]$_.startMs; endMs = [int64]$_.endMs }
+    })
+  $shortWindows = @($windows | Where-Object { $null -eq $_.secondsAfterReady -or $_.secondsAfterReady -lt $IdleSeconds })
+  Open-Group "Observed window of each launch ($($windows.Count))"
+  Write-Table ($windows | Select-Object launch, pid, start, ready, end, secondsAfterReady)
+  Close-Group
+
+  # Every banned image created in a launch window, attributed through its instance ancestry.
   $installPrefix = if ($State.installDir) { $State.installDir.TrimEnd('\') + '\' } else { '::none::' }
-  $windows = @($launches | ForEach-Object { @{ start = $_.startMs - 1000; end = $_.endMs + 1000 } })
-  $inWindow = { param($c) foreach ($window in $windows) { if ($c.timeMs -ge $window.start -and $c.timeMs -le $window.end) { return $true } }; return $false }
-  $byInstallParent = @($creations | Where-Object { $_.parentImage -and $_.parentImage.StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase) -and (& $inWindow $_) })
-  $violations = @(@($descendants) + @($byInstallParent) | Where-Object { Test-Banned $_.image } | Sort-Object pid -Unique)
-  $systemBanned = @($creations | Where-Object { (Test-Banned $_.image) -and (& $inWindow $_) })
+  $inWindow = { param($c) foreach ($window in $windows) { if ($c.timeMs -ge $window.startMs - 1000 -and $c.timeMs -le $window.endMs + 1000) { return $true } }; return $false }
+  $banned = @($creations | Where-Object { (Test-Banned $_.image) -and ((& $inWindow $_) -or $trees.owner.ContainsKey($_.key)) })
+  $attributed = @(foreach ($creation in $banned) {
+      $chain = @(Get-Ancestry $instances $creation.key)
+      $appLaunch = @($chain | Where-Object { $trees.owner.ContainsKey($_.key) } | Select-Object -First 1)
+      $verdict = if ($appLaunch.Count) { "APP ($($trees.owner[$appLaunch[0].key]))" }
+      elseif ($creation.parentImage -and $creation.parentImage.StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase)) { 'APP (creator image in the install folder)' }
+      elseif (@($chain | Where-Object { (Get-ImageName $_.image) -in $RunnerRoots }).Count) { 'runner' }
+      else { 'UNATTRIBUTED' }
+      [pscustomobject]@{ time = (& $fmt $creation.timeMs); pid = $creation.pid; image = $creation.image; verdict = $verdict
+        chain = (@($chain | ForEach-Object { "$([System.IO.Path]::GetFileName($_.image))#$($_.pid)$(if ($_.key -like 'snapshot:*') { '(snapshot)' })" }) -join ' <- ')
+        commandLine = $creation.commandLine }
+    })
+  $violations = @($attributed | Where-Object { $_.verdict -like 'APP*' })
+  $unattributed = @($attributed | Where-Object { $_.verdict -eq 'UNATTRIBUTED' })
+
+  # Canaries: processes the harness started at the start and end of each audited phase.
+  $canaries = @(foreach ($canary in @($State.canaries)) {
+      $hit = @($creations | Where-Object { $_.pid -eq $canary.pid -and $_.parentPid -eq $canary.parentPid -and $_.image -like '*\whoami.exe' -and
+          [math]::Abs($_.timeMs - [int64]$canary.timeMs) -le 5000 })
+      [pscustomobject]@{ label = $canary.label; pid = $canary.pid; time = (& $fmt $canary.timeMs); seen = ($hit.Count -gt 0) }
+    })
+  $missingCanaries = @($canaries | Where-Object { -not $_.seen })
 
   Open-Group "Processes created by the app trees ($($descendants.Count))"
-  Write-Table ($descendants | Select-Object launch, @{ n = 'time'; e = { (ConvertFrom-Ms $_.timeMs).ToString('HH:mm:ss.fff') } }, pid, parentPid, image, commandLine)
+  Write-Table ($descendants | Select-Object launch, @{ n = 'time'; e = { & $fmt $_.timeMs } }, pid, parentPid, image, commandLine)
   Close-Group
-  Open-Group "Banned images started anywhere on the machine while the app ran ($($systemBanned.Count))"
-  Write-Table ($systemBanned | Select-Object @{ n = 'time'; e = { (ConvertFrom-Ms $_.timeMs).ToString('HH:mm:ss.fff') } }, pid, parentPid, parentImage, image, commandLine)
+  Open-Group "Banned images created during the launch windows or by an app tree, with their ancestry ($($attributed.Count))"
+  Write-Table ($attributed | Select-Object time, pid, verdict, chain, commandLine)
+  Close-Group
+  Open-Group "Audit canaries ($($canaries.Count))"
+  Write-Table $canaries
   Close-Group
 
   $images = @($descendants | Group-Object { [System.IO.Path]::GetFileName($_.image) } | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) ×$($_.Count)" })
   $State.auditResult = @{ creations = $creations.Count; launches = $launches.Count; rootsSeen = $rootsSeen.Count
-    descendants = $descendants.Count; images = $images; violations = @($violations | ForEach-Object { "$($_.image) ($($_.commandLine))" })
-    systemBanned = @($systemBanned | ForEach-Object { "$($_.parentImage) -> $($_.image) ($($_.commandLine))" }) }
+    descendants = $descendants.Count; images = $images
+    violations = @($violations | ForEach-Object { "$($_.image) ($($_.commandLine)) [$($_.chain)]" })
+    unattributed = @($unattributed | ForEach-Object { "$($_.image) ($($_.commandLine)) [$($_.chain)]" })
+    machineWide = @($attributed | ForEach-Object { "$($_.verdict): $($_.chain)" })
+    canaries = $canaries.Count; missingCanaries = @($missingCanaries | ForEach-Object label)
+    shortWindows = @($shortWindows | ForEach-Object { "$($_.launch): $(if ($null -eq $_.secondsAfterReady) { 'never ready' } else { "$($_.secondsAfterReady) s" })" })
+    minSecondsAfterReady = (@($windows | Where-Object { $null -ne $_.secondsAfterReady } | ForEach-Object secondsAfterReady) | Measure-Object -Minimum).Minimum }
+  $result = $State.auditResult
   if ($rootsSeen.Count -ne $launches.Count) { Fail "Audit saw the creation of $($rootsSeen.Count) of $($launches.Count) app launches" }
   if (@($descendants | Where-Object { $_.image -like '*\msedgewebview2.exe' }).Count -eq 0) { Fail 'Audit attributed no WebView2 child to the app: descendant tracking is not working' }
-  if ($violations.Count) { Fail "The app started a shell or script host: $($State.auditResult.violations -join '; ')" }
+  if ($violations.Count) { Fail "The app started a shell or script host: $($result.violations -join '; ')" }
+  if ($unattributed.Count) { Fail "A shell or script host outside the runner's process tree started while the app ran (possibly through a broker such as WMI, COM or the Task Scheduler): $($result.unattributed -join '; ')" }
+  if ($canaries.Count -eq 0) { Fail 'No audit canary was recorded' }
+  if ($missingCanaries.Count) { Fail "Audit canaries missing from Security event 4688 (auditing was not recording then): $($result.missingCanaries -join ', ')" }
+  if ($shortWindows.Count) { Fail "Launches observed less than $IdleSeconds s after ready: $($result.shortWindows -join ', ')" }
   Add-Summary @(
     '#### Criterion 2: shells and script hosts during start-up', '',
-    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events). For each of the $($launches.Count) app launches (first start, 5 cold, 5 warm, the start before uninstall), descendants are followed by creator PID from the app process creation until it was killed ($IdleSeconds s or more after ready). Any process whose creator image is in the install folder is also checked.",
+    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events), replayed in log order as process instances (pid + event record; a parent is the latest earlier instance of its pid, else the process snapshot taken when auditing started). Each of the $($launches.Count) app launches (first start, 5 cold, 5 warm, the start before uninstall) is followed from its root instance through every descendant. Every powershell/pwsh/cmd/wscript/cscript created during a launch window is attributed by ancestry: app tree = fail, runner tree (Runner.Listener/Runner.Worker, this harness) = allowed, anything else (WMI, COM, scheduler, services) = fail. Audit continuity: $($canaries.Count) canary processes started by the harness at the start and end of each audited phase and after each launch must appear in the log.",
     '',
     "- App launch creations seen in the audit: $($rootsSeen.Count) / $($launches.Count)",
+    "- Observed after ready (ready → app killed or exited): minimum $($result.minSecondsAfterReady) s over $($windows.Count) launches; below $IdleSeconds s: $(if ($shortWindows.Count) { "**$($result.shortWindows -join ', ')**" } else { 'none' })",
     "- Processes created by the app trees: $($descendants.Count) ($($images -join ', '))",
-    "- powershell / pwsh / cmd / wscript / cscript started by the app: **$(if ($violations.Count) { $State.auditResult.violations -join '; ' } else { 'none' })**",
-    "- Same images started by anything else on the machine during those windows: $(if ($systemBanned.Count) { $State.auditResult.systemBanned -join '; ' } else { 'none' })", '')
+    "- powershell / pwsh / cmd / wscript / cscript started by the app: **$(if ($violations.Count) { $result.violations -join '; ' } else { 'none' })**",
+    "- Same images started outside the runner's tree during the launch windows: **$(if ($unattributed.Count) { $result.unattributed -join '; ' } else { 'none' })**; inside the runner's tree: $(@($attributed | Where-Object verdict -eq 'runner').Count) ($(@($attributed | Where-Object verdict -eq 'runner' | ForEach-Object chain) -join '; '))",
+    "- Audit canaries seen: $($canaries.Count - $missingCanaries.Count) / $($canaries.Count)", '')
+}
+
+# Defender's detection history; any detection other than the EICAR control file fails.
+function Test-DefenderHistory($State, [string]$When) {
+  $controlDir = if ($State.defender) { $State.defender.controlDir } else { '::none::' }
+  $threats = @{}
+  foreach ($threat in @(Get-MpThreat -ErrorAction SilentlyContinue)) { $threats["$($threat.ThreatID)"] = $threat.ThreatName }
+  $rows = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | ForEach-Object {
+      [pscustomobject]@{ time = "$($_.InitialDetectionTime)"; threat = $threats["$($_.ThreatID)"]; resources = (@($_.Resources) -join '; '); action = "$($_.ActionSuccess)" }
+    })
+  Write-Host "Defender detection history $($When):"
+  Write-Table $rows
+  $unexpected = @($rows | Where-Object { $_.resources -notlike "*$controlDir\eicar-control.com*" })
+  if ($unexpected.Count) { Fail "Defender detections other than the EICAR control file $($When): $(@($unexpected | ForEach-Object { "$($_.threat): $($_.resources)" }) -join ' | ')" }
+  $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = (ConvertFrom-Ms ([int64]$State.auditStartMs - 600000)) } -ErrorAction SilentlyContinue |
+      Where-Object { $_.Id -in 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119, 5001, 5007 })
+  Write-Table ($events | Select-Object TimeCreated, Id, @{ n = 'Message'; e = { ($_.Message -split "`n" | Select-Object -First 3) -join ' ' } })
+  $status = Get-DefenderStatus
+  return @{ detections = @($rows | ForEach-Object { "$($_.threat) on $($_.resources)" }); unexpected = $unexpected.Count
+    realTimeProtection = [bool]$status.RealTimeProtectionEnabled }
 }
 
 function Invoke-DefenderInstalled($State) {
@@ -717,37 +943,33 @@ function Invoke-DefenderInstalled($State) {
   $scan = Invoke-MpCmdRun @('-Scan', '-ScanType', '3', '-File', $State.installDir, '-DisableRemediation') 'defender-installed-scan'
   $verdict = switch ($scan.code) { 0 { 'no threat' } 2 { 'THREAT DETECTED' } default { "scan error (exit $($scan.code))" } }
   if ($scan.code -ne 0) { Fail "Defender scan of the installed folder: $verdict" }
-  $controlDir = if ($State.defender) { $State.defender.controlDir } else { '::none::' }
-  $detections = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)
-  $threats = @{}
-  foreach ($threat in @(Get-MpThreat -ErrorAction SilentlyContinue)) { $threats["$($threat.ThreatID)"] = $threat.ThreatName }
-  $rows = @($detections | ForEach-Object {
-      [pscustomobject]@{ time = "$($_.InitialDetectionTime)"; threat = $threats["$($_.ThreatID)"]; resources = (@($_.Resources) -join '; '); action = "$($_.ActionSuccess)" }
-    })
-  Write-Table $rows
-  $unexpected = @($rows | Where-Object { $_.resources -notlike "*$controlDir*" })
-  if ($unexpected.Count) { Fail "Defender detections other than the EICAR control: $(@($unexpected | ForEach-Object { "$($_.threat): $($_.resources)" }) -join ' | ')" }
-  $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = (ConvertFrom-Ms ([int64]$State.auditStartMs - 600000)) } -ErrorAction SilentlyContinue |
-      Where-Object { $_.Id -in 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119, 5001, 5007 })
-  Write-Table ($events | Select-Object TimeCreated, Id, @{ n = 'Message'; e = { ($_.Message -split "`n" | Select-Object -First 3) -join ' ' } })
-  $status = Get-DefenderStatus
+  $history = Test-DefenderHistory $State 'after the timed starts'
   $State.defender.installedScan = @{ exitCode = $scan.code; verdict = $verdict; output = $scan.output }
-  $State.defender.detections = @($rows | ForEach-Object { "$($_.threat): $($_.resources)" })
-  $State.defender.unexpectedDetections = $unexpected.Count
-  $State.defender.realTimeProtectionAtEnd = [bool]$status.RealTimeProtectionEnabled
+  $State.defender.historyAfterTimedStarts = $history
   Add-Summary @(
-    "Defender scan of the installed folder ``$($State.installDir)``: **$verdict** (MpCmdRun exit $($scan.code)). Detection history: $(if ($rows.Count) { @($rows | ForEach-Object { "$($_.threat) on $($_.resources)" }) -join '; ' } else { 'empty' }). Real-time protection at the end: $($status.RealTimeProtectionEnabled).", '')
+    "Defender scan of the installed folder ``$($State.installDir)``: **$verdict** (MpCmdRun exit $($scan.code)). Detection history: $(if ($history.detections.Count) { $history.detections -join '; ' } else { 'empty' }). Real-time protection: $($history.realTimeProtection).", '')
+}
+
+function Invoke-DefenderHistory($State) {
+  if (-not $State.defender) { throw 'Defender was not set up' }
+  $history = Test-DefenderHistory $State 'after the last launch and the uninstall'
+  $State.defender.historyFinal = $history
+  Add-Summary @("Defender detection history after the last launch and the uninstall: $(if ($history.detections.Count) { $history.detections -join '; ' } else { 'empty' }); other than the EICAR control: **$($history.unexpected)**. Real-time protection at the end: $($history.realTimeProtection).", '')
 }
 
 function Invoke-Uninstall($State) {
   if (-not $State.installDir) { throw 'Nothing to uninstall' }
   $before = Get-OwnedRegistrations
   Write-Host "Before uninstall: $($before | ConvertTo-Json -Depth 4 -Compress)"
+  Invoke-AuditCanary $State 'uninstall: start'
   $launch = Start-App $State 'before-uninstall'
   $appReady = $true
   if ($State.profileReady) {
-    try { $readyMs = Wait-Ready $launch; Write-Host "App running before uninstall, ready in $readyMs ms" }
-    catch { $appReady = $false; Fail "The app did not start before uninstall: $($_.Exception.Message)" }
+    try {
+      $readyMs = Wait-Ready $launch
+      Write-Host "App running before uninstall, ready in $readyMs ms; uninstalling $IdleSeconds s after ready"
+      Wait-UntilIdle $launch
+    } catch { $appReady = $false; Fail "The app did not run $IdleSeconds s past ready before uninstall: $($_.Exception.Message)" }
   } else {
     # Without a profile the app waits in its first-run window: still a running app to uninstall.
     Start-Sleep -Seconds 5
@@ -768,15 +990,18 @@ function Invoke-Uninstall($State) {
   } while ($pending.Count -gt 0 -and $timer.Elapsed.TotalSeconds -lt 180)
   $seconds = [math]::Round($timer.Elapsed.TotalSeconds, 1)
   if ($pending.Count) { Fail "Uninstaller still running after 180 s: $(($pending | ForEach-Object Name) -join ', ')" }
-  $endMs = Get-NowMs
+  $endMs = Get-LaunchEndMs $launch
   Add-Launch $State $launch $endMs @{ kind = 'before-uninstall'; ready = $appReady }
+  # Survivors: known app processes, and any live instance of any app launch's audited tree.
   $remaining = @()
   $deadline = [System.Diagnostics.Stopwatch]::StartNew()
   do {
-    $remaining = @(Get-RelatedProcesses $State)
+    $related = @(Get-RelatedProcesses $State | ForEach-Object { [pscustomobject]@{ launch = '(by name or path)'; ProcessId = $_.ProcessId; Name = $_.Name; ExecutablePath = $_.ExecutablePath; CommandLine = $_.CommandLine } })
+    $remaining = @(@($related) + @(Get-SurvivingLaunchProcesses $State) | Sort-Object ProcessId -Unique)
     if ($remaining.Count -eq 0) { break }
     Start-Sleep -Milliseconds 500
   } while ($deadline.Elapsed.TotalSeconds -lt 15)
+  Invoke-AuditCanary $State 'uninstall: end'
   Save-Screenshot 'after-uninstall'
   $after = Get-OwnedRegistrations
   $dirLeft = Test-Path $State.installDir
@@ -785,7 +1010,7 @@ function Invoke-Uninstall($State) {
   $profileKept = Test-Path (Join-Path $UserData 'profile\manifest.json')
   Write-Host "Uninstall exit $($process.ExitCode) after $seconds s; install dir left: $dirLeft ($($leftFiles -join ', ')); uninstall entry left: $entryLeft; profile kept: $profileKept"
   Write-Host "After uninstall: $($after | ConvertTo-Json -Depth 4 -Compress)"
-  Write-Table ($remaining | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine)
+  Write-Table ($remaining | Select-Object launch, ProcessId, Name, ExecutablePath, CommandLine)
   $appKilled = $launch.process.HasExited
   if ($process.ExitCode -ne 0) { Fail "Silent uninstall exited with $($process.ExitCode)" }
   if ($remaining.Count) { Fail "Processes left after uninstall: $(($remaining | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ', ')" }
@@ -798,7 +1023,7 @@ function Invoke-Uninstall($State) {
   Add-Summary @(
     '#### Criterion 5: silent uninstall', '',
     "- ``uninstall.exe /S`` with the app running (running: $appRunning, ready: $appReady): exit $($process.ExitCode), finished in $seconds s; app process stopped: $appKilled",
-    "- Processes left (app, host, helper, its WebView2): **$(if ($remaining.Count) { $State.uninstall.remaining -join ', ' } else { 'none' })**",
+    "- Processes left (known app images and paths, plus every live instance of the $(@($State.launches).Count) audited app launch trees): **$(if ($remaining.Count) { $State.uninstall.remaining -join ', ' } else { 'none' })**",
     "- Install folder left: $dirLeft$(if ($leftFiles.Count) { " ($($leftFiles.Count) entries)" }); uninstall entry left: $entryLeft",
     "- Run value before / after: ``$($before.runValue)`` / ``$($after.runValue)``; native-host keys left: $(if ($hostsLeft.Count) { ($hostsLeft | ForEach-Object key) -join ', ' } else { 'none' })",
     "- Profile kept (by design): $profileKept", '')
@@ -808,15 +1033,17 @@ function Invoke-Summary($State) {
   $criteria = $State.criteria
   $firstStart = $State.firstStart
   $timedRuns = @($State.timed)
-  $timedReady = @($timedRuns | Where-Object { $_.readyMs }).Count
-  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and $firstStart -and $firstStart.ready -and $timedReady -eq 2 * $RunsPerKind
-  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode); first start ready: $($firstStart.ready); timed runs ready: $timedReady/$(2 * $RunsPerKind)"
+  $timedReady = @($timedRuns | Where-Object { $_.readyMs -and -not $_.error }).Count
+  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and -not $State.install.autoStarted -and $firstStart -and $firstStart.ready -and $timedReady -eq 2 * $RunsPerKind
+  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode), app started by the installer: $($State.install.autoStarted); first start ready and alive 30 s later: $($firstStart.ready); timed runs ready and alive 30 s later: $timedReady/$(2 * $RunsPerKind)"
   $audit = $State.auditResult
-  $c2 = $audit -and $State.audit.controlSeen -and $audit.violations.Count -eq 0 -and $audit.rootsSeen -eq $audit.launches -and $audit.descendants -gt 0
-  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches, $($audit.descendants) child processes, banned: $(if ($audit.violations.Count) { $audit.violations -join '; ' } else { 'none' })" } else { 'audit not evaluated' })
+  $c2 = $audit -and $State.audit.controlSeen -and $audit.violations.Count -eq 0 -and $audit.unattributed.Count -eq 0 -and $audit.rootsSeen -eq $audit.launches -and
+  $audit.descendants -gt 0 -and $audit.canaries -gt 0 -and $audit.missingCanaries.Count -eq 0 -and $audit.shortWindows.Count -eq 0
+  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches observed ≥ $($audit.minSecondsAfterReady) s after ready, $($audit.descendants) child processes, banned from the app: $(if ($audit.violations.Count) { $audit.violations -join '; ' } else { 'none' }); outside the runner tree: $(if ($audit.unattributed.Count) { $audit.unattributed -join '; ' } else { 'none' }); canaries missing: $($audit.missingCanaries.Count)/$($audit.canaries)" } else { 'audit not evaluated' })
   $defender = $State.defender
-  $c3 = $defender -and $defender.installerScan.exitCode -eq 0 -and $defender.installedScan -and $defender.installedScan.exitCode -eq 0 -and $defender.unexpectedDetections -eq 0 -and $defender.eicarControl -notlike 'NOT*'
-  Set-Criterion $State '3' $(if ($c3) { 'pass' } else { 'fail' }) $(if ($defender) { "installer: $($defender.installerScan.verdict); folder: $($defender.installedScan.verdict); real-time protection: $($defender.realTimeProtection)" } else { 'not run' })
+  $c3 = $defender -and $defender.installerScan.exitCode -eq 0 -and $defender.installedScan -and $defender.installedScan.exitCode -eq 0 -and $defender.eicarControl -notlike 'NOT*' -and
+  $defender.historyAfterTimedStarts -and $defender.historyAfterTimedStarts.unexpected -eq 0 -and $defender.historyFinal -and $defender.historyFinal.unexpected -eq 0
+  Set-Criterion $State '3' $(if ($c3) { 'pass' } else { 'fail' }) $(if ($defender) { "installer: $($defender.installerScan.verdict); folder: $($defender.installedScan.verdict); other detections after the last launch and uninstall: $($defender.historyFinal.unexpected); real-time protection: $($defender.realTimeProtection)" } else { 'not run' })
   $metrics = $State.metrics
   $c4 = $metrics -and $metrics.coldReadyMs.Count -eq $RunsPerKind -and $metrics.warmReadyMs.Count -eq $RunsPerKind -and $metrics.runsWithMemory -eq 2 * $RunsPerKind -and $metrics.installedBytes
   Set-Criterion $State '4' $(if ($c4) { 'pass' } else { 'fail' }) $(if ($metrics) { "cold $($metrics.coldReadyMedianMs) ms, warm $($metrics.warmReadyMedianMs) ms, idle working set $(Format-MiB $metrics.idleWorkingSetMedianBytes)" } else { 'not measured' })
@@ -863,9 +1090,10 @@ try {
     'install' { Invoke-Install $state }
     'first-start' { Invoke-FirstStart $state }
     'timed-starts' { Invoke-TimedStarts $state }
-    'audit-check' { Invoke-AuditCheck $state }
     'defender-installed' { Invoke-DefenderInstalled $state }
     'uninstall' { Invoke-Uninstall $state }
+    'defender-history' { Invoke-DefenderHistory $state }
+    'audit-check' { Invoke-AuditCheck $state }
     'summary' { Invoke-Summary $state }
     'diagnostics' { Invoke-Diagnostics $state }
   }

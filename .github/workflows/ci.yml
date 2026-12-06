@@ -163,6 +163,9 @@ jobs:
       - name: Silent uninstall with the app running
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase uninstall
+      - name: Defender detection history after the last launch
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-history
       - name: Shells and script hosts started by the app
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase audit-check
