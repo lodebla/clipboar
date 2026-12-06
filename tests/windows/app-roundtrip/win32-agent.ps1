@@ -95,6 +95,27 @@ $Handlers = @{
     }
     @{ promoted = $changed }
   }
+  # Buttons UI Automation sees in the taskbar (Shell_TrayWnd) whose name contains `match`: a
+  # notification icon is there only when it is shown in the notification area, not in the overflow.
+  trayicons    = {
+    param($a)
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $root = [Windows.Automation.AutomationElement]::RootElement
+    $byClass = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd')
+    $taskbar = $root.FindFirst([Windows.Automation.TreeScope]::Children, $byClass)
+    if ($null -eq $taskbar) { throw 'Shell_TrayWnd not found by UI Automation' }
+    $match = [string]$a.match
+    , @($taskbar.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) |
+      Where-Object { $_.Current.Name -and $_.Current.Name -like "*$match*" } |
+      ForEach-Object {
+        $r = $_.Current.BoundingRectangle
+        $finite = -not ([double]::IsInfinity($r.Left) -or [double]::IsNaN($r.Left))
+        @{ name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName; className = $_.Current.ClassName
+          offscreen = $_.Current.IsOffscreen
+          left = $(if ($finite) { [int]$r.Left } else { 0 }); top = $(if ($finite) { [int]$r.Top } else { 0 })
+          right = $(if ($finite) { [int]$r.Right } else { 0 }); bottom = $(if ($finite) { [int]$r.Bottom } else { 0 }) }
+      })
+  }
 }
 
 [Console]::Out.WriteLine('{"ready":true}')

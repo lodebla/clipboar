@@ -228,8 +228,18 @@ class Page {
       const waiter = this.pending.get(message.id);
       if (!waiter) return;
       this.pending.delete(message.id);
+      clearTimeout(waiter.timer);
       if (message.error) waiter.reject(new Error(message.error.message));
       else waiter.resolve(message.result);
+    });
+    // A WebView or Edge that dies with a request outstanding must not hang the job.
+    socket.addEventListener("close", () => {
+      this.closed = true;
+      for (const waiter of this.pending.values()) {
+        clearTimeout(waiter.timer);
+        waiter.reject(new Error(`DevTools connection to ${this.url} closed during ${waiter.method}`));
+      }
+      this.pending.clear();
     });
   }
 
@@ -266,10 +276,16 @@ class Page {
     return entries.map(({ requestId, ...entry }) => entry);
   }
 
-  send(method, params = {}) {
+  /** Every request has a deadline: a page that stops answering fails the step, not the job timeout. */
+  send(method, params = {}, timeoutMs = 15_000) {
+    if (this.closed) return Promise.reject(new Error(`DevTools connection to ${this.url} is closed (${method})`));
     const id = ++this.nextId;
     const { promise, resolve: done, reject } = Promise.withResolvers();
-    this.pending.set(id, { resolve: done, reject });
+    const timer = setTimeout(() => {
+      this.pending.delete(id);
+      reject(new Error(`DevTools ${method} on ${this.url} got no answer in ${timeoutMs} ms`));
+    }, timeoutMs);
+    this.pending.set(id, { resolve: done, reject, timer, method });
     this.socket.send(JSON.stringify({ id, method, params }));
     return promise;
   }
@@ -329,6 +345,24 @@ async function tooltipView(page) {
         image: !!row.querySelector('img') || /image|immagine/i.test(row.className + ' ' + (row.getAttribute('aria-label') || '')),
         cls: String(row.className),
         imageSrc: (row.querySelector('img') || {}).src ? row.querySelector('img').src.slice(0, 40) : null,
+        // Thumbnail identity: natural size and mean colour (null if the canvas is tainted).
+        thumb: (() => {
+          const img = row.querySelector('img');
+          if (!img || !img.complete || !img.naturalWidth) return null;
+          let mean = null;
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+            const context = canvas.getContext('2d');
+            context.drawImage(img, 0, 0);
+            const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            const sum = [0, 0, 0];
+            for (let i = 0; i < data.length; i += 4) { sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; }
+            const n = data.length / 4;
+            mean = sum.map((value) => Math.round(value / n));
+          } catch (error) { mean = null; }
+          return { width: img.naturalWidth, height: img.naturalHeight, mean };
+        })(),
       })),
     };
   })()`);
@@ -410,8 +444,22 @@ async function openTooltip(agent, page, target, label) {
       const current = await tooltipView(page);
       return current.targetState && current.rows.length ? current : null;
     }, 5_000).catch(async () => tooltipView(page));
+    // The app shows the window before Windows gives it focus: arrow keys sent earlier would go
+    // to the target. The Tooltip HWND must be the foreground window and its page must hold focus
+    // (document.hasFocus() is true only in the focused panel, so this also names the panel).
+    const focus = await waitFor("the Tooltip HWND in the foreground with a focused page", async () => {
+      const [fg, current] = [await agent.foreground(), await tooltipView(page)];
+      return fg.Hwnd === overlay.Hwnd && current.focused && current.visibility === "visible" ? { fg, active: current.active } : null;
+    }, 3_000).catch(() => null);
     const foreground = await agent.foreground();
-    step("tooltip shown", { attempt, shortcut: TOOLTIP_SHORTCUT, foregroundBefore: before, foregroundAfter: foreground, overlay, view: { ...view, rows: view.rows.slice(0, 5) } });
+    step("tooltip shown", { attempt, shortcut: TOOLTIP_SHORTCUT, foregroundBefore: before, foregroundAfter: foreground, overlay, focus, view: { ...view, rows: view.rows.slice(0, 5) } });
+    if (!focus) {
+      step("tooltip shown without keyboard focus", { attempt, overlay, foreground });
+      await agent.screenshot(`tooltip-unfocused-${attempt}`);
+      await agent.keys("escape");
+      await sleep(1_000);
+      continue;
+    }
     if (view.targetState === "connected") return { overlay, view, foregroundBefore: before, foregroundAfter: foreground };
     // Direct paste still warming up: Enter would only copy. Close and reopen.
     await agent.keys("escape");
@@ -432,13 +480,15 @@ async function chooseAndConfirm(agent, page, wanted, description) {
   const selected = await waitFor("the chosen row selected", async () => {
     const current = await tooltipView(page);
     const row = current.rows.findIndex((candidate) => candidate.selected === "true");
-    return row === index ? { row, text: current.rows[row].text, active: current.active } : null;
+    return row === index ? { row, text: current.rows[row].text, identity: current.rows[row], active: current.active, focused: current.focused } : null;
   }, 3_000).catch(async () => {
     const current = await tooltipView(page);
     return { row: current.rows.findIndex((candidate) => candidate.selected === "true"), active: current.active, rows: current.rows };
   });
   step("row selected with the arrow keys", { wanted: description, wantedIndex: index, arrowDowns: index + 1, selected });
   if (selected.row !== index) throw new Error(`Arrow keys selected row ${selected.row}, wanted ${index} (${description})`);
+  // The selected row itself, re-read just before Enter, must be the intended item (not the decoy).
+  if (!wanted(selected.identity)) throw new Error(`The selected row is not ${description}: ${JSON.stringify(selected.identity)}`);
   await agent.screenshot(`selected-${index}`);
   await agent.keys("enter");
   return { index, selected };
@@ -622,12 +672,33 @@ document.querySelector('#image').addEventListener('paste', async (event) => {
   return { window, page };
 }
 
-async function pasteInto(agent, tooltipPage, target, label, text, read) {
+/**
+ * Puts a decoy text on the clipboard from another process and waits until it is there and in the
+ * history: at Enter the clipboard must not already hold the payload, so a paste that reads back
+ * the payload can only come from the app staging the chosen item.
+ */
+async function putDecoyText(agent, tooltipPage, decoy) {
+  const script = `Set-Clipboard -Value ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(decoy)}')))`;
+  const writer = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 });
+  const clip = await waitFor(`the decoy ${JSON.stringify(decoy)} on the clipboard`, async () => {
+    const value = await agent.clipboard();
+    return value.text === decoy ? value : null;
+  }, 5_000).catch(async () => { throw new Error(`Decoy text not on the clipboard (writer exit ${writer.status}, ${writer.stderr?.trim()}): ${JSON.stringify((await agent.clipboard()).text)}`); });
+  const row = await waitFor("the decoy as the newest history row", async () => {
+    const view = await tooltipView(tooltipPage);
+    return view.rows[0]?.text.includes(decoy) ? view.rows[0].text : null;
+  }, 10_000).catch(() => null);
+  step("decoy text on the clipboard", { decoy, sequence: clip.sequence, formats: clip.formats, newestRow: row });
+  return { decoy, verified: true, newestRow: row };
+}
+
+async function pasteInto(agent, tooltipPage, target, label, text, read, decoyText) {
   await tooltipPage.watchNetwork();
+  const decoy = await putDecoyText(agent, tooltipPage, decoyText);
   const opened = await openTooltip(agent, tooltipPage, target, label);
   tooltipPage.capture.length = 0;
   const firstLine = text.split("\n")[0];
-  const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine), `the row of ${JSON.stringify(firstLine)}`);
+  const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`);
   const hidden = await waitOverlayHidden(agent);
   let observed = "";
   try {
@@ -637,7 +708,8 @@ async function pasteInto(agent, tooltipPage, target, label, text, read) {
       return normalize(value) === text ? value : null;
     }, 6_000);
   } catch { /* compared below */ }
-  const ok = normalize(observed) === text;
+  const decoyPasted = normalize(observed).includes(decoyText);
+  const ok = normalize(observed) === text && !decoyPasted;
   const ipc = await tooltipPage.network();
   const clipboardAfter = await agent.clipboard();
   const foregroundAfter = await agent.foreground();
@@ -651,12 +723,12 @@ async function pasteInto(agent, tooltipPage, target, label, text, read) {
     manual = await read();
   }
   step(`paste into ${label}`, {
-    ok, chosenIndex: chosen.index, newestRow: opened.view.rows[0]?.text, targetLabel: opened.view.targetLabel, tooltipHidden: hidden,
+    ok, decoy, decoyPasted, chosenIndex: chosen.index, chosenRow: chosen.selected.text, newestRow: opened.view.rows[0]?.text, targetLabel: opened.view.targetLabel, tooltipHidden: hidden,
     expected: text, read: observed, readCodepoints: codepoints(observed), clipboardAfter: clipboardAfter.text, foregroundAfter,
     ipc, manualCtrlVControl: manual,
   });
   const pasteReply = ipc.filter((entry) => /paste|confirm/i.test(`${entry.url} ${entry.body}`)).map((entry) => `${decodeURIComponent(entry.url.split("/").pop())} → ${entry.reply}`).join(" ");
-  return { ok, label, chosenIndex: chosen.index, targetLabel: opened.view.targetLabel, observed, pasteReply, manual };
+  return { ok, label, chosenIndex: chosen.index, targetLabel: opened.view.targetLabel, observed, pasteReply, manual, decoyText, decoyPasted };
 }
 
 async function paste(agent) {
@@ -668,7 +740,7 @@ async function paste(agent) {
   try {
     const notepad = await startNotepad(agent, `target-${marker}`, "");
     try {
-      results.push(await pasteInto(agent, tooltipPage, notepad, "Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text));
+      results.push(await pasteInto(agent, tooltipPage, notepad, "Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, `DECOY-${marker} for Notepad`));
     } finally {
       kill(notepad.Pid);
     }
@@ -676,7 +748,7 @@ async function paste(agent) {
     try {
       await activate(agent, edge.window, "Edge");
       await edge.page.evaluate("document.querySelector('#text').focus()");
-      results.push(await pasteInto(agent, tooltipPage, edge.window, "Edge textarea", textA, () => edge.page.evaluate("document.querySelector('#text').value")));
+      results.push(await pasteInto(agent, tooltipPage, edge.window, "Edge textarea", textA, () => edge.page.evaluate("document.querySelector('#text').value"), `DECOY-${marker} for Edge`));
       await edge.page.screenshot("edge-textarea");
     } finally {
       edge.page.close();
@@ -686,7 +758,7 @@ async function paste(agent) {
   }
   const ok = results.length === 2 && results.every((result) => result.ok);
   criterion("1b", ok ? "pass" : "fail", results.map((result) =>
-    `${result.label} (target label ${JSON.stringify(result.targetLabel)}, row ${result.chosenIndex} chosen with ↓×${result.chosenIndex + 1} + Enter): ${result.ok ? "read back identical" : `read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V into the same field then read ${JSON.stringify(result.manual)}`}`).join("; ")
+    `${result.label} (decoy ${JSON.stringify(result.decoyText)} verified on the clipboard before choosing; target label ${JSON.stringify(result.targetLabel)}, row ${result.chosenIndex} chosen with ↓×${result.chosenIndex + 1} + Enter): ${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V into the same field then read ${JSON.stringify(result.manual)}`}`).join("; ")
     + `; text ${JSON.stringify(textA)}`);
   if (!ok) throw new Error("A pasted text was not read back identical");
 }
@@ -700,23 +772,37 @@ async function shortcutTray(agent) {
   let trayOk = false;
   const target = await startNotepad(agent, `shortcut-${Date.now().toString(36)}`, "shortcut target");
   try {
-    // Tooltip: Ctrl+Shift+V shows it on top of Notepad; Escape hides it.
+    if (!armoryPage) throw new Error("No DevTools page for armory.html: the panel check needs it");
+    const panels = async () => {
+      const read = (page) => page.evaluate("({ visibility: document.visibilityState, focused: document.hasFocus() })").catch((error) => ({ error: error.message }));
+      return { tooltip: await read(tooltipPage), armory: await read(armoryPage) };
+    };
+    // Tooltip: Ctrl+Shift+V shows it on top of Notepad (openTooltip requires the Tooltip page to
+    // hold keyboard focus in the foreground HWND); the Quick Armory page must not be focused.
     const opened = await openTooltip(agent, tooltipPage, target, "Notepad (shortcut)");
+    const tooltipHwnd = opened.overlay.Hwnd;
+    const afterV = await panels();
+    const tooltipPanel = afterV.tooltip.focused === true && afterV.armory.focused !== true;
     const foregroundIsApp = opened.foregroundAfter.Pid === appPid();
     await agent.keys("escape");
     const tooltipHidden = await waitOverlayHidden(agent);
-    // Quick Armory: Ctrl+Shift+K.
+    // Quick Armory: Ctrl+Shift+K must show a different HWND whose page (armory.html) holds focus.
     await activate(agent, target, "Notepad (shortcut)");
     await agent.keys(ARMORY_SHORTCUT);
     const armory = await waitFor("the Quick Armory window", () => overlayWindow(agent), 5_000).catch(() => null);
-    const armoryView = await armoryPage?.evaluate("({ visibility: document.visibilityState, focused: document.hasFocus(), text: document.body.innerText.slice(0, 300) })");
-    step("Quick Armory after Ctrl+Shift+K", { armory, armoryView, foreground: await agent.foreground() });
+    const afterK = await waitFor("the Quick Armory page focused", async () => {
+      const state = await panels();
+      return state.armory.focused === true && state.tooltip.focused !== true ? state : null;
+    }, 3_000).catch(() => panels());
+    const armoryPanel = Boolean(armory) && armory.Hwnd !== tooltipHwnd && afterK.armory.focused === true && afterK.tooltip.focused !== true;
+    const armoryView = await armoryPage.evaluate("({ visibility: document.visibilityState, focused: document.hasFocus(), text: document.body.innerText.slice(0, 300) })");
+    step("Quick Armory after Ctrl+Shift+K", { armory, tooltipHwnd, afterV, afterK, armoryView, foreground: await agent.foreground() });
     await agent.screenshot("armory");
     await agent.keys("escape");
     const armoryHidden = await waitOverlayHidden(agent);
-    shortcutsOk = foregroundIsApp && tooltipHidden && Boolean(armory) && armoryHidden;
-    notes.push(`Ctrl+Shift+V over Notepad: Tooltip shown (${opened.overlay.Width}x${opened.overlay.Height}), foreground pid ${opened.foregroundAfter.Pid} ${foregroundIsApp ? "= app" : "≠ app"}, target ${JSON.stringify(opened.view.targetLabel)}; Escape hid it: ${tooltipHidden}`);
-    notes.push(`Ctrl+Shift+K: Quick Armory ${armory ? `shown (${armory.Width}x${armory.Height})` : "**not shown**"}; Escape hid it: ${armoryHidden}`);
+    shortcutsOk = foregroundIsApp && tooltipPanel && tooltipHidden && armoryPanel && armoryHidden;
+    notes.push(`Ctrl+Shift+V over Notepad: ${tooltipPanel ? "Tooltip panel" : "**not the Tooltip panel**"} shown (HWND ${tooltipHwnd}, ${opened.overlay.Width}x${opened.overlay.Height}, tooltip.html focused ${afterV.tooltip.focused}, armory.html focused ${afterV.armory.focused}), foreground pid ${opened.foregroundAfter.Pid} ${foregroundIsApp ? "= app" : "≠ app"}, target ${JSON.stringify(opened.view.targetLabel)}; Escape hid it: ${tooltipHidden}`);
+    notes.push(`Ctrl+Shift+K: ${armory ? `${armoryPanel ? "Quick Armory panel" : "**not the Quick Armory panel**"} shown (HWND ${armory.Hwnd}, ${armory.Width}x${armory.Height}, armory.html focused ${afterK.armory.focused}, tooltip.html focused ${afterK.tooltip.focused})` : "**no panel shown**"}; Escape hid it: ${armoryHidden}`);
     criterion("1d-shortcut", shortcutsOk ? "pass" : "fail", notes.join("; "));
 
     // Tray: the shell knows the icon (Shell_NotifyIconGetRect), and a right click opens its menu.
@@ -737,18 +823,29 @@ async function shortcutTray(agent) {
     }
     let icon = icons[0];
     const screen = (await agent.session()).workingArea;
-    // A new icon starts hidden in the overflow (run 47634225714: a right click at its rectangle hit
-    // the chevron and opened nothing). Promote it to the taskbar as Settings > Taskbar would; the
-    // menu must then open from a right click there and belong to the app's process.
+    // A new icon starts hidden in the overflow, where Shell_NotifyIconGetRect returns the
+    // chevron (run 47634225714: a right click there opened nothing). Promote it as Settings >
+    // Taskbar would, then wait until UI Automation shows the icon itself as a button in the
+    // taskbar's notification area (overflow icons are not in that tree), and click that button.
     const initialRect = icon.rect;
     const promoted = await agent.call("promote", { match: `${PRODUCT}.exe` });
-    await sleep(3_000);
+    const visible = await waitFor("the app's icon visible in the notification area", async () => {
+      const buttons = [].concat(await agent.call("trayicons", { match: PRODUCT }) ?? [])
+        .filter((button) => !button.offscreen && button.right > button.left && button.bottom > button.top);
+      // The tray tooltip reads "ClipBoard Manager — cattura …"; a taskbar window button would not.
+      return buttons.find((button) => button.name.startsWith(`${PRODUCT} —`)) ?? null;
+    }, 15_000).catch(() => null);
     const rect = await agent.call("notifyrect", { hwnd: icon.window.Hwnd, id: icon.id });
     await agent.screenshot("tray-promoted");
-    step("tray icon after promotion", { promoted, initialRect, rect, screen });
-    icon = { ...icon, rect, route: `promoted (NotifyIconSettings IsPromoted=1: ${JSON.stringify(promoted)})` };
-    const x = Math.round((icon.rect.left + icon.rect.right) / 2);
-    const y = Math.round((icon.rect.top + icon.rect.bottom) / 2);
+    step("tray icon after promotion", { promoted, initialRect, rect, screen, visible, uia: [].concat(await agent.call("trayicons", { match: "" }) ?? []).slice(0, 30) });
+    if (!visible) {
+      criterion("1d-tray", "fail", `icon not promoted: after setting NotifyIconSettings IsPromoted=1 (${JSON.stringify(promoted)}) no "${PRODUCT}" button appeared in the taskbar notification area within 15 s (Shell_NotifyIconGetRect ${JSON.stringify(rect)})`);
+      return;
+    }
+    if (!rect.ok) notes.push(`Shell_NotifyIconGetRect after promotion failed: ${JSON.stringify(rect)}`);
+    icon = { ...icon, rect, route: `promoted (IsPromoted=1 ${JSON.stringify(promoted)}), UIA button ${JSON.stringify(visible.name)}` };
+    const x = Math.round((visible.left + visible.right) / 2);
+    const y = Math.round((visible.top + visible.bottom) / 2);
     await agent.click(x, y, "right");
     const menu = await waitFor("the tray menu", async () => (await agent.windows(appPid())).find((window) => window.Visible && window.ClassName === "#32768"), 5_000).catch(() => null);
     const items = menu ? await agent.call("menuitems", { hwnd: menu.Hwnd }) : [];
@@ -756,9 +853,18 @@ async function shortcutTray(agent) {
     step("tray menu after a right click on the icon", { at: { x, y }, menu, items });
     const open = items.find((item) => item.text.includes("Apri Tooltip"));
     let tooltipFromTray = false;
+    let trayPanels = null;
+    let trayOverlay = null;
     if (open?.hasRect) {
       await agent.click(Math.round((open.left + open.right) / 2), Math.round((open.top + open.bottom) / 2), "left");
-      tooltipFromTray = Boolean(await waitFor("the Tooltip opened from the tray", () => overlayWindow(agent), 5_000).catch(() => null));
+      trayOverlay = await waitFor("the Tooltip opened from the tray", () => overlayWindow(agent), 5_000).catch(() => null);
+      trayPanels = await waitFor("the Tooltip page shown and the Quick Armory page not focused", async () => {
+        const state = await panels();
+        return state.tooltip.visibility === "visible" && state.armory.focused !== true ? state : null;
+      }, 3_000).catch(() => panels());
+      // The shown HWND must be the Tooltip's (the one Ctrl+Shift+V opened), not the Quick Armory.
+      tooltipFromTray = Boolean(trayOverlay) && trayOverlay.Hwnd === tooltipHwnd && trayPanels.armory.focused !== true;
+      step("Tooltip from the tray menu", { trayOverlay, tooltipHwnd, trayPanels });
       await agent.screenshot("tooltip-from-tray");
       await agent.keys("escape");
       await waitOverlayHidden(agent);
@@ -767,7 +873,7 @@ async function shortcutTray(agent) {
     }
     trayOk = Boolean(menu) && tooltipFromTray;
     criterion("1d-tray", trayOk ? "pass" : "fail",
-      `icon (hwnd ${icon.window.Hwnd} class ${icon.window.ClassName}, uID ${icon.id}) ${icon.route} at ${JSON.stringify(icon.rect)}; right click at (${x},${y}) → menu ${menu ? `${menu.ClassName} of pid ${menu.Pid} (app) [${items.map((item) => item.text).filter(Boolean).join(" | ")}]` : "**not shown**"}; "Apri Tooltip" → Tooltip shown: ${tooltipFromTray}`);
+      `icon (hwnd ${icon.window.Hwnd} class ${icon.window.ClassName}, uID ${icon.id}) ${icon.route} at ${JSON.stringify({ left: visible.left, top: visible.top, right: visible.right, bottom: visible.bottom })}; right click at (${x},${y}) → menu ${menu ? `${menu.ClassName} of pid ${menu.Pid} (app) [${items.map((item) => item.text).filter(Boolean).join(" | ")}]` : "**not shown**"}; "Apri Tooltip" → ${trayOverlay ? `HWND ${trayOverlay.Hwnd} ${trayOverlay.Hwnd === tooltipHwnd ? "= Tooltip" : "**≠ Tooltip " + tooltipHwnd + "**"}, armory.html focused ${trayPanels?.armory.focused}` : "**no panel shown**"}${notes.length > 2 ? `; ${notes.slice(2).join("; ")}` : ""}`);
   } finally {
     kill(target.Pid);
     tooltipPage.close();
@@ -785,6 +891,41 @@ function expectedImageSha() {
     for (let x = 0; x < IMAGE.width; x += 1) bytes.set(IMAGE.pixel(x, y), (y * IMAGE.width + x) * 4);
   }
   return { bytes, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
+/** The decoy other program's image: portrait, one colour, so neither size nor pixels match IMAGE. */
+const DECOY_IMAGE = { width: 32, height: 48, color: [200, 30, 90] };
+const near = (a, b) => a.every((value, index) => Math.abs(value - b[index]) <= 30);
+const isDecoyThumb = (thumb) => Boolean(thumb) && (thumb.mean ? near(thumb.mean, DECOY_IMAGE.color) : thumb.height > thumb.width);
+const isSourceThumb = (thumb) => Boolean(thumb) && !isDecoyThumb(thumb) && (thumb.mean ? true : thumb.width > thumb.height);
+
+/** Puts the decoy image on the clipboard from one process and reads it back from another. */
+async function putDecoyImage(agent, tooltipPage) {
+  const imagesBefore = (await tooltipView(tooltipPage)).rows.filter((row) => row.image).length;
+  const [r, g, b] = DECOY_IMAGE.color;
+  const write = `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$bitmap = [Drawing.Bitmap]::new(${DECOY_IMAGE.width}, ${DECOY_IMAGE.height}, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$graphics = [Drawing.Graphics]::FromImage($bitmap); $graphics.Clear([Drawing.Color]::FromArgb(255, ${r}, ${g}, ${b})); $graphics.Dispose()
+[Windows.Forms.Clipboard]::SetImage($bitmap)`;
+  const read = `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$image = [Windows.Forms.Clipboard]::GetImage()
+if ($null -eq $image) { Write-Output 'none'; exit }
+$pixel = ([Drawing.Bitmap]$image).GetPixel([int]($image.Width / 2), [int]($image.Height / 2))
+Write-Output "$($image.Width) $($image.Height) $($pixel.R) $($pixel.G) $($pixel.B)"`;
+  const writer = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", write], { encoding: "utf8", timeout: 60_000 });
+  const reader = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", read], { encoding: "utf8", timeout: 60_000 });
+  const seen = reader.stdout.trim();
+  const verified = seen === `${DECOY_IMAGE.width} ${DECOY_IMAGE.height} ${r} ${g} ${b}`;
+  // Thumbnails may not load while the Tooltip is hidden: here the decoy shows as one more image
+  // row; its identity is asserted on the open Tooltip before Enter.
+  const row = await waitFor("the decoy image as a new newest history row", async () => {
+    const view = await tooltipView(tooltipPage);
+    return view.rows[0]?.image && view.rows.filter((candidate) => candidate.image).length > imagesBefore ? view.rows[0] : null;
+  }, 15_000).catch(async () => (await tooltipView(tooltipPage)).rows[0]);
+  step("decoy image on the clipboard", { writerExit: writer.status, writerError: writer.stderr.trim(), readBack: seen, verified, imagesBefore, newestRow: row });
+  if (!verified) throw new Error(`The decoy image is not on the clipboard (read back ${JSON.stringify(seen)}, ${reader.stderr.trim()})`);
+  if (!row?.image) throw new Error(`The decoy image did not become the newest history row: ${JSON.stringify(row)}`);
+  return { verified, readBack: seen };
 }
 
 async function image(agent) {
@@ -815,6 +956,9 @@ Write-Output "copied by pid $PID"`;
       criterion("1c", "fail", `the copied image is not the newest history row: ${JSON.stringify(hidden.rows[0])}`);
       throw new Error("Image not captured");
     }
+    // Decoy: the clipboard holds another image at Enter, so the source pixels can only come from
+    // the app staging the chosen row.
+    const decoy = await putDecoyImage(agent, tooltipPage);
     const edge = await startEdgeOrReuse(agent);
     try {
       await activate(agent, edge.window, "Edge");
@@ -822,8 +966,13 @@ Write-Output "copied by pid $PID"`;
       await tooltipPage.watchNetwork();
       const opened = await openTooltip(agent, tooltipPage, edge.window, "Edge (image field)");
       tooltipPage.capture.length = 0;
-      if (!opened.view.rows[0]?.image) throw new Error(`Newest row is not an image: ${JSON.stringify(opened.view.rows[0])}`);
-      const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.image, "the newest image");
+      const identities = await waitFor("thumbnails telling the decoy and the source apart", async () => {
+        const view = await tooltipView(tooltipPage);
+        const images = view.rows.filter((row) => row.image);
+        return isDecoyThumb(images[0]?.thumb) && images.some((row) => isSourceThumb(row.thumb)) ? images.map((row) => row.thumb) : null;
+      }, 5_000).catch(async () => { throw new Error(`Cannot tell the decoy row from the source row by thumbnail: ${JSON.stringify((await tooltipView(tooltipPage)).rows.filter((row) => row.image).map((row) => row.thumb))}`); });
+      step("image rows on the open Tooltip", { identities, newest: opened.view.rows[0]?.text });
+      const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.image && isSourceThumb(row.thumb), "the source image (not the decoy)");
       const selected = chosen.index;
       await waitOverlayHidden(agent);
       const pasted = await waitFor("the image paste event in Edge", () => edge.page.evaluate("window.__pasted"), 6_000).catch(() => null);
@@ -835,9 +984,11 @@ Write-Output "copied by pid $PID"`;
           if (pasted.pixels[index] !== expected.bytes[index]) { mismatch = { byte: index, pixel: Math.floor(index / 4), got: pasted.pixels[index], want: expected.bytes[index] }; break; }
         }
       }
-      result = { selected, pasted: pasted && { ...pasted, pixels: undefined }, mismatch, ipc: await tooltipPage.network(), clipboardAfter: await agent.clipboard() };
+      const decoyPasted = Boolean(pasted) && pasted.width === DECOY_IMAGE.width && pasted.height === DECOY_IMAGE.height
+        && near(pasted.head.slice(0, 3), DECOY_IMAGE.color);
+      result = { selected, decoy, decoyPasted, pasted: pasted && { ...pasted, pixels: undefined }, mismatch, ipc: await tooltipPage.network(), clipboardAfter: await agent.clipboard() };
       step("image read back from Edge", result);
-      const ok = pasted?.width === IMAGE.width && pasted?.height === IMAGE.height && pasted?.sha256 === expected.sha256;
+      const ok = !decoyPasted && pasted?.width === IMAGE.width && pasted?.height === IMAGE.height && pasted?.sha256 === expected.sha256;
       if (!ok) {
         // Control: our own Ctrl+V of whatever the app left on the clipboard into the same field.
         await activate(agent, edge.window, "Edge (manual Ctrl+V control)");
@@ -847,7 +998,7 @@ Write-Output "copied by pid $PID"`;
         step("manual Ctrl+V control into the Edge image field", { manual: manual && { ...manual, pixels: undefined } });
       }
       criterion("1c", ok ? "pass" : "fail",
-        `image ${IMAGE.width}x${IMAGE.height} copied by another process → newest row (thumbnail) → chosen with ↓ + Enter → Edge paste event ${pasted ? `${pasted.mime} ${pasted.width}x${pasted.height}, RGBA SHA-256 ${pasted.sha256} ${ok ? "= source" : `≠ source ${expected.sha256}${mismatch ? `, first difference ${JSON.stringify(mismatch)}` : ""}`}` : "**not received**"}`);
+        `image ${IMAGE.width}x${IMAGE.height} copied by another process; then decoy ${DECOY_IMAGE.width}x${DECOY_IMAGE.height} rgb(${DECOY_IMAGE.color}) put on the clipboard (read back by a third process: ${JSON.stringify(decoy.readBack)}) → source row chosen by thumbnail with ↓×${selected + 1} + Enter → Edge paste event ${pasted ? `${decoyPasted ? "**the decoy was pasted**: " : ""}${pasted.mime} ${pasted.width}x${pasted.height}, RGBA SHA-256 ${pasted.sha256} ${ok ? "= source, not the decoy" : `≠ source ${expected.sha256}${mismatch ? `, first difference ${JSON.stringify(mismatch)}` : ""}`}` : "**not received**"}`);
       if (!ok) throw new Error("The pasted image differs from the copied one");
     } finally {
       edge.page.close();
