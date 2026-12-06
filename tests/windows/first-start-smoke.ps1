@@ -1500,7 +1500,7 @@ function Invoke-WriteAudit($State) {
     elseif ($object -ieq $hive -or $object.StartsWith("$hive\", [StringComparison]::OrdinalIgnoreCase) -or $object.StartsWith("$($hive)_Classes", [StringComparison]::OrdinalIgnoreCase)) { 'HKCU' }
     elseif ($object.StartsWith('\Device\', [StringComparison]::OrdinalIgnoreCase) -and -not $object.StartsWith('\Device\HarddiskVolume', [StringComparison]::OrdinalIgnoreCase)) { 'device object (console, pipe)' }
     elseif ($object.StartsWith("$($setup.dir)\", [StringComparison]::OrdinalIgnoreCase) -or $object -ieq $setup.dir -or $object -ieq $setup.key) { 'positive control' }
-    elseif ($object -ieq $webViewKey -and (Get-ImageName $process) -eq 'msedgewebview2.exe' -and @($webViewDirs | Where-Object { $process.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count) { 'WebView2 runtime usage state (ClientStateMedium, writable by Users)' }
+    elseif ($object -ieq $webViewKey -and (Get-ImageName $process) -eq 'msedgewebview2.exe' -and @($webViewDirs | Where-Object { $process.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count) { 'WebView2 runtime usage state (ClientStateMedium, SetValue granted to INTERACTIVE)' }
     else { 'OUTSIDE' }
     $rows.Add([pscustomobject]@{ recordId = $event.RecordId; time = $event.TimeCreated.ToString('HH:mm:ss.fff'); id = $event.Id; rule = $rule; type = $data['ObjectType']; object = $object
         value = $data['ObjectValueName']; access = ("$($data['AccessList'])" -replace '\s+', ' ').Trim(); process = $process })
