@@ -1,0 +1,264 @@
+{
+  "preInstall": {
+    "Registry64": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    },
+    "Registry32": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    }
+  },
+  "afterFirstStart": {
+    "Registry64": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host",
+          "com.lorenzo.clipboard_manager"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%LOCALAPPDATA%\\ClipBoardManager\\native-host\\com.lorenzo.clipboard_manager.firefox.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    },
+    "Registry32": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host",
+          "com.lorenzo.clipboard_manager"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%LOCALAPPDATA%\\ClipBoardManager\\native-host\\com.lorenzo.clipboard_manager.firefox.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    }
+  },
+  "afterUninstall": {
+    "Registry64": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host",
+          "com.lorenzo.clipboard_manager"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [],
+        "subkeys": []
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    },
+    "Registry32": {
+      "Software\\Google\\Chrome\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.lorenzo.clipboard_manager",
+          "com.microsoft.browsercore"
+        ]
+      },
+      "Software\\Google\\Chrome\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.lorenzo.clipboard_manager.json"
+          }
+        ],
+        "subkeys": []
+      },
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts": null,
+      "Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": null,
+      "Software\\Mozilla\\NativeMessagingHosts": {
+        "values": [],
+        "subkeys": [
+          "com.example.foreign_host",
+          "com.lorenzo.clipboard_manager"
+        ]
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.lorenzo.clipboard_manager": {
+        "values": [],
+        "subkeys": []
+      },
+      "Software\\Mozilla\\NativeMessagingHosts\\com.example.foreign_host": {
+        "values": [
+          {
+            "name": "",
+            "kind": "String",
+            "data": "%RUNNER_TEMP%\\foreign-native-host\\com.example.foreign_host.json"
+          }
+        ],
+        "subkeys": []
+      }
+    }
+  }
+}
