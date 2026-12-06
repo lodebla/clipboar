@@ -157,6 +157,9 @@ jobs:
       - name: Cold and warm starts, idle memory
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase timed-starts
+      - name: Registry errors at start
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase registry-errors
       - name: Defender scan of the installed folder
         if: ${{ !cancelled() }}
         run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed

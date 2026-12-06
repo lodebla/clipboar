@@ -9,22 +9,34 @@
                         definitions updated, EICAR positive control, installer scanned.
     audit-setup         Process-creation auditing (Security event 4688 with command line),
                         checked with a positive control; snapshot of the running processes.
-    install             Silent install (/S), installed folder and size; the installer must
-                        not start the app.
+    install             Silent install (/S), installed folder and size. Foreign browser-host
+                        registrations are planted first; the installer must not start the app,
+                        the host, the helper or a shell (checked on 4688 creation events).
     first-start         First start on a clean profile: first run completed through the
                         WebView2 DevTools protocol, then the ready signal.
     timed-starts        5 cold and 5 warm starts: process start to ready, tree memory 30 s
                         after ready.
+    registry-errors     One start with the browser-host key denied to everyone: start-up
+                        continues and the failure is logged without values naming the user.
     defender-installed  Defender scan of the installed folder and detection history.
     uninstall           Silent uninstall while the app runs, 30 s after ready; no process
                         of any app launch may remain.
     defender-history    Defender detection history after the last launch and the uninstall.
-    audit-check         Every process the app launches created, tracked as process instances;
-                        fails on powershell/pwsh/cmd/wscript/cscript started by the app or by
-                        anything outside the runner's own process tree, on a missing audit
-                        canary, and on a launch observed less than 30 s after ready.
+    audit-check         Every process the app launches created, tracked as process instances.
+                        Allow-list: an app tree may start only WebView2 and, on the first start
+                        (and the registry-error start), its own clipboard-manager-host with that
+                        host's conhost.exe. Also fails on powershell/pwsh/cmd/wscript/cscript
+                        started outside the runner's own process tree, on a process started by
+                        the uninstall clean-up, on a missing audit canary, on any audit-policy
+                        change (4719) after audit setup, and on a launch observed less than
+                        30 s after ready.
     summary             Criteria table; fails unless every criterion passed.
     diagnostics         Event logs, process list and app logs for the artifact.
+
+  Registry: the native-host keys (both registry views) are snapshotted before the install,
+  after every launch and after the uninstall. Snapshots are compared with
+  first-start-registry.json (the state the reg.exe-based app produced on this runner) and,
+  between launches, value for value and by key last-write time.
 
   Ready signal: the app's sync named pipe \\.\pipe\clipboard-manager-<id>. DesktopRuntime
   starts the tray, shortcuts and overlays, then sync publishes the endpoint descriptor and
@@ -37,11 +49,11 @@
 param(
   [Parameter(Mandatory)]
   [ValidateSet('environment', 'defender-installer', 'audit-setup', 'install', 'first-start',
-    'timed-starts', 'defender-installed', 'uninstall', 'defender-history', 'audit-check', 'summary', 'diagnostics')]
+    'timed-starts', 'registry-errors', 'defender-installed', 'uninstall', 'defender-history', 'audit-check', 'summary', 'diagnostics')]
   [string]$Phase
 )
 
-$MutatingPhases = @('defender-installer', 'audit-setup', 'install', 'first-start', 'timed-starts', 'defender-installed', 'uninstall')
+$MutatingPhases = @('defender-installer', 'audit-setup', 'install', 'first-start', 'timed-starts', 'registry-errors', 'defender-installed', 'uninstall')
 if ($Phase -in $MutatingPhases -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) {
   Write-Host "::error::Refusing to run phase '$Phase' (GITHUB_ACTIONS='$env:GITHUB_ACTIONS', RUNNER_ENVIRONMENT='$env:RUNNER_ENVIRONMENT'): it changes machine-wide state (Defender exclusions and real-time protection, process-creation audit policy, a WebView2 policy for every user, the standby memory list, the per-user app install) and runs only on a disposable GitHub-hosted runner."
   exit 1
@@ -68,6 +80,19 @@ $RunsPerKind = 5
 $DevToolsPort = 9222
 $EicarBase64 = 'WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FSLVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo='
 $script:Failures = [System.Collections.Generic.List[string]]::new()
+$HostName = 'com.lorenzo.clipboard_manager'
+$HostKeys = [ordered]@{
+  chrome = "Software\Google\Chrome\NativeMessagingHosts\$HostName"
+  edge = "Software\Microsoft\Edge\NativeMessagingHosts\$HostName"
+  firefox = "Software\Mozilla\NativeMessagingHosts\$HostName"
+}
+$ForeignSiblingKey = 'Software\Mozilla\NativeMessagingHosts\com.example.foreign_host'
+# Parents, the three host keys and a foreign sibling: what the app writes and what it must leave.
+$RegistryPaths = @('Software\Google\Chrome\NativeMessagingHosts', $HostKeys.chrome, 'Software\Microsoft\Edge\NativeMessagingHosts',
+  $HostKeys.edge, 'Software\Mozilla\NativeMessagingHosts', $HostKeys.firefox, $ForeignSiblingKey)
+$RegistryFixture = Join-Path $PSScriptRoot 'first-start-registry.json'
+# Launch kinds whose start may probe the bundled host: the registration must be written then.
+$HostProbeLaunchKinds = @('first-start', 'registry-denied')
 
 # ---------------------------------------------------------------- helpers
 
@@ -334,7 +359,7 @@ function Get-LaunchTrees($Creations, $Launches) {
   foreach ($creation in $Creations) {
     if ($creation.parentKey -and $owner.ContainsKey($creation.parentKey) -and -not $owner.ContainsKey($creation.key)) {
       $owner[$creation.key] = $owner[$creation.parentKey]
-      $descendants.Add([pscustomobject]@{ launch = $owner[$creation.key]; key = $creation.key; timeMs = $creation.timeMs; pid = $creation.pid
+      $descendants.Add([pscustomobject]@{ launch = $owner[$creation.key]; key = $creation.key; parentKey = $creation.parentKey; timeMs = $creation.timeMs; pid = $creation.pid
           parentPid = $creation.parentPid; image = $creation.image; parentImage = $creation.parentImage; commandLine = $creation.commandLine })
     }
   }
@@ -354,21 +379,33 @@ function Get-Ancestry($Instances, [string]$Key) {
 
 function Get-ImageName([string]$Image) { if ($Image) { ($Image -split '[\\/]')[-1].ToLowerInvariant() } else { '' } }
 
-# Live processes that are an app launch root or any of its descendants (same pid, same creation time).
+# Live processes that are an app launch root or any of its descendants. A live pid is resolved to
+# its latest creation event first: an exited app instance whose pid an unrelated process now holds
+# is not a survivor. Returns the survivors and those reused pids (the case the rule exists for).
 function Get-SurvivingLaunchProcesses($State) {
   $creations = @(Get-ProcessCreations $State.auditStartMs)
   $null = Resolve-ProcessInstances $creations @($State.processSnapshot) ([int64]$State.auditStartMs)
   $trees = Get-LaunchTrees $creations @($State.launches)
   $keys = $trees.owner
-  $live = @(Get-AllProcesses)
-  @(foreach ($creation in $creations) {
-      if (-not $keys.ContainsKey($creation.key)) { continue }
-      foreach ($process in $live) {
-        if ($process.ProcessId -eq $creation.pid -and $process.CreationDate -and [math]::Abs((ConvertTo-Ms $process.CreationDate) - $creation.timeMs) -le 2000) {
-          [pscustomobject]@{ launch = $keys[$creation.key]; ProcessId = $process.ProcessId; Name = $process.Name; ExecutablePath = $process.ExecutablePath; CommandLine = $process.CommandLine }
-        }
-      }
-    })
+  $latest = @{}
+  $ownedPids = @{}
+  foreach ($creation in $creations) {
+    $latest[[int64]$creation.pid] = $creation
+    if ($keys.ContainsKey($creation.key)) { $ownedPids[[int64]$creation.pid] = $creation }
+  }
+  $survivors = [System.Collections.Generic.List[object]]::new()
+  $reused = [System.Collections.Generic.List[object]]::new()
+  foreach ($process in @(Get-AllProcesses)) {
+    $creation = $latest[[int64]$process.ProcessId]
+    $sameInstance = $creation -and $process.CreationDate -and [math]::Abs((ConvertTo-Ms $process.CreationDate) - $creation.timeMs) -le 2000
+    if ($sameInstance -and $keys.ContainsKey($creation.key)) {
+      $survivors.Add([pscustomobject]@{ launch = $keys[$creation.key]; ProcessId = $process.ProcessId; Name = $process.Name; ExecutablePath = $process.ExecutablePath; CommandLine = $process.CommandLine })
+    } elseif ($ownedPids.ContainsKey([int64]$process.ProcessId)) {
+      $old = $ownedPids[[int64]$process.ProcessId]
+      $reused.Add("pid $($process.ProcessId): exited $([System.IO.Path]::GetFileName($old.image)) of $($keys[$old.key]), now $($process.Name)")
+    }
+  }
+  return @{ survivors = $survivors.ToArray(); reused = $reused.ToArray() }
 }
 
 function Test-Banned([string]$Image) { [bool]$Image -and (($Image -split '[\\/]')[-1].ToLowerInvariant() -in $Banned) }
@@ -423,6 +460,164 @@ function Get-OwnedRegistrations {
     runValue = Get-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' $ProductName
     nativeHosts = @($hosts)
   }
+}
+
+$RegistryInfoSource = @'
+using System;
+using System.Runtime.InteropServices;
+public static class FirstStartRegistry {
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+  static extern int RegQueryInfoKeyW(IntPtr key, IntPtr className, IntPtr classLength, IntPtr reserved, IntPtr subKeys,
+    IntPtr maxSubKeyLength, IntPtr maxClassLength, IntPtr values, IntPtr maxValueNameLength, IntPtr maxValueLength,
+    IntPtr securityDescriptor, out long lastWriteTime);
+  // The key's last-write time (FILETIME, UTC); setting any value of the key updates it.
+  public static long LastWriteTime(IntPtr key) {
+    long time;
+    int status = RegQueryInfoKeyW(key, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
+      IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out time);
+    if (status != 0) throw new Exception("RegQueryInfoKey " + status);
+    return time;
+  }
+}
+'@
+
+# Machine-specific prefixes become placeholders so that snapshots compare with the fixture.
+function Format-RegistryText([string]$Text) {
+  foreach ($pair in @(@($env:RUNNER_TEMP, '%RUNNER_TEMP%'), @($env:LOCALAPPDATA, '%LOCALAPPDATA%'), @($env:USERPROFILE, '%USERPROFILE%'))) {
+    if ($pair[0]) { $Text = $Text.Replace($pair[0], $pair[1], [StringComparison]::OrdinalIgnoreCase) }
+  }
+  return $Text
+}
+
+function Format-RegistryData($Value) {
+  if ($Value -is [byte[]]) { return 'hex:' + [Convert]::ToHexString($Value) }
+  if ($Value -is [string[]]) { return @($Value | ForEach-Object { Format-RegistryText $_ }) }
+  return Format-RegistryText "$Value"
+}
+
+# The same JSON text for a fresh snapshot and for the fixture read back from disk.
+function ConvertTo-CanonicalJson($Value) {
+  $json = ConvertTo-Json -InputObject $Value -Depth 12 -Compress
+  return ConvertTo-Json -InputObject (ConvertFrom-Json -InputObject $json) -Depth 12 -Compress
+}
+
+# Every key of $RegistryPaths in the 64-bit and the 32-bit view of HKCU: values (name, kind,
+# data without environment expansion), subkey names, and the last-write time kept apart.
+function Get-RegistrySnapshot {
+  if (-not ('FirstStartRegistry' -as [type])) { Add-Type -TypeDefinition $RegistryInfoSource }
+  $views = [ordered]@{}
+  $lastWrite = [ordered]@{}
+  foreach ($view in @('Registry64', 'Registry32')) {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]$view)
+    $keys = [ordered]@{}
+    foreach ($path in $RegistryPaths) {
+      $key = $base.OpenSubKey($path)
+      if (-not $key) { $keys[$path] = $null; continue }
+      try {
+        $values = @(foreach ($name in @($key.GetValueNames() | Sort-Object)) {
+            [ordered]@{ name = $name; kind = "$($key.GetValueKind($name))"
+              data = (Format-RegistryData $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)) }
+          })
+        $keys[$path] = [ordered]@{ values = $values; subkeys = @($key.GetSubKeyNames() | Sort-Object) }
+        $lastWrite["$view\$path"] = [FirstStartRegistry]::LastWriteTime($key.Handle.DangerousGetHandle())
+      } finally { $key.Dispose() }
+    }
+    $base.Dispose()
+    $views[$view] = $keys
+  }
+  return @{ text = (ConvertTo-CanonicalJson $views); lastWrite = $lastWrite }
+}
+
+function Get-RegistryState($State) {
+  if (-not $State.registry) { $State.registry = @{ snapshots = @{}; checks = @(); reference = $null } }
+  return $State.registry
+}
+
+# The snapshot later starts are compared with (after the first start, then after the error start).
+function Get-RegistryReference($State) {
+  $registry = Get-RegistryState $State
+  if ($registry.reference -and $registry.snapshots[$registry.reference]) { return $registry.snapshots[$registry.reference] }
+  return @{ text = '<no reference snapshot: the first start did not complete>'; lastWrite = @{} }
+}
+
+function Format-LastWrite($Map) {
+  (@($Map.Keys) | Sort-Object | ForEach-Object { "$_=$([DateTime]::FromFileTimeUtc([int64]$Map[$_]).ToString('HH:mm:ss.fffffff'))" }) -join '; '
+}
+
+function Save-RegistrySnapshot($State, [string]$Name, [switch]$Quiet) {
+  $snapshot = Get-RegistrySnapshot
+  $registry = Get-RegistryState $State
+  $registry.snapshots[$Name] = @{ text = $snapshot.text; lastWrite = $snapshot.lastWrite }
+  Set-Content -Path (Join-Path $Logs "registry-$Name.json") -Value $snapshot.text -Encoding utf8
+  if (-not $Quiet) {
+    Write-Host "Registry snapshot '$Name': $($snapshot.text)"
+    Write-Host "  last write (UTC): $(Format-LastWrite $snapshot.lastWrite)"
+  }
+  return $registry.snapshots[$Name]
+}
+
+function Add-RegistryCheck($State, [string]$Id, [string]$Label, [bool]$Ok, [string]$Detail) {
+  $registry = Get-RegistryState $State
+  $registry.checks = @($registry.checks) + @(@{ id = $Id; label = $Label; ok = $Ok; detail = $Detail })
+  Write-Host "Registry check [$Id] $($Label): $(if ($Ok) { 'ok' } else { 'FAILED' }) - $Detail"
+  if (-not $Ok) { Fail "Registry, $($Label): $Detail" }
+}
+
+# Same keys, values and types as the reference; unless -ValuesOnly, also no key written since.
+function Test-RegistryUnchanged($State, [string]$Id, [string]$Label, $Reference, $Snapshot, [switch]$ValuesOnly) {
+  $sameValues = $Reference.text -ceq $Snapshot.text
+  $before = Format-LastWrite $Reference.lastWrite
+  $after = Format-LastWrite $Snapshot.lastWrite
+  $sameTimes = $before -ceq $after
+  $detail = @(
+    $(if ($sameValues) { 'same keys, values and types' } else { "values differ: before $($Reference.text); after $($Snapshot.text)" })
+    $(if ($sameTimes) { 'same key last-write times' } else { "last-write times differ: before $before; after $after" })) -join '; '
+  Add-RegistryCheck $State $Id $Label ($sameValues -and ($ValuesOnly -or $sameTimes)) $detail
+}
+
+# Compares a snapshot with the state recorded from the reg.exe-based app (first-start-registry.json).
+function Test-RegistryFixture($State, [string]$Label, [string]$Name, $Snapshot) {
+  $fixture = if (Test-Path $RegistryFixture) { Get-Content -Raw $RegistryFixture | ConvertFrom-Json } else { $null }
+  $expected = if ($fixture -and $fixture.PSObject.Properties[$Name]) { ConvertTo-CanonicalJson $fixture.$Name } else { $null }
+  $ok = [bool]$expected -and $expected -ceq $Snapshot.text
+  $detail = if (-not $expected) { "no '$Name' in $RegistryFixture; observed $($Snapshot.text)" }
+  elseif ($ok) { "equal to '$Name' in $([System.IO.Path]::GetFileName($RegistryFixture))" }
+  else { "expected $expected; observed $($Snapshot.text)" }
+  Add-RegistryCheck $State "fixture:$Name" $Label $ok $detail
+}
+
+# Registrations the app does not own: a Chrome registration of the same host name pointing at
+# another host (the app has no Chrome id in CI, so it must neither replace nor remove it), and a
+# sibling host key under the parent key the app writes to.
+function Set-ForeignRegistrations {
+  foreach ($path in @(@($HostKeys.Values) + $ForeignSiblingKey)) {
+    if (Test-Path "HKCU:\$path") { throw "HKCU\$path exists before the install: not a clean runner" }
+  }
+  $dir = Join-Path $env:RUNNER_TEMP 'foreign-native-host'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $manifest = Join-Path $dir "$HostName.json"
+  $content = [ordered]@{ name = $HostName; description = 'Foreign registration planted by first-start-smoke.ps1'
+    path = (Join-Path $dir 'foreign-host.exe'); type = 'stdio'; allowed_origins = @('chrome-extension://abcdefghijklmnopabcdefghijklmnop/') }
+  [System.IO.File]::WriteAllText($manifest, (ConvertTo-Json -InputObject $content))
+  foreach ($entry in @(@($HostKeys.chrome, $manifest), @($ForeignSiblingKey, (Join-Path $dir 'com.example.foreign_host.json')))) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($entry[0])
+    try { $key.SetValue('', $entry[1], [Microsoft.Win32.RegistryValueKind]::String) } finally { $key.Dispose() }
+  }
+}
+
+# Adds or removes a Deny ACE for Everyone (query value, set value, create subkey) on an HKCU key.
+# Opened with READ_CONTROL and WRITE_DAC only, which the owner keeps while the ACE is in place.
+function Set-RegistryKeyDenied([string]$Path, [bool]$Denied) {
+  $rights = [System.Security.AccessControl.RegistryRights]'ReadPermissions, ChangePermissions'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
+  if (-not $key) { throw "HKCU\$Path is missing" }
+  try {
+    $acl = $key.GetAccessControl()
+    $rule = [System.Security.AccessControl.RegistryAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new('S-1-1-0'),
+      [System.Security.AccessControl.RegistryRights]'QueryValues, SetValue, CreateSubKey', [System.Security.AccessControl.AccessControlType]::Deny)
+    if ($Denied) { $acl.AddAccessRule($rule) } else { $null = $acl.RemoveAccessRule($rule) }
+    $key.SetAccessControl($acl)
+  } finally { $key.Dispose() }
 }
 
 $MemoryPurgeSource = @'
@@ -621,16 +816,46 @@ function Invoke-DefenderInstaller($State) {
     "| Installer ``$($installer.Name)`` ($($installer.Length) bytes, SHA-256 ``$sha256``) | $scanVerdict |", '')
 }
 
+# Security event 4719 (system audit policy changed), in log order.
+function Get-AuditPolicyChanges([int64]$SinceMs) {
+  $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4719; StartTime = (ConvertFrom-Ms ($SinceMs - 2000)) } -ErrorAction SilentlyContinue)
+  $rows = foreach ($event in $events) {
+    $data = @{}
+    foreach ($node in ([xml]$event.ToXml()).Event.EventData.Data) { $data[$node.Name] = $node.InnerText }
+    [pscustomobject]@{ recordId = [int64]$event.RecordId; timeMs = ConvertTo-Ms $event.TimeCreated; subject = "$($data['SubjectDomainName'])\$($data['SubjectUserName'])"
+      subcategoryGuid = $data['SubcategoryGuid']; changes = $data['AuditPolicyChanges']; message = (($event.Message -split "`n" | Where-Object { $_.Trim() }) -join ' ' -replace '\s+', ' ') }
+  }
+  return @($rows | Sort-Object recordId)
+}
+
 function Invoke-AuditSetup($State) {
   $processCreation = '{0CCE922B-69AE-11D9-BED3-505054503030}'
+  $policyChange = '{0CCE922F-69AE-11D9-BED3-505054503030}'
+  # Audit Policy Change first: every later change of the audit policy is then itself logged (4719),
+  # so a reset and restore of process-creation auditing between two canaries is still seen.
+  auditpol /set /subcategory:$policyChange /success:enable | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "auditpol /set (Audit Policy Change) failed ($LASTEXITCODE)" }
+  $policyControlMs = Get-NowMs
   auditpol /set /subcategory:$processCreation /success:enable | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "auditpol /set failed ($LASTEXITCODE)" }
-  $policy = auditpol /get /subcategory:$processCreation | Out-String
+  # Positive control for 4719: a real change of the process-creation subcategory.
+  auditpol /set /subcategory:$processCreation /failure:enable | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "auditpol /set /failure failed ($LASTEXITCODE)" }
+  $policy = auditpol /get /subcategory:"$processCreation,$policyChange" | Out-String
   Write-Host $policy
   $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
   New-Item -Path $key -Force | Out-Null
   Set-ItemProperty -Path $key -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
   wevtutil sl Security /ms:268435456 | Out-Host
+  $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  do {
+    Start-Sleep -Seconds 1
+    $policyEvents = @(Get-AuditPolicyChanges $policyControlMs)
+    $policyControl = @($policyEvents | Where-Object { "$($_.subcategoryGuid)" -match '0CCE922B' })
+  } while ($policyControl.Count -eq 0 -and $timer.Elapsed.TotalSeconds -lt 15)
+  Write-Table ($policyEvents | Select-Object recordId, @{ n = 'time'; e = { (ConvertFrom-Ms $_.timeMs).ToString('HH:mm:ss.fff') } }, subject, subcategoryGuid, changes)
+  if ($policyControl.Count -eq 0) { Fail 'Audit-policy positive control: changing process-creation auditing produced no Security event 4719' }
+  $State.auditPolicyRecordId = [int64](@($policyEvents | ForEach-Object recordId) + @(0) | Measure-Object -Maximum).Maximum
   $State.auditStartMs = Get-NowMs
   # Processes created before auditing have no 4688 event: their parent links come from this snapshot.
   $State.processSnapshot = @(Get-AllProcesses | ForEach-Object {
@@ -652,13 +877,16 @@ function Invoke-AuditSetup($State) {
   $State.audit = @{ method = 'Security event 4688 (auditpol Process Creation success, command line included)'
     controlSeen = ($seen.Count -gt 0); parentRecorded = ($seen.Count -gt 0 -and $seen[0].parentPid -eq $PID) }
   Invoke-AuditCanary $State 'audit-setup'
-  Add-Summary @("Process-creation audit: Security event 4688 enabled; positive control (harness cmd.exe, pid $($control.Id)) $(if ($seen.Count) { 'seen with parent pid ' + $seen[0].parentPid + ' and command line ``' + $seen[0].commandLine + '``' } else { '**NOT seen**' }).", '')
+  Add-Summary @("Process-creation audit: Security event 4688 enabled; positive control (harness cmd.exe, pid $($control.Id)) $(if ($seen.Count) { 'seen with parent pid ' + $seen[0].parentPid + ' and command line ``' + $seen[0].commandLine + '``' } else { '**NOT seen**' }). Audit Policy Change enabled; positive control (process-creation failure auditing turned on) $(if ($policyControl.Count) { "logged as 4719 record $($policyControl[0].recordId)" } else { '**NOT logged**' }); any later 4719 fails the audit.", '')
 }
 
 function Invoke-Install($State) {
   $installer = Get-Installer
   if (@(Get-UninstallEntry).Count -gt 0) { throw 'An install of the app already exists on this machine' }
   if (Test-Path (Join-Path $UserData 'profile\manifest.json')) { throw "A profile already exists at $UserData" }
+  Set-ForeignRegistrations
+  $preInstall = Save-RegistrySnapshot $State 'pre-install'
+  Test-RegistryFixture $State 'before the install (foreign registrations planted)' 'preInstall' $preInstall
   Invoke-AuditCanary $State 'install: start'
   $State.installStartMs = Get-NowMs
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
@@ -691,12 +919,32 @@ function Invoke-Install($State) {
     Fail "The installer started the app ($(($running | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ', ')). That launch is not one of the audited launches (no ready signal, no 30 s window); the audit expects the installer not to start the app."
   }
   Invoke-AuditCanary $State 'install: end'
+  $endCanary = @($State.canaries)[-1]
+  Test-RegistryUnchanged $State 'after-install' 'the installer writes no browser-host registration' $preInstall (Save-RegistrySnapshot $State 'after-install' -Quiet)
+  # Gate on creation events, not only on live processes: an app, host, helper or shell started
+  # during the install and gone before the poll above is in the Security log.
+  $installPrefix = $installDir.TrimEnd('\') + '\'
+  $appImages = @("$ProductName.exe", 'clipboard-manager-host.exe', 'clipboard-win-helper.exe' | ForEach-Object { $_.ToLowerInvariant() })
+  $timer.Restart()
+  do {
+    Start-Sleep -Seconds 1
+    $created = @(Get-ProcessCreations $State.installStartMs | Where-Object { $_.timeMs -ge [int64]$State.installStartMs - 1000 })
+    $canarySeen = @($created | Where-Object { $_.pid -eq $endCanary.pid -and $_.image -like '*\whoami.exe' }).Count -gt 0
+  } while (-not $canarySeen -and $timer.Elapsed.TotalSeconds -lt 15)
+  $created = @($created | Where-Object { $_.timeMs -le [int64]$endCanary.timeMs + 1000 })
+  $gated = @($created | Where-Object { (Get-ImageName $_.image) -in $appImages -or (Test-Banned $_.image) -or "$($_.image)".StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase) })
+  Open-Group "Processes created during the install ($($created.Count)); end canary seen: $canarySeen"
+  Write-Table ($created | Select-Object @{ n = 'time'; e = { (ConvertFrom-Ms $_.timeMs).ToString('HH:mm:ss.fff') } }, pid, parentPid, image, parentImage, commandLine)
+  Close-Group
+  if (-not $canarySeen) { Fail 'The install: end audit canary is not in Security event 4688: the install window was not fully audited' }
+  if ($gated.Count) { Fail "Started during the install (app, host, helper, a program from the install folder, or a shell): $(@($gated | ForEach-Object { "$($_.image) ($($_.commandLine)) by $($_.parentImage)#$($_.parentPid)" }) -join '; ')" }
   if ($process.ExitCode -ne 0) { Fail "Silent install exited with $($process.ExitCode)" }
   $State.installDir = $installDir
   $State.install = @{ exitCode = $process.ExitCode; seconds = $seconds; installedBytes = $size; fileCount = $files.Count
-    uninstallString = $entry[0].UninstallString; displayVersion = $entry[0].DisplayVersion; autoStarted = ($running.Count -gt 0) }
+    uninstallString = $entry[0].UninstallString; displayVersion = $entry[0].DisplayVersion; autoStarted = ($running.Count -gt 0)
+    creations = $created.Count; endCanarySeen = $canarySeen; gatedCreations = @($gated | ForEach-Object { "$($_.image) ($($_.commandLine))" }) }
   $State.installEndMs = Get-NowMs
-  Add-Summary @("Silent install (``/S``): exit $($process.ExitCode) in $seconds s to ``$installDir``, $($files.Count) files, $size bytes ($(Format-MiB $size)); app started by the installer: $($running.Count -gt 0).", '')
+  Add-Summary @("Silent install (``/S``): exit $($process.ExitCode) in $seconds s to ``$installDir``, $($files.Count) files, $size bytes ($(Format-MiB $size)); app started by the installer: $($running.Count -gt 0). Processes created during the install (Security 4688): $($created.Count), of which app, host, helper, install-folder programs or shells: **$(if ($gated.Count) { $State.install.gatedCreations -join '; ' } else { 'none' })**.", '')
 }
 
 function Invoke-FirstStart($State) {
@@ -746,6 +994,9 @@ function Invoke-FirstStart($State) {
   Write-Host "onboarding.json: $onboarding"
   Add-Launch $State $launch $endMs @{ kind = 'first-start'; ready = $ready; stderr = $log }
   Invoke-AuditCanary $State 'first-start: end'
+  $registered = Save-RegistrySnapshot $State 'after-first-start'
+  Test-RegistryFixture $State 'after the first start' 'afterFirstStart' $registered
+  (Get-RegistryState $State).reference = 'after-first-start'
   $endpoint = Get-Content -Raw (Join-Path $env:LOCALAPPDATA 'ClipBoardManager\native-host\desktop-endpoint.json') -ErrorAction SilentlyContinue
   Write-Host "desktop-endpoint.json: $endpoint"
   $State.firstStart = @{ ready = $ready; driverExit = $driverExit; pipeMsAfterCreate = $report.pipe.msAfterCreate
@@ -791,6 +1042,7 @@ function Invoke-TimedStarts($State) {
       $run.stderr = Show-AppLog $launch.stderr
       Add-Launch $State $launch $endMs @{ kind = $kind }
       Invoke-AuditCanary $State "$($name): end"
+      Test-RegistryUnchanged $State "after-$name" "$name writes no registry value" (Get-RegistryReference $State) (Save-RegistrySnapshot $State "after-$name" -Quiet)
       Write-Host "$name ready=$($run.readyMs) ms workingSet=$(if ($run.memory) { Format-MiB $run.memory.workingSetBytes }) private=$(if ($run.memory) { Format-MiB $run.memory.privateBytes }) processes=$(if ($run.memory) { $run.memory.processCount }) standby=$(if ($purge -and $purge.standbyBeforeBytes) { "$(Format-MiB $purge.standbyBeforeBytes) -> $(Format-MiB $purge.standbyAfterBytes)" })"
       $runs.Add($run)
       Start-Sleep -Seconds 2
@@ -828,6 +1080,66 @@ function Invoke-TimedStarts($State) {
     "Ready = first 20 ms poll of ``\\.\pipe\`` that lists ``$PipePrefix*``, measured from the app process creation time. Cold = modified page list flushed and standby list purged (``NtSetSystemInformation``) right before the launch, so the app, WebView2 runtime and system DLL pages are re-read from disk; not a reboot. Warm = consecutive launch with the file cache populated. Defender real-time protection: $(if ($State.defender -and $State.defender.realTimeProtection) { 'on' } else { 'off' }). Every run starts on the profile created by the first start; the app is killed after the sample. Memory = sum over the app and all its descendants (WebView2) of WorkingSet64 (counts pages shared between processes once per process) and PrivateMemorySize64 (commit charge, not shared). The .NET MainWindowTitle column names the first visible unowned top-level window .NET finds; the idle screenshot is the evidence of what is on screen.", '')
   Add-Summary $lines
   if ($standby.Count -eq 0) { Fail 'No cold run had a successful standby purge' }
+}
+
+# One start with the Firefox host key denied to everyone (query value, set value, create subkey):
+# the app cannot read its registration (read error), probes its host, cannot write the key (write
+# error), must log the failure without values that name the user, and must go on to ready.
+function Invoke-RegistryErrors($State) {
+  if (-not $State.profileReady) { throw 'No profile was created by the first start: the launch would stop in the first-run window' }
+  $registry = Get-RegistryState $State
+  if (-not $registry.reference) { throw 'No registry snapshot after the first start' }
+  $before = Save-RegistrySnapshot $State 'before-registry-errors' -Quiet
+  Test-RegistryUnchanged $State 'before-registry-errors' 'nothing wrote the registry since the last start' (Get-RegistryReference $State) $before
+  $path = $HostKeys.firefox
+  $result = [ordered]@{ key = "HKCU\$path"; ready = $false }
+  Invoke-AuditCanary $State 'registry-errors: start'
+  Set-RegistryKeyDenied $path $true
+  try {
+    # Positive control: with the ACE in place this elevated harness can neither read nor write it.
+    $result.harnessRead = 'allowed'
+    try { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path); if ($key) { $null = $key.GetValue(''); $key.Dispose() } }
+    catch { $result.harnessRead = "denied ($($_.Exception.Message))" }
+    $result.harnessWrite = 'allowed'
+    try { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $true); if ($key) { $key.Dispose() } }
+    catch { $result.harnessWrite = "denied ($($_.Exception.Message))" }
+    Write-Host "Deny ACE on HKCU\$($path): harness read $($result.harnessRead), write $($result.harnessWrite)"
+    $launch = Start-App $State 'registry-denied'
+    try {
+      $result.readyMs = [int64](Wait-Ready $launch)
+      Wait-UntilIdle $launch
+      $result.ready = $true
+    } catch {
+      $result.error = $_.Exception.Message
+      Save-Screenshot 'registry-denied-failed'
+    }
+    $endMs = Get-LaunchEndMs $launch
+    $result.stop = Stop-AppTree $launch.pid
+    $result.stderr = Show-AppLog $launch.stderr
+    Add-Launch $State $launch $endMs @{ kind = 'registry-denied'; ready = $result.ready }
+  } finally {
+    Set-RegistryKeyDenied $path $false
+  }
+  Invoke-AuditCanary $State 'registry-errors: end'
+  $after = Save-RegistrySnapshot $State 'after-registry-errors'
+  Test-RegistryUnchanged $State 'after-registry-errors' 'the access-denied start changes no registry value' $before $after -ValuesOnly
+  $registry.reference = 'after-registry-errors'
+  $lines = @("$($result.stderr)" -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  $result.failureLines = @($lines | Where-Object { $_ -match '^NATIVE_HOST_REGISTRATION_FAILED:' })
+  $result.identifying = @(@($env:USERNAME, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $State.installDir, "$HostName.firefox.json") |
+      Where-Object { $_ -and "$($result.stderr)".IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+  $controlOk = $result.harnessRead -like 'denied*' -and $result.harnessWrite -like 'denied*'
+  if (-not $controlOk) { Fail "Deny ACE positive control: the harness could still read ($($result.harnessRead)) or write ($($result.harnessWrite)) HKCU\$path" }
+  if (-not $result.ready) { Fail "With its host key denied the app did not run $IdleSeconds s past ready: $($result.error)" }
+  if ($result.failureLines.Count -ne 1) { Fail "Expected one NATIVE_HOST_REGISTRATION_FAILED line on stderr, got: $(if ($result.stderr) { $result.stderr } else { '<empty>' })" }
+  if ($result.identifying.Count) { Fail "The registry failure log names the user or the machine: $($result.identifying -join ', ')" }
+  $result.ok = $controlOk -and $result.ready -and $result.failureLines.Count -eq 1 -and $result.identifying.Count -eq 0
+  $State.registryErrors = $result
+  Add-Summary @(
+    '#### Registry errors at start', '',
+    "- Deny ACE for Everyone (query value, set value, create subkey) on ``HKCU\$path``; harness read $($result.harnessRead), write $($result.harnessWrite)",
+    "- App with the key denied: $(if ($result.ready) { "ready in $($result.readyMs) ms and alive $IdleSeconds s later" } else { "**not ready**: $($result.error)" })",
+    "- App stderr: ``$(if ($result.stderr) { $result.stderr -replace '\s+', ' ' } else { 'empty' })``; user-identifying values in it: $(if ($result.identifying.Count) { "**$($result.identifying -join ', ')**" } else { 'none' })", '')
 }
 
 function Invoke-AuditCheck($State) {
@@ -879,8 +1191,47 @@ function Invoke-AuditCheck($State) {
     })
   $missingCanaries = @($canaries | Where-Object { -not $_.seen })
 
-  Open-Group "Processes created by the app trees ($($descendants.Count))"
-  Write-Table ($descendants | Select-Object launch, @{ n = 'time'; e = { & $fmt $_.timeMs } }, pid, parentPid, image, commandLine)
+  # Allow-list for every process an app tree created, in log order (a host before its conhost).
+  $kindOf = @{}
+  foreach ($launch in $launches) { $kindOf[$launch.name] = $launch.kind }
+  $webViewDirs = @(@(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft\EdgeWebView\Application\' })
+  $hostImage = if ($State.installDir) { Join-Path $State.installDir 'native-host\clipboard-manager-host.exe' } else { '::none::' }
+  $conhostImage = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  $allowedHosts = @{}
+  $checked = @(foreach ($child in $descendants) {
+      $kind = $kindOf[$child.launch]
+      $rule = 'NOT ALLOWED'
+      if ((Get-ImageName $child.image) -eq 'msedgewebview2.exe' -and @($webViewDirs | Where-Object { "$($child.image)".StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count) { $rule = 'WebView2 runtime' }
+      elseif ($child.image -ieq $hostImage -and $kind -in $HostProbeLaunchKinds -and $child.parentKey -eq $trees.roots[$child.launch]) {
+        $rule = "own clipboard-manager-host started by the app ($kind)"; $allowedHosts[$child.key] = $true
+      } elseif ($child.image -ieq $conhostImage -and $child.parentKey -and $allowedHosts.ContainsKey($child.parentKey)) {
+        $rule = 'conhost.exe of that clipboard-manager-host (console-subsystem program)'
+      }
+      [pscustomobject]@{ launch = $child.launch; kind = $kind; time = (& $fmt $child.timeMs); pid = $child.pid; parentPid = $child.parentPid
+        image = $child.image; allowed = $rule; parentImage = $child.parentImage; commandLine = $child.commandLine }
+    })
+  $notAllowed = @($checked | Where-Object { $_.allowed -eq 'NOT ALLOWED' })
+  $conhosts = @($checked | Where-Object { $_.allowed -like 'conhost.exe of*' })
+  $allowedCounts = @($checked | Group-Object allowed | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) ×$($_.Count)" })
+
+  # Audit continuity inside each launch: any audit-policy change after setup fails (4719).
+  $policyChanges = @(Get-AuditPolicyChanges ([int64]$State.auditStartMs) | Where-Object { $_.recordId -gt [int64]$State.auditPolicyRecordId })
+
+  # The uninstall clean-up (the installed app with --cleanup-owned-registration) starts nothing.
+  $appExe = if ($State.installDir) { Join-Path $State.installDir "$ProductName.exe" } else { '::none::' }
+  $cleanups = @($creations | Where-Object { $_.image -ieq $appExe -and "$($_.commandLine)" -match '--cleanup-owned-registration' })
+  $cleanupKeys = @{}
+  foreach ($cleanup in $cleanups) { $cleanupKeys[$cleanup.key] = $true }
+  $cleanupChildren = @(foreach ($creation in $creations) {
+      if ($creation.parentKey -and $cleanupKeys.ContainsKey($creation.parentKey) -and -not $cleanupKeys.ContainsKey($creation.key)) { $cleanupKeys[$creation.key] = $true; $creation }
+    })
+  $cleanupRows = @($cleanups | ForEach-Object {
+      [pscustomobject]@{ time = (& $fmt $_.timeMs); pid = $_.pid; commandLine = $_.commandLine
+        chain = (@(Get-Ancestry $instances $_.key | ForEach-Object { "$([System.IO.Path]::GetFileName($_.image))#$($_.pid)" }) -join ' <- ') }
+    })
+
+  Open-Group "Processes created by the app trees, against the allow-list ($($checked.Count))"
+  Write-Table ($checked | Select-Object launch, time, pid, parentPid, image, allowed, commandLine)
   Close-Group
   Open-Group "Banned images created during the launch windows or by an app tree, with their ancestry ($($attributed.Count))"
   Write-Table ($attributed | Select-Object time, pid, verdict, chain, commandLine)
@@ -888,9 +1239,21 @@ function Invoke-AuditCheck($State) {
   Open-Group "Audit canaries ($($canaries.Count))"
   Write-Table $canaries
   Close-Group
+  Open-Group "Audit-policy changes (4719) after audit setup ($($policyChanges.Count))"
+  Write-Table ($policyChanges | Select-Object recordId, @{ n = 'time'; e = { & $fmt $_.timeMs } }, subject, subcategoryGuid, changes, message)
+  Close-Group
+  Open-Group "Uninstall clean-up processes ($($cleanups.Count)) and what they started ($($cleanupChildren.Count))"
+  Write-Table $cleanupRows
+  Write-Table ($cleanupChildren | Select-Object @{ n = 'time'; e = { & $fmt $_.timeMs } }, pid, parentPid, image, commandLine)
+  Close-Group
 
   $images = @($descendants | Group-Object { [System.IO.Path]::GetFileName($_.image) } | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) ×$($_.Count)" })
   $State.auditResult = @{ creations = $creations.Count; launches = $launches.Count; rootsSeen = $rootsSeen.Count
+    allowed = $allowedCounts
+    notAllowed = @($notAllowed | ForEach-Object { "$($_.launch): $($_.image) ($($_.commandLine)) started by $([System.IO.Path]::GetFileName($_.parentImage))#$($_.parentPid)" })
+    conhosts = @($conhosts | ForEach-Object { "$($_.launch): conhost.exe#$($_.pid) of clipboard-manager-host.exe#$($_.parentPid)" })
+    policyChanges = @($policyChanges | ForEach-Object { "record $($_.recordId) at $(& $fmt $_.timeMs) by $($_.subject): subcategory $($_.subcategoryGuid), $($_.changes)" })
+    cleanups = $cleanups.Count; cleanupChildren = @($cleanupChildren | ForEach-Object { "$($_.image) ($($_.commandLine))" })
     descendants = $descendants.Count; images = $images
     violations = @($violations | ForEach-Object { "$($_.image) ($($_.commandLine)) [$($_.chain)]" })
     unattributed = @($unattributed | ForEach-Object { "$($_.image) ($($_.commandLine)) [$($_.chain)]" })
@@ -901,21 +1264,28 @@ function Invoke-AuditCheck($State) {
   $result = $State.auditResult
   if ($rootsSeen.Count -ne $launches.Count) { Fail "Audit saw the creation of $($rootsSeen.Count) of $($launches.Count) app launches" }
   if (@($descendants | Where-Object { $_.image -like '*\msedgewebview2.exe' }).Count -eq 0) { Fail 'Audit attributed no WebView2 child to the app: descendant tracking is not working' }
+  if ($notAllowed.Count) { Fail "Processes started by an app tree that are not on the allow-list (WebView2; on the first and the registry-error start the own clipboard-manager-host and its conhost.exe): $($result.notAllowed -join '; ')" }
+  if ($policyChanges.Count) { Fail "The audit policy changed after audit setup (Security event 4719), so 4688 coverage of the launches is not proven: $($result.policyChanges -join '; ')" }
+  if ($cleanups.Count -eq 0) { Fail 'The uninstall clean-up (--cleanup-owned-registration) is not in Security event 4688' }
+  if ($cleanupChildren.Count) { Fail "The uninstall clean-up started processes: $($result.cleanupChildren -join '; ')" }
   if ($violations.Count) { Fail "The app started a shell or script host: $($result.violations -join '; ')" }
   if ($unattributed.Count) { Fail "A shell or script host outside the runner's process tree started while the app ran (possibly through a broker such as WMI, COM or the Task Scheduler): $($result.unattributed -join '; ')" }
   if ($canaries.Count -eq 0) { Fail 'No audit canary was recorded' }
   if ($missingCanaries.Count) { Fail "Audit canaries missing from Security event 4688 (auditing was not recording then): $($result.missingCanaries -join ', ')" }
   if ($shortWindows.Count) { Fail "Launches observed less than $IdleSeconds s after ready: $($result.shortWindows -join ', ')" }
   Add-Summary @(
-    '#### Criterion 2: shells and script hosts during start-up', '',
-    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events), replayed in log order as process instances (pid + event record; a parent is the latest earlier instance of its pid, else the process snapshot taken when auditing started). Each of the $($launches.Count) app launches (first start, 5 cold, 5 warm, the start before uninstall) is followed from its root instance through every descendant. Every powershell/pwsh/cmd/wscript/cscript created during a launch window is attributed by ancestry: app tree = fail, runner tree (Runner.Listener/Runner.Worker, this harness) = allowed, anything else (WMI, COM, scheduler, services) = fail. Audit continuity: $($canaries.Count) canary processes started by the harness at the start and end of each audited phase and after each launch must appear in the log.",
+    '#### Criterion 2: processes started by the app (allow-list), shells anywhere during start-up', '',
+    "Method: Security event 4688 for every process creation since audit start ($($creations.Count) events), replayed in log order as process instances (pid + event record; a parent is the latest earlier instance of its pid, else the process snapshot taken when auditing started). Each of the $($launches.Count) app launches (first start, 5 cold, 5 warm, the registry-error start, the start before uninstall) is followed from its root instance through every descendant until it is killed, at least $IdleSeconds s after ready. Allow-list: ``msedgewebview2.exe`` from the WebView2 runtime folder; on the first start and the registry-error start only, the installed ``native-host\clipboard-manager-host.exe`` started by the app itself, and a ``conhost.exe`` whose parent is that host. Anything else fails. Every powershell/pwsh/cmd/wscript/cscript created during a launch window is also attributed by ancestry: runner tree (Runner.Listener/Runner.Worker, this harness) = allowed, anything else (WMI, COM, scheduler, services) = fail. Audit continuity: $($canaries.Count) canary processes started by the harness at the start and end of each audited phase and after each launch must appear in the log, and no audit-policy change (4719) may occur after setup.",
     '',
     "- App launch creations seen in the audit: $($rootsSeen.Count) / $($launches.Count)",
     "- Observed after ready (ready → app killed or exited): minimum $($result.minSecondsAfterReady) s over $($windows.Count) launches; below $IdleSeconds s: $(if ($shortWindows.Count) { "**$($result.shortWindows -join ', ')**" } else { 'none' })",
-    "- Processes created by the app trees: $($descendants.Count) ($($images -join ', '))",
+    "- Processes created by the app trees: $($descendants.Count) ($($images -join ', ')); by allow-list rule: $($allowedCounts -join ', ')",
+    "- Not on the allow-list: **$(if ($notAllowed.Count) { $result.notAllowed -join '; ' } else { 'none' })**",
+    "- conhost.exe: $(if ($conhosts.Count) { "$($conhosts.Count), each the console of an allowed clipboard-manager-host.exe (a console-subsystem program; Windows creates its console host even with CREATE_NO_WINDOW): $($result.conhosts -join '; ')" } else { 'none' })",
     "- powershell / pwsh / cmd / wscript / cscript started by the app: **$(if ($violations.Count) { $result.violations -join '; ' } else { 'none' })**",
     "- Same images started outside the runner's tree during the launch windows: **$(if ($unattributed.Count) { $result.unattributed -join '; ' } else { 'none' })**; inside the runner's tree: $(@($attributed | Where-Object verdict -eq 'runner').Count) ($(@($attributed | Where-Object verdict -eq 'runner' | ForEach-Object chain) -join '; '))",
-    "- Audit canaries seen: $($canaries.Count - $missingCanaries.Count) / $($canaries.Count)", '')
+    "- Audit canaries seen: $($canaries.Count - $missingCanaries.Count) / $($canaries.Count); audit-policy changes (4719) after setup: **$(if ($policyChanges.Count) { $result.policyChanges -join '; ' } else { 'none' })**",
+    "- Uninstall clean-up processes: $($cleanups.Count) ($(@($cleanupRows | ForEach-Object chain) -join '; ')); processes they started: **$(if ($cleanupChildren.Count) { $result.cleanupChildren -join '; ' } else { 'none' })**", '')
 }
 
 # Defender's detection history; any detection other than the EICAR control file fails.
@@ -976,6 +1346,7 @@ function Invoke-Uninstall($State) {
     $appReady = $false
     Write-Host "No profile: the app shows its first-run window; running: $(-not $launch.process.HasExited)"
   }
+  Test-RegistryUnchanged $State 'before-uninstall' 'the start before uninstall writes no registry value' (Get-RegistryReference $State) (Save-RegistrySnapshot $State 'before-uninstall' -Quiet)
   $entry = @(Get-UninstallEntry)
   $uninstaller = ($entry[0].UninstallString -replace '^"([^"]+)".*$', '$1')
   $appRunning = -not $launch.process.HasExited
@@ -997,13 +1368,17 @@ function Invoke-Uninstall($State) {
   $deadline = [System.Diagnostics.Stopwatch]::StartNew()
   do {
     $related = @(Get-RelatedProcesses $State | ForEach-Object { [pscustomobject]@{ launch = '(by name or path)'; ProcessId = $_.ProcessId; Name = $_.Name; ExecutablePath = $_.ExecutablePath; CommandLine = $_.CommandLine } })
-    $remaining = @(@($related) + @(Get-SurvivingLaunchProcesses $State) | Sort-Object ProcessId -Unique)
+    $survival = Get-SurvivingLaunchProcesses $State
+    $remaining = @(@($related) + @($survival.survivors) | Sort-Object ProcessId -Unique)
     if ($remaining.Count -eq 0) { break }
     Start-Sleep -Milliseconds 500
   } while ($deadline.Elapsed.TotalSeconds -lt 15)
   Invoke-AuditCanary $State 'uninstall: end'
   Save-Screenshot 'after-uninstall'
   $after = Get-OwnedRegistrations
+  $afterUninstall = Save-RegistrySnapshot $State 'after-uninstall'
+  Test-RegistryFixture $State 'after the uninstall (only what the app owns removed)' 'afterUninstall' $afterUninstall
+  Write-Host "Exited app-tree processes whose pid a live unrelated process now holds (not survivors): $(@($survival.reused).Count)$(if (@($survival.reused).Count) { ': ' + (@($survival.reused) -join '; ') })"
   $dirLeft = Test-Path $State.installDir
   $leftFiles = if ($dirLeft) { @(Get-ChildItem -LiteralPath $State.installDir -Recurse -Force | ForEach-Object FullName) } else { @() }
   $entryLeft = @(Get-UninstallEntry).Count -gt 0
@@ -1019,11 +1394,11 @@ function Invoke-Uninstall($State) {
   $hostsLeft = @($after.nativeHosts | Where-Object { $_.value })
   $State.uninstall = @{ exitCode = $process.ExitCode; seconds = $seconds; appWasRunning = $appRunning; appReady = $appReady; appStopped = $appKilled
     remaining = @($remaining | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }); installDirLeft = $dirLeft; leftFiles = $leftFiles
-    entryLeft = $entryLeft; profileKept = $profileKept; before = $before; after = $after }
+    entryLeft = $entryLeft; profileKept = $profileKept; before = $before; after = $after; reusedPids = @($survival.reused) }
   Add-Summary @(
     '#### Criterion 5: silent uninstall', '',
     "- ``uninstall.exe /S`` with the app running (running: $appRunning, ready: $appReady): exit $($process.ExitCode), finished in $seconds s; app process stopped: $appKilled",
-    "- Processes left (known app images and paths, plus every live instance of the $(@($State.launches).Count) audited app launch trees): **$(if ($remaining.Count) { $State.uninstall.remaining -join ', ' } else { 'none' })**",
+    "- Processes left (known app images and paths, plus every live process whose latest creation event belongs to one of the $(@($State.launches).Count) audited app launch trees): **$(if ($remaining.Count) { $State.uninstall.remaining -join ', ' } else { 'none' })**; pids of exited app-tree processes now held by unrelated processes (correctly not survivors): $(@($survival.reused).Count)",
     "- Install folder left: $dirLeft$(if ($leftFiles.Count) { " ($($leftFiles.Count) entries)" }); uninstall entry left: $entryLeft",
     "- Run value before / after: ``$($before.runValue)`` / ``$($after.runValue)``; native-host keys left: $(if ($hostsLeft.Count) { ($hostsLeft | ForEach-Object key) -join ', ' } else { 'none' })",
     "- Profile kept (by design): $profileKept", '')
@@ -1034,12 +1409,14 @@ function Invoke-Summary($State) {
   $firstStart = $State.firstStart
   $timedRuns = @($State.timed)
   $timedReady = @($timedRuns | Where-Object { $_.readyMs -and -not $_.error }).Count
-  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and -not $State.install.autoStarted -and $firstStart -and $firstStart.ready -and $timedReady -eq 2 * $RunsPerKind
-  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode), app started by the installer: $($State.install.autoStarted); first start ready and alive 30 s later: $($firstStart.ready); timed runs ready and alive 30 s later: $timedReady/$(2 * $RunsPerKind)"
+  $installGate = $State.install -and $State.install.endCanarySeen -and @($State.install.gatedCreations).Count -eq 0
+  $c1 = $State.installDir -and $State.install.exitCode -eq 0 -and -not $State.install.autoStarted -and $installGate -and $firstStart -and $firstStart.ready -and $timedReady -eq 2 * $RunsPerKind
+  Set-Criterion $State '1' $(if ($c1) { 'pass' } else { 'fail' }) "install exit $($State.install.exitCode), app started by the installer: $($State.install.autoStarted), app/host/helper/shell creations during the install: $(if ($State.install) { @($State.install.gatedCreations).Count } else { 'n/a' }) (end canary seen: $($State.install.endCanarySeen)); first start ready and alive 30 s later: $($firstStart.ready); timed runs ready and alive 30 s later: $timedReady/$(2 * $RunsPerKind)"
   $audit = $State.auditResult
   $c2 = $audit -and $State.audit.controlSeen -and $audit.violations.Count -eq 0 -and $audit.unattributed.Count -eq 0 -and $audit.rootsSeen -eq $audit.launches -and
-  $audit.descendants -gt 0 -and $audit.canaries -gt 0 -and $audit.missingCanaries.Count -eq 0 -and $audit.shortWindows.Count -eq 0
-  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches observed ≥ $($audit.minSecondsAfterReady) s after ready, $($audit.descendants) child processes, banned from the app: $(if ($audit.violations.Count) { $audit.violations -join '; ' } else { 'none' }); outside the runner tree: $(if ($audit.unattributed.Count) { $audit.unattributed -join '; ' } else { 'none' }); canaries missing: $($audit.missingCanaries.Count)/$($audit.canaries)" } else { 'audit not evaluated' })
+  $audit.descendants -gt 0 -and $audit.canaries -gt 0 -and $audit.missingCanaries.Count -eq 0 -and $audit.shortWindows.Count -eq 0 -and
+  @($audit.notAllowed).Count -eq 0 -and @($audit.policyChanges).Count -eq 0 -and $audit.cleanups -gt 0 -and @($audit.cleanupChildren).Count -eq 0
+  Set-Criterion $State '2' $(if ($c2) { 'pass' } else { 'fail' }) $(if ($audit) { "$($audit.launches) launches observed ≥ $($audit.minSecondsAfterReady) s after ready, $($audit.descendants) child processes ($(@($audit.allowed) -join ', ')); not on the allow-list: $(if (@($audit.notAllowed).Count) { $audit.notAllowed -join '; ' } else { 'none' }); shells outside the runner tree: $(if ($audit.unattributed.Count) { $audit.unattributed -join '; ' } else { 'none' }); canaries missing: $($audit.missingCanaries.Count)/$($audit.canaries); audit-policy changes: $(@($audit.policyChanges).Count); uninstall clean-up children: $(@($audit.cleanupChildren).Count) of $($audit.cleanups) clean-up runs" } else { 'audit not evaluated' })
   $defender = $State.defender
   $c3 = $defender -and $defender.installerScan.exitCode -eq 0 -and $defender.installedScan -and $defender.installedScan.exitCode -eq 0 -and $defender.eicarControl -notlike 'NOT*' -and
   $defender.historyAfterTimedStarts -and $defender.historyAfterTimedStarts.unexpected -eq 0 -and $defender.historyFinal -and $defender.historyFinal.unexpected -eq 0
@@ -1050,15 +1427,29 @@ function Invoke-Summary($State) {
   $uninstall = $State.uninstall
   $c5 = $uninstall -and $uninstall.exitCode -eq 0 -and $uninstall.remaining.Count -eq 0 -and -not $uninstall.entryLeft -and $uninstall.appWasRunning
   Set-Criterion $State '5' $(if ($c5) { 'pass' } else { 'fail' }) $(if ($uninstall) { "exit $($uninstall.exitCode), $($uninstall.seconds) s, processes left: $(if ($uninstall.remaining.Count) { $uninstall.remaining -join ', ' } else { 'none' })" } else { 'not run' })
-  $titles = @{ '1' = 'Silent install, start, ready signal'; '2' = 'No powershell/pwsh/cmd/wscript/cscript from start to ready + 30 s'
-    '3' = 'Defender scan with current definitions'; '4' = 'Sizes, start-up time, idle memory recorded'; '5' = 'Silent uninstall, no process left' }
+  $registry = $State.registry
+  $checks = if ($registry) { @($registry.checks) } else { @() }
+  $failedChecks = @($checks | Where-Object { -not $_.ok })
+  $requiredChecks = @('fixture:preInstall', 'after-install', 'fixture:afterFirstStart', 'before-registry-errors', 'after-registry-errors', 'before-uninstall', 'fixture:afterUninstall') +
+  @(foreach ($kind in @('cold', 'warm')) { foreach ($index in 1..$RunsPerKind) { "after-$kind-$index" } })
+  $missingChecks = @($requiredChecks | Where-Object { $_ -notin @($checks | ForEach-Object id) })
+  $c6 = $checks.Count -gt 0 -and $failedChecks.Count -eq 0 -and $missingChecks.Count -eq 0
+  Set-Criterion $State '6' $(if ($c6) { 'pass' } else { 'fail' }) "$($checks.Count - $failedChecks.Count)/$($checks.Count) registry checks passed$(if ($failedChecks.Count) { "; failed: $(@($failedChecks | ForEach-Object { $_.label }) -join '; ')" })$(if ($missingChecks.Count) { "; not run: $($missingChecks -join ', ')" }) (snapshots of both HKCU views compared with first-start-registry.json before the install, after the first start and after the uninstall; every later start compared value for value and by key last-write time)"
+  $errors = $State.registryErrors
+  $c7 = $errors -and $errors.ok
+  Set-Criterion $State '7' $(if ($c7) { 'pass' } else { 'fail' }) $(if ($errors) { "ready with the key denied: $($errors.ready); harness read $($errors.harnessRead), write $($errors.harnessWrite); stderr: $(@($errors.failureLines) -join ' '); user-identifying values: $(if (@($errors.identifying).Count) { $errors.identifying -join ', ' } else { 'none' })" } else { 'not run' })
+  $titles = @{ '1' = 'Silent install (nothing started by it), start, ready signal'; '2' = 'App trees start only WebView2 (and the own host on the first start); no shell from start to ready + 30 s'
+    '3' = 'Defender scan with current definitions'; '4' = 'Sizes, start-up time, idle memory recorded'; '5' = 'Silent uninstall, no process left'
+    '6' = 'Browser-host registry: same keys, values, types and views as the reg.exe app; later starts write nothing; uninstall removes only what the app owns'
+    '7' = 'Registry access denied: start-up continues, failure logged without user values' }
+  $ids = @('1', '2', '3', '4', '5', '6', '7')
   $lines = @('#### Criteria', '', '| # | Criterion | Verdict | Evidence |', '| --- | --- | --- | --- |')
-  foreach ($id in @('1', '2', '3', '4', '5')) {
+  foreach ($id in $ids) {
     $lines += "| $id | $($titles[$id]) | **$($criteria[$id].verdict)** | $($criteria[$id].evidence) |"
   }
   if ($defender -and -not $defender.realTimeProtection) { $lines += @('', '**Real-time protection was OFF on this runner** (the request to enable it did not take effect).') }
   Add-Summary ($lines + @(''))
-  foreach ($id in @('1', '2', '3', '4', '5')) { if ($criteria[$id].verdict -ne 'pass') { Fail "Criterion $id failed: $($criteria[$id].evidence)" } }
+  foreach ($id in $ids) { if ($criteria[$id].verdict -ne 'pass') { Fail "Criterion $id failed: $($criteria[$id].evidence)" } }
 }
 
 function Invoke-Diagnostics($State) {
@@ -1090,6 +1481,7 @@ try {
     'install' { Invoke-Install $state }
     'first-start' { Invoke-FirstStart $state }
     'timed-starts' { Invoke-TimedStarts $state }
+    'registry-errors' { Invoke-RegistryErrors $state }
     'defender-installed' { Invoke-DefenderInstalled $state }
     'uninstall' { Invoke-Uninstall $state }
     'defender-history' { Invoke-DefenderHistory $state }
