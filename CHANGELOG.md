@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## Unreleased
 
+### Upgrade note
+
+- **The Windows executable is now `clipboar.exe`** (it was `ClipBoard Manager.exe`, the same name as the Electron app's). The product name, install folder `%LOCALAPPDATA%\ClipBoard Manager`, shortcuts, the `ClipBoard Manager` Run value, the profile and the browser host are unchanged. The installer stops and replaces the old executable on upgrade. Antivirus, firewall or other rules bound to the old file name must be created again for `clipboar.exe`.
+- Why: uninstalling the old Electron app (0.11.2) ran `taskkill /IM "ClipBoard Manager.exe"` and so also killed the running Tauri app (CI run 47648243642). That no longer happens. The Electron uninstaller still deletes the `ClipBoard Manager` Run value and the browser-host registration whoever owns them; the next start of the app writes both again.
+- Added the `windows-electron-upgrade` CI job: Electron 0.11.2 installed with data, the Tauri app installed beside it and started on the Electron profile, autostart, and both uninstall orders (plain or encrypted profile × Electron closed or running during the install).
+
 ### Added
 
 - Added the Tauri v2/Rust desktop runtime as the production desktop shell, replacing Electron while retaining the shared Preact/Vite renderer.

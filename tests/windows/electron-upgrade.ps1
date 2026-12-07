@@ -61,7 +61,11 @@ $ElectronInstallerDir = if ($env:UPGRADE_ELECTRON_INSTALLER_DIR) { $env:UPGRADE_
 # Test-only passphrase of a throwaway profile on a disposable runner.
 $Passphrase = 'WIN7-upgrade-test-passphrase'
 $ProductName = 'ClipBoard Manager'
-$ExeName = "$ProductName.exe"
+# Electron 0.11.2 (and Tauri up to 0.13.0) run as "ClipBoard Manager.exe"; the Tauri app is now
+# clipboar.exe (`mainBinaryName` in src-tauri/tauri.windows.conf.json).
+$ElectronExeName = "$ProductName.exe"
+$TauriExeName = 'clipboar.exe'
+$HostExeName = 'clipboard-manager-host.exe'
 $UserData = Join-Path $env:APPDATA $ProductName
 $HostConfigDir = Join-Path $env:LOCALAPPDATA 'ClipBoardManager\native-host'
 $PipePrefix = 'clipboard-manager-'
@@ -95,12 +99,12 @@ $script:Failures = [System.Collections.Generic.List[string]]::new()
 $Expectations = [ordered]@{
   'E1' = 'Electron 0.11.2 (electron-builder 26.15.3 NSIS, appId clipboard-manager, oneClick, perMachine false) installs per user to %LOCALAPPDATA%\Programs\clipboard-manager with a Start-menu shortcut ClipBoard Manager.lnk and no desktop shortcut; /S does not start the app. Run value and host registration are written by the app at start, not by the installer.'
   'E2' = 'Electron keeps its data in %APPDATA%\ClipBoard Manager: profile\ (history store: manifest.json, CURRENT, generations, objects), settings\desktop.json, onboarding.json, Local State (Chromium OSCrypt key, DPAPI). Encrypted profile: records AES-GCM, profile key wrapped by passphrase, recovery key and a Windows (safeStorage/DPAPI) slot that unlocks at start; plain profile: records in clear. At start (launchAtLogin defaults on) it writes HKCU Run "ClipBoard Manager" and registers the browser host with reg.exe.'
-  'T1' = 'The Tauri installer (Tauri CLI 2.12.4 NSIS, currentUser) installs to %LOCALAPPDATA%\ClipBoard Manager beside Electron, under its own uninstall key; it neither runs nor removes the Electron install (docs). Its running-app check registers only its own exe with Restart Manager, so a running Electron app keeps running. Silent mode adds Start-menu ClipBoard Manager\ClipBoard Manager.lnk and desktop ClipBoard Manager.lnk; the installer writes no Run value and no browser-host registration.'
+  'T1' = 'The Tauri installer (Tauri CLI 2.12.4 NSIS, currentUser) installs to %LOCALAPPDATA%\ClipBoard Manager beside Electron, under its own uninstall key; it neither runs nor removes the Electron install (docs). Its running-app check registers only its own exe ($INSTDIR\clipboar.exe) with Restart Manager, and the preinstall hook only $INSTDIR\ClipBoard Manager.exe of a 0.13.0 Tauri install, so a running Electron app (%LOCALAPPDATA%\Programs\clipboard-manager) keeps running. Silent mode adds Start-menu ClipBoard Manager\ClipBoard Manager.lnk and desktop ClipBoard Manager.lnk; the installer writes no Run value and no browser-host registration.'
   'T2' = 'No Electron migration exists in the Tauri app: the "legacy" migration imports only the pre-desktop ~/.clipboard-manager/history.json. The Tauri app opens the same %APPDATA%\ClipBoard Manager\profile in place (compatible format): no first run (manifest.json exists), no onboarding (onboarding.json completed), encrypted profile unlocked automatically from Electron''s Local State key (LegacySafeStorageKeyStore), Local State left byte-identical. Every item, the pin, the Quick Slot, the snippet tag and the settings are shown. Nothing is moved; the Tauri app is a writer of the same store, and nothing documents whether its start rewrites profile files.'
   'T3' = 'Both apps claim %APPDATA%\ClipBoard Manager\lockfile with Chromium''s sharing rule. Tauri started while Electron runs: the claim fails, a dialog says "Un''altra installazione sta usando il profilo", no runtime starts. Electron started while Tauri runs: Chromium''s process singleton cannot open the lockfile and Electron quits [inference from Chromium''s Windows ProcessSingleton].'
   'A1' = 'Both apps write the same HKCU Run value name "ClipBoard Manager" (and StartupApproved\Run) at every start while launchAtLogin is on: one autostart entry, pointing at the app that started last (Tauri after its first start). Neither uses the Startup folder.'
-  'U1' = 'Tauri uninstall with Electron running: Restart Manager covers only the Tauri exe, so Electron keeps running; only shortcuts targeting the Tauri exe are removed; --cleanup-owned-registration removes a host registration only when its manifest points at the Tauri host; a Run value naming another exe is restored; the profile is kept.'
-  'U2' = 'Electron uninstall with Tauri running: its running-app check is PowerShell path-based on the Electron install dir, so Tauri keeps running; main''s build/installer.nsh deletes the three host keys, both host manifests and the Run value "ClipBoard Manager" whoever owns them, so Tauri loses autostart and the browser host until its next start, which writes both again; desktop-shortcut deletion is compiled out (createDesktopShortcut false); the profile is kept (deleteAppDataOnUninstall false).'
+  'U1' = 'Tauri uninstall with Electron running: Restart Manager covers only the Tauri exe (clipboar.exe in the Tauri folder) and the hooks kill nothing by name, so Electron keeps running; only shortcuts targeting the Tauri exe are removed; --cleanup-owned-registration removes a host registration only when its manifest points at the Tauri host; a Run value naming another exe is restored; the profile is kept.'
+  'U2' = 'Electron uninstall with Tauri running: electron-builder''s app-running check first looks for processes in the Electron install dir with PowerShell and, when that is unavailable, runs taskkill /IM "ClipBoard Manager.exe" (seen in run 47648243642). The Tauri exe is clipboar.exe, so the Tauri app keeps running (same pid) with its data. main''s build/installer.nsh deletes the three host keys, both host manifests and the Run value "ClipBoard Manager" whoever owns them (U2-registrations): Tauri loses autostart and the browser host until its next start, which writes both again; desktop-shortcut deletion is compiled out (createDesktopShortcut false); the profile is kept (deleteAppDataOnUninstall false).'
 }
 
 # ---------------------------------------------------------------- helpers
@@ -181,9 +185,9 @@ function Get-AppOfPath($State, [string]$Path) {
 }
 
 function Get-CmProcesses($State) {
-  @(Get-CimInstance Win32_Process -Filter "Name='$ExeName' OR Name='clipboard-manager-host.exe'" | ForEach-Object {
+  @(Get-CimInstance Win32_Process -Filter "Name='$ElectronExeName' OR Name='$TauriExeName' OR Name='$HostExeName'" | ForEach-Object {
       [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; name = $_.Name; app = (Get-AppOfPath $State "$($_.ExecutablePath)")
-        role = if ($_.Name -ne $ExeName) { 'host' } elseif ("$($_.CommandLine)" -match '--type=') { 'child' } else { 'main' }
+        role = if ($_.Name -eq $HostExeName) { 'host' } elseif ("$($_.CommandLine)" -match '--type=') { 'child' } else { 'main' }
         path = "$($_.ExecutablePath)"; commandLine = "$($_.CommandLine)" }
     })
 }
@@ -564,10 +568,11 @@ function Invoke-Environment($State) {
   if (@(Get-InstallEntries).Count) { throw "A ClipBoard Manager install already exists: $((Get-InstallEntries | ForEach-Object key) -join ', ')" }
   if (Test-Path $UserData) { throw "User data already exists at $UserData" }
   # The runner is elevated: WebView2 ignores WEBVIEW2_* variables, but honours this HKLM policy
-  # for the exe name. Only WebView2 reads it, so the Electron exe of the same name is unaffected.
+  # for the exe file name. Only WebView2 reads it and it names clipboar.exe, so the Electron app
+  # ("ClipBoard Manager.exe", its own --remote-debugging-port switch) is unaffected.
   $policyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
   New-Item -Path $policyKey -Force | Out-Null
-  Set-ItemProperty -Path $policyKey -Name $ExeName -Value "--remote-debugging-port=$TauriPort"
+  Set-ItemProperty -Path $policyKey -Name $TauriExeName -Value "--remote-debugging-port=$TauriPort"
   # Process creation and termination auditing (Security 4688/4689, command lines): shows which
   # process an uninstaller starts and which app processes end while it runs.
   foreach ($subcategory in @('{0CCE922B-69AE-11D9-BED3-505054503030}', '{0CCE922C-69AE-11D9-BED3-505054503030}')) {
@@ -599,7 +604,7 @@ function Invoke-ElectronInstall($State) {
   $entry = @(Get-InstallEntries | Where-Object app -eq 'electron')
   if ($entry.Count -ne 1) { throw "Expected one Electron uninstall entry, found $($entry.Count): $(Get-InstallEntries | ConvertTo-Json -Compress)" }
   $State.electronDir = $entry[0].dir
-  $State.electronExe = Join-Path $entry[0].dir $ExeName
+  $State.electronExe = Join-Path $entry[0].dir $ElectronExeName
   $State.electronEntry = $entry[0] | Select-Object * | ConvertTo-Json -Compress | ConvertFrom-Json -AsHashtable
   $started = @(Get-CmProcesses $State | Where-Object app -eq 'electron')
   if ($started.Count) { Write-Host "Started by the Electron installer: $(($started | ForEach-Object { "$($_.role)#$($_.pid)" }) -join ', ')"; Stop-App $State 'electron' }
@@ -702,7 +707,7 @@ function Invoke-TauriInstall($State) {
   $tauri = @($entries | Where-Object app -eq 'tauri')
   if ($tauri.Count -ne 1) { throw "Expected one Tauri uninstall entry, found $($tauri.Count): $($entries | ConvertTo-Json -Compress)" }
   $State.tauriDir = $tauri[0].dir
-  $State.tauriExe = Join-Path $tauri[0].dir $ExeName
+  $State.tauriExe = Join-Path $tauri[0].dir $TauriExeName
   $State.tauriUninstaller = $tauri[0].uninstaller
   $started = @(Get-CmProcesses $State | Where-Object app -eq 'tauri')
   if ($started.Count) { Write-Host "Started by the Tauri installer: $(($started | ForEach-Object { "$($_.role)#$($_.pid)" }) -join ', ')"; Stop-App $State 'tauri' }
@@ -738,8 +743,15 @@ function Invoke-TauriInstall($State) {
 
 function Invoke-TauriFirstStart($State) {
   if (-not $State.tauriExe) { throw 'The Tauri app is not installed' }
-  if (@(Get-MainPids $State 'electron').Count) {
-    # Electron still runs (variant "running"): what does a Tauri start do now?
+  if ($ElectronAtInstall -eq 'running') {
+    # Variant "running": what does a Tauri start do while Electron runs? The runner ends a step's
+    # processes with the step, so Electron is started here, like in the tauri-install step.
+    if (@(Get-MainPids $State 'electron').Count -eq 0) {
+      $null = Wait-Pipe (Start-AppProcess $State 'electron' 'electron-before-tauri-second')
+      # Electron writes its Run value and host registration at start; let that settle first.
+      Start-Sleep -Seconds 5
+    }
+    if (@(Get-MainPids $State 'electron').Count -eq 0) { throw 'Electron should be running for the Tauri start but is not' }
     $snapshotBefore = Get-Snapshot $State 'before-tauri-start-with-electron'
     $attempt = Test-Coexistence $State 'tauri' 'tauri-while-electron-runs'
     $snapshotAfter = Get-Snapshot $State 'after-tauri-start-with-electron'
@@ -836,7 +848,9 @@ function Invoke-UninstallTauri($State) {
   Show-Snapshot $before
   $entry = @(Get-InstallEntries | Where-Object app -eq 'tauri')[0]
   $electronPids = @(Get-MainPids $State 'electron')
+  $uninstallStartMs = Get-NowMs
   $run = Invoke-Uninstaller $entry @('/S')
+  $State.uninstallTauriProcesses = @(Show-ProcessAudit "Processes started and ended during the Tauri uninstall (Security 4688/4689; Electron main pid(s) $($electronPids -join ', '))" $uninstallStartMs)
   Start-Sleep -Seconds 3
   Save-Screenshot 'after-tauri-uninstall'
   $electronAfter = @(Get-MainPids $State 'electron')
@@ -863,9 +877,12 @@ function Invoke-UninstallTauri($State) {
     hostChanges = @(@($diff.hosts.removed | ForEach-Object { "- $_" }) + @($diff.hosts.added | ForEach-Object { "+ $_" }))
     shortcutChanges = @(@($diff.shortcuts.removed | ForEach-Object { "- $_" }) + @($diff.shortcuts.added | ForEach-Object { "+ $_" }))
     profileFilesLost = $profileFilesLost }
+  # The Tauri hooks must not stop anything by image name (taskkill /IM would hit Electron).
+  $nameKills = @($State.uninstallTauriProcesses | Where-Object { $_ -match ' start \d+ taskkill\.exe ' })
   $ok = $run.exitCode -eq 0 -and $electronAlive -and $electronRead.comparison.ok -and $electronReadAfter.comparison.ok -and $electronShortcuts.Count -ge 1 -and
-    $tauriShortcutsLeft.Count -eq 0 -and $electronAutostart.Count -ge 1 -and $electronHosts.Count -eq $hostsBeforeElectron.Count -and $profileFilesLost.Count -eq 0
-  Set-Criterion $State 'U1' $(if ($ok) { 'pass' } else { 'fail' }) "Electron on the profile after the Tauri first start: $(Format-Comparison $electronRead.comparison). Tauri uninstall with Electron running: exit $($run.exitCode) in $($run.seconds) s; Electron kept running: $electronAlive$(if ($relaunched) { ' (relaunched for the read)' }); Electron afterwards: $(Format-Comparison $electronReadAfter.comparison); Tauri dir left: $tauriLeft; shortcut changes: $($State.uninstallTauri.shortcutChanges -join ' '); Electron shortcuts working: $($electronShortcuts.Count); autostart changes: $(if ($State.uninstallTauri.autostartChanges.Count) { $State.uninstallTauri.autostartChanges -join ' ' } else { 'none' }); Electron autostart left: $($electronAutostart.Count); host changes: $(if ($State.uninstallTauri.hostChanges.Count) { $State.uninstallTauri.hostChanges -join ' ' } else { 'none' }); app-data files removed: $($profileFilesLost.Count)"
+    $tauriShortcutsLeft.Count -eq 0 -and $electronAutostart.Count -ge 1 -and $electronHosts.Count -eq $hostsBeforeElectron.Count -and $profileFilesLost.Count -eq 0 -and
+    $nameKills.Count -eq 0
+  Set-Criterion $State 'U1' $(if ($ok) { 'pass' } else { 'fail' }) "Electron on the profile after the Tauri first start: $(Format-Comparison $electronRead.comparison). Tauri uninstall with Electron running: exit $($run.exitCode) in $($run.seconds) s; Electron main pid(s) before $($electronPids -join ', '), after $($electronAfter -join ', '): kept running: $electronAlive$(if ($relaunched) { ' (relaunched for the read)' }); taskkill started by the uninstall: $(if ($nameKills.Count) { $nameKills -join ' | ' } else { 'none' }); Electron afterwards: $(Format-Comparison $electronReadAfter.comparison); Tauri dir left: $tauriLeft; shortcut changes: $($State.uninstallTauri.shortcutChanges -join ' '); Electron shortcuts working: $($electronShortcuts.Count); autostart changes: $(if ($State.uninstallTauri.autostartChanges.Count) { $State.uninstallTauri.autostartChanges -join ' ' } else { 'none' }); Electron autostart left: $($electronAutostart.Count); host changes: $(if ($State.uninstallTauri.hostChanges.Count) { $State.uninstallTauri.hostChanges -join ' ' } else { 'none' }); app-data files removed: $($profileFilesLost.Count)"
   Add-Summary @("- **Uninstall Tauri, Electron running**: exit $($run.exitCode); Electron kept running: **$electronAlive**; Electron data afterwards: **$(Format-Comparison $electronReadAfter.comparison)**; Electron autostart kept: $($electronAutostart.Count -ge 1); Electron host registrations kept: $($electronHosts.Count)/$($hostsBeforeElectron.Count); shortcut changes: $(if ($State.uninstallTauri.shortcutChanges.Count) { ($State.uninstallTauri.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
 }
 
@@ -880,7 +897,12 @@ function Invoke-UninstallElectron($State) {
   $before = Get-Snapshot $State 'before-electron-uninstall' -WithFiles
   Show-Snapshot $before
   $entry = @(Get-InstallEntries | Where-Object app -eq 'electron')[0]
-  $tauriPids = @(Get-MainPids $State 'tauri')
+  # The process this step started; a short-lived second instance (the driver's --exe fallback)
+  # must not count as the running app.
+  $otherMains = @(Get-MainPids $State 'tauri' | Where-Object { $_ -ne $tauriLaunch.pid })
+  if ($otherMains.Count) { Write-Host "Other Tauri main processes before the Electron uninstall (not tracked): $($otherMains -join ', ')" }
+  $tauriPids = @(Get-MainPids $State 'tauri' | Where-Object { $_ -eq $tauriLaunch.pid })
+  if ($tauriPids.Count -eq 0) { Fail "The Tauri app started in this step (pid $($tauriLaunch.pid)) is not running before the Electron uninstall" }
   $arguments = @(($entry.uninstallString -replace '^"[^"]+"\s*', '') -split '\s+' | Where-Object { $_ }) + @('/S')
   Write-Host "Electron uninstaller: $($entry.uninstaller) $($arguments -join ' ')"
   $uninstallStartMs = Get-NowMs
@@ -927,17 +949,27 @@ function Invoke-UninstallElectron($State) {
     hostFileChanges = @(@($diff.hostFiles.removed | ForEach-Object { "- $_" }) + @($diff.hostFiles.added | ForEach-Object { "+ $_" }))
     shortcutChanges = @(@($diff.shortcuts.removed | ForEach-Object { "- $_" }) + @($diff.shortcuts.added | ForEach-Object { "+ $_" }))
     restored = @(@($restoreDiff.autostart.added) + @($restoreDiff.hosts.added)); profileFilesLost = $profileFilesLost }
-  # Expected from main's build/installer.nsh: the Electron uninstaller removes the shared Run value
-  # and host registrations; the next Tauri start writes them again.
-  $ok = $reinstall.exitCode -eq 0 -and $run.exitCode -eq 0 -and $tauriAlive -and $tauriRead.comparison.ok -and $tauriReadAfter.comparison.ok -and
-    $restartRead.comparison.ok -and $tauriShortcuts.Count -ge 2 -and -not $electronLeft -and $profileFilesLost.Count -eq 0 -and
-    $tauriAutostartAfter.Count -eq 0 -and $tauriHostsAfter.Count -eq 0 -and $tauriAutostartRestart.Count -eq 1 -and $tauriHostsRestart.Count -eq $tauriHostsBefore.Count
-  # Who stopped Tauri: its 4689 end event and the programs the uninstaller started (PowerShell, taskkill).
-  $tauriEnded = @($State.uninstallElectronProcesses | Where-Object { $line = $_; @($tauriPids | Where-Object { $line -match " end $_ " }).Count })
-  $killers = @($State.uninstallElectronProcesses | Where-Object { $_ -match ' start \d+ (powershell|pwsh|taskkill|cmd)\.exe ' })
+  # U2: the Tauri app survives the Electron uninstall (same main pid) and still shows every item.
+  $u2Ok = $reinstall.exitCode -eq 0 -and $run.exitCode -eq 0 -and $tauriAlive -and $tauriRead.comparison.ok -and $tauriReadAfter.comparison.ok -and
+    $tauriShortcuts.Count -ge 2 -and -not $electronLeft -and $profileFilesLost.Count -eq 0
+  # Who stopped Tauri: its 4689 end event (by pid number, or by the Tauri image name) and the
+  # programs the uninstaller started (PowerShell, tasklist/taskkill through cmd).
+  $tauriPidSet = @($tauriPids | ForEach-Object { [int64]$_ })
+  $tauriEnded = @($State.uninstallElectronProcesses | Where-Object {
+      $_ -match '^\S+ end (\d+) (.+?) exit 0x' -and ([int64]$Matches[1] -in $tauriPidSet -or $Matches[2] -ieq $TauriExeName) })
+  $killers = @($State.uninstallElectronProcesses | Where-Object { $_ -match ' start \d+ (powershell|pwsh|taskkill|tasklist|cmd)\.exe ' })
   $State.uninstallElectronKill = @{ tauriEnded = $tauriEnded; started = $killers }
-  Set-Criterion $State 'U2' $(if ($ok) { 'pass' } else { 'fail' }) "Tauri reinstalled (exit $($reinstall.exitCode)) and running: $(Format-Comparison $tauriRead.comparison). Electron uninstall: exit $($run.exitCode) in $($run.seconds) s; Electron dir left: $electronLeft; Tauri kept running: $tauriAlive; Tauri end event during the uninstall: $(if ($tauriEnded.Count) { $tauriEnded -join ' | ' } else { 'none' }); shells/taskkill started during the uninstall: $(if ($killers.Count) { $killers -join ' | ' } else { 'none' }); Tauri data afterwards: $(Format-Comparison $tauriReadAfter.comparison); Tauri shortcuts working: $($tauriShortcuts.Count); shortcut changes: $($State.uninstallElectron.shortcutChanges -join ' '); autostart changes: $(if ($State.uninstallElectron.autostartChanges.Count) { $State.uninstallElectron.autostartChanges -join ' ' } else { 'none' }); host changes: $(if ($State.uninstallElectron.hostChanges.Count) { $State.uninstallElectron.hostChanges -join ' ' } else { 'none' }); host files: $($State.uninstallElectron.hostFileChanges -join ' '); Tauri autostart/hosts before restart: $($tauriAutostartAfter.Count)/$($tauriHostsAfter.Count) (of $($tauriHostsBefore.Count) hosts); after a Tauri restart: $($tauriAutostartRestart.Count)/$($tauriHostsRestart.Count), data: $(Format-Comparison $restartRead.comparison); app-data files removed: $($profileFilesLost.Count)"
-  Add-Summary @("- **Uninstall Electron, Tauri running**: exit $($run.exitCode); Tauri kept running: **$tauriAlive**; Tauri data afterwards: **$(Format-Comparison $tauriReadAfter.comparison)**; Tauri autostart entries right after: **$($tauriAutostartAfter.Count)**, browser-host registrations: **$($tauriHostsAfter.Count)/$($tauriHostsBefore.Count)**; after a Tauri restart: $($tauriAutostartRestart.Count) and $($tauriHostsRestart.Count)/$($tauriHostsBefore.Count). Shortcut changes: $(if ($State.uninstallElectron.shortcutChanges.Count) { ($State.uninstallElectron.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
+  Set-Criterion $State 'U2' $(if ($u2Ok) { 'pass' } else { 'fail' }) "Tauri reinstalled (exit $($reinstall.exitCode)) and running: $(Format-Comparison $tauriRead.comparison). Electron uninstall: exit $($run.exitCode) in $($run.seconds) s; Electron dir left: $electronLeft; Tauri main pid(s) before $($tauriPids -join ', '), after $($tauriAfter -join ', '): kept running: $tauriAlive; Tauri end event during the uninstall: $(if ($tauriEnded.Count) { $tauriEnded -join ' | ' } else { 'none' }); shells/tasklist/taskkill started during the uninstall: $(if ($killers.Count) { $killers -join ' | ' } else { 'none' }); Tauri data afterwards (driver read of the running app): $(Format-Comparison $tauriReadAfter.comparison); Tauri shortcuts working: $($tauriShortcuts.Count); shortcut changes: $(if ($State.uninstallElectron.shortcutChanges.Count) { $State.uninstallElectron.shortcutChanges -join ' ' } else { 'none' }); app-data files removed: $($profileFilesLost.Count)"
+  # U2-registrations: main's build/installer.nsh removes the shared Run value and the host
+  # registrations whoever owns them (a known consequence: report); the next Tauri start must write
+  # both again (fail otherwise).
+  $tauriAutostartBefore = @($before.autostart | Where-Object { $_.clipboardManager -and $_.app -eq 'tauri' -and $_.exeExists -and $_.enabled })
+  $removed = $tauriAutostartAfter.Count -lt $tauriAutostartBefore.Count -or $tauriHostsAfter.Count -lt $tauriHostsBefore.Count
+  $restored = $restartReady -and $restartRead.comparison.ok -and $tauriAutostartBefore.Count -eq 1 -and $tauriHostsBefore.Count -ge 1 -and
+    $tauriAutostartRestart.Count -eq 1 -and $tauriHostsRestart.Count -eq $tauriHostsBefore.Count
+  $registrationsVerdict = if (-not $restored) { 'fail' } elseif ($removed) { 'report' } else { 'pass' }
+  Set-Criterion $State 'U2-registrations' $registrationsVerdict "Tauri autostart/hosts before the Electron uninstall: $($tauriAutostartBefore.Count)/$($tauriHostsBefore.Count); right after it: $($tauriAutostartAfter.Count)/$($tauriHostsAfter.Count) (autostart changes: $(if ($State.uninstallElectron.autostartChanges.Count) { $State.uninstallElectron.autostartChanges -join ' ' } else { 'none' }); host changes: $(if ($State.uninstallElectron.hostChanges.Count) { $State.uninstallElectron.hostChanges -join ' ' } else { 'none' }); host files: $(if ($State.uninstallElectron.hostFileChanges.Count) { $State.uninstallElectron.hostFileChanges -join ' ' } else { 'none' })); after the next Tauri start (pipe after $restartReady ms): $($tauriAutostartRestart.Count)/$($tauriHostsRestart.Count), restored: $(if ($State.uninstallElectron.restored.Count) { $State.uninstallElectron.restored -join ' ' } else { 'nothing' }); data: $(Format-Comparison $restartRead.comparison)"
+  Add-Summary @("- **Uninstall Electron, Tauri running**: exit $($run.exitCode); Tauri kept running (same pid): **$tauriAlive**; Tauri data afterwards: **$(Format-Comparison $tauriReadAfter.comparison)**; Tauri autostart entries right after: **$($tauriAutostartAfter.Count)/$($tauriAutostartBefore.Count)**, browser-host registrations: **$($tauriHostsAfter.Count)/$($tauriHostsBefore.Count)**; after the next Tauri start: $($tauriAutostartRestart.Count) and $($tauriHostsRestart.Count)/$($tauriHostsBefore.Count). Shortcut changes: $(if ($State.uninstallElectron.shortcutChanges.Count) { ($State.uninstallElectron.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
 }
 
 function Invoke-Summary($State) {
@@ -953,12 +985,13 @@ function Invoke-Summary($State) {
     'T2-files' = '3. Electron data files byte-identical after the Tauri first start'
     'T3-electron-second' = '6. Electron started while Tauri runs'
     'A1' = '4. Exactly one clipboard manager starts at logon'
-    'U1' = '5. Uninstall Tauri: Electron keeps working with its data'
-    'U2' = '5. Uninstall Electron: Tauri keeps working with its data'
+    'U1' = '5. Uninstall Tauri: Electron keeps running with its data'
+    'U2' = '5. Uninstall Electron: Tauri keeps running (same pid) with its data'
+    'U2-registrations' = '5. Uninstall Electron: Run value and browser hosts removed, restored by the next Tauri start'
   }
   $expectationOf = @{ 'E1' = 'E1'; 'E2' = 'E2'; 'T1' = 'T1'; 'T1-running' = 'T1'; 'T3-tauri-second' = 'T3'; 'T2-open' = 'T2'; 'T2-data' = 'T2'; 'T2-files' = 'T2'
-    'T3-electron-second' = 'T3'; 'A1' = 'A1'; 'U1' = 'U1'; 'U2' = 'U2' }
-  $required = @('E1', 'E2', 'T1', 'T2-open', 'T2-data', 'T2-files', 'T3-electron-second', 'A1', 'U1', 'U2')
+    'T3-electron-second' = 'T3'; 'A1' = 'A1'; 'U1' = 'U1'; 'U2' = 'U2'; 'U2-registrations' = 'U2' }
+  $required = @('E1', 'E2', 'T1', 'T2-open', 'T2-data', 'T2-files', 'T3-electron-second', 'A1', 'U1', 'U2', 'U2-registrations')
   if ($State.electronAtInstall -eq 'running') { $required += @('T1-running', 'T3-tauri-second') }
 
   # Findings first: data loss, two managers at once, autostart.

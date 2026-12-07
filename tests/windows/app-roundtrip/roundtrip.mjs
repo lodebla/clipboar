@@ -48,7 +48,9 @@ mkdirSync(LOGS, { recursive: true });
 const STATE_FILE = join(OUT, "state.json");
 const PRODUCT = "ClipBoard Manager";
 const INSTALL_DIR = join(process.env.LOCALAPPDATA ?? "", PRODUCT);
-const APP_EXE = join(INSTALL_DIR, `${PRODUCT}.exe`);
+// `mainBinaryName` in src-tauri/tauri.windows.conf.json; the WebView2 policy value is keyed by it.
+const APP_EXE_NAME = "clipboar.exe";
+const APP_EXE = join(INSTALL_DIR, APP_EXE_NAME);
 const APP_DEVTOOLS = 9222;
 const EDGE_DEVTOOLS = 9333;
 const WEBVIEW_POLICY = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
@@ -607,7 +609,7 @@ function install() {
 
 async function start(agent) {
   // Elevated runner processes: WebView2 ignores WEBVIEW2_* variables but honours this policy.
-  reg(["add", WEBVIEW_POLICY, "/v", `${PRODUCT}.exe`, "/t", "REG_SZ", "/d", `--remote-debugging-port=${APP_DEVTOOLS}`, "/f"]);
+  reg(["add", WEBVIEW_POLICY, "/v", APP_EXE_NAME, "/t", "REG_SZ", "/d", `--remote-debugging-port=${APP_DEVTOOLS}`, "/f"]);
   for (const [name, value] of [["HideFirstRunExperience", "1"], ["DefaultBrowserSettingEnabled", "0"], ["BrowserSignin", "0"]]) {
     reg(["add", EDGE_POLICY, "/v", name, "/t", "REG_DWORD", "/d", value, "/f"]);
   }
@@ -864,7 +866,7 @@ async function shortcutTray(agent) {
         if (rect.ok) icons.push({ window, id, rect });
       }
     }
-    const settings = (await agent.call("notifysettings")).filter((entry) => entry.executablePath.toLowerCase().includes(`${PRODUCT.toLowerCase()}.exe`));
+    const settings = (await agent.call("notifysettings")).filter((entry) => entry.executablePath.toLowerCase().endsWith(`\\${APP_EXE_NAME}`));
     step("tray icon lookup", { icons, notifyIconSettings: settings, appWindows: windows.map((window) => `${window.Hwnd} ${window.ClassName} ${JSON.stringify(window.Title)}`) });
     if (icons.length !== 1) {
       notes.push(`Shell_NotifyIconGetRect found ${icons.length} icons for the app windows`);
@@ -878,7 +880,7 @@ async function shortcutTray(agent) {
     // Taskbar would, then wait until UI Automation shows the icon itself as a button in the
     // taskbar's notification area (overflow icons are not in that tree), and click that button.
     const initialRect = icon.rect;
-    const promoted = await agent.call("promote", { match: `${PRODUCT}.exe` });
+    const promoted = await agent.call("promote", { match: `\\${APP_EXE_NAME}` });
     const visible = await waitFor("the app's icon visible in the notification area", async () => {
       const buttons = [].concat(await agent.call("trayicons", { match: PRODUCT }) ?? [])
         .filter((button) => !button.offscreen && button.right > button.left && button.bottom > button.top);
@@ -1088,7 +1090,7 @@ async function stop() {
   const pid = state.app?.pid;
   const alive = pid ? processAlive(pid) : false;
   if (pid) kill(pid);
-  for (const [key, value] of [[WEBVIEW_POLICY, `${PRODUCT}.exe`]]) spawnSync("reg", ["delete", key, "/v", value, "/f"]);
+  for (const [key, value] of [[WEBVIEW_POLICY, APP_EXE_NAME]]) spawnSync("reg", ["delete", key, "/v", value, "/f"]);
   const stderr = existsSync(join(LOGS, "app.stderr.txt")) ? readFileSync(join(LOGS, "app.stderr.txt"), "utf8").trim() : "";
   step("app stopped", { pid, aliveAtStop: alive, stderr });
   state.app = { ...state.app, aliveAtStop: alive, stderr };

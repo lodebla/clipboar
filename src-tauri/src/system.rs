@@ -575,9 +575,9 @@ mod tests {
         assert_eq!(RUN_VALUE_NAME, "ClipBoard Manager");
         assert_eq!(
             run_command(Path::new(
-                r"C:\Users\me\AppData\Local\Programs\ClipBoard Manager\ClipBoard Manager.exe"
+                r"C:\Users\me\AppData\Local\ClipBoard Manager\clipboar.exe"
             )),
-            r#""C:\Users\me\AppData\Local\Programs\ClipBoard Manager\ClipBoard Manager.exe""#
+            r#""C:\Users\me\AppData\Local\ClipBoard Manager\clipboar.exe""#
         );
     }
 

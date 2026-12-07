@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PRODUCT = "ClipBoard Manager";
+// `mainBinaryName` in src-tauri/tauri.windows.conf.json.
+const APP_BINARY = "clipboar.exe";
 const TARGET = "x86_64-pc-windows-msvc";
 const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
 const FIREFOX_GUID_PATTERN = /^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$/;
@@ -84,7 +86,7 @@ export function expectedInstallerPath({ root = ROOT, targetDir, version = packag
 export function packagedWindowsExecutables({ root = ROOT, targetDir, version = packageVersion(root) }) {
   const installer = expectedInstallerPath({ root, targetDir, version });
   const resourceRoot = join(root, "dist");
-  const appBinary = join(targetDir, TARGET, "release", `${PRODUCT}.exe`);
+  const appBinary = join(targetDir, TARGET, "release", APP_BINARY);
   const executables = [
     join(resourceRoot, "native-host", "clipboard-manager-host.exe"),
     join(resourceRoot, "win-helper", "clipboard-win-helper.exe"),
