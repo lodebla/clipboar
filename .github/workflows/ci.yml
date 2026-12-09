@@ -553,3 +553,96 @@ jobs:
           name: windows-standard-user-diagnostics
           path: ${{ runner.temp }}/first-start
           if-no-files-found: warn
+
+  # Memory and start time of the Electron app (0.11.2) and the Tauri app measured the same way on
+  # one runner (tests/windows/app-footprint.ps1, driver app-footprint-cdp.mjs): each app installed,
+  # measured and uninstalled with its leftovers deleted before the other is installed (they share
+  # %APPDATA%\ClipBoard Manager), in both orders, one runner per order. The summary phase fails only
+  # when a measurement could not be taken, never on a threshold.
+  windows-app-footprint:
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - order: electron-first
+            first: electron
+            second: tauri
+          - order: tauri-first
+            first: tauri
+            second: electron
+    env:
+      FOOTPRINT_APPS: ${{ matrix.first }},${{ matrix.second }}
+      FOOTPRINT_TAURI_INSTALLER_DIR: tauri-installer
+      FOOTPRINT_ELECTRON_INSTALLER_DIR: electron-installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner hardware and software
+        run: ./tests/windows/app-footprint.ps1 -Phase environment
+      - name: ${{ matrix.first }} install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase install -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} first start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase first-start -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase timed-starts -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} history import
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase seed -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} starts and idle memory with history
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase history-idle -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} Tooltip opens and process breakdown
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase tooltip -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} uninstall and clean-up
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase uninstall -App ${{ matrix.first }}
+      - name: ${{ matrix.second }} install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase install -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} first start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase first-start -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase timed-starts -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} history import
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase seed -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} starts and idle memory with history
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase history-idle -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} Tooltip opens and process breakdown
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase tooltip -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} uninstall and clean-up
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase uninstall -App ${{ matrix.second }}
+      - name: Comparison table
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-app-footprint-${{ matrix.order }}
+          path: ${{ runner.temp }}/app-footprint
+          if-no-files-found: warn
