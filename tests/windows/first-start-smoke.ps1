@@ -81,6 +81,8 @@ New-Item -ItemType Directory -Force -Path $Out, $Logs, $Shots | Out-Null
 $StateFile = Join-Path $Out 'state.json'
 $InstallerDir = if ($env:FIRST_START_INSTALLER_DIR) { $env:FIRST_START_INSTALLER_DIR } else { 'installer' }
 $ProductName = 'ClipBoard Manager'
+# `mainBinaryName` in src-tauri/tauri.windows.conf.json; the WebView2 policy value is keyed by it.
+$AppExeName = 'clipboar.exe'
 # Set from the account once the state is read (see main).
 $UserData = $null
 $StandardUser = $env:FIRST_START_STANDARD_USER
@@ -229,7 +231,7 @@ function Get-UninstallEntry {
 
 function Get-AppExe($State) {
   if (-not $State.installDir) { throw 'The app is not installed (no install directory in state)' }
-  return Join-Path $State.installDir "$ProductName.exe"
+  return Join-Path $State.installDir $AppExeName
 }
 
 function Get-AppPipes {
@@ -293,7 +295,7 @@ function Start-App($State, [string]$Name) {
 # a launch that handed off to another instance and exited, or a second instance, fails.
 function Assert-OwnsInstance($Launch, [string]$When) {
   if ($Launch.process.HasExited) { throw "$($When): the launched app (pid $($Launch.pid)) has exited with code $($Launch.process.ExitCode)" }
-  $others = @(Get-Process -Name $ProductName -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $Launch.pid })
+  $others = @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($AppExeName)) -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $Launch.pid })
   if ($others.Count) { throw "$($When): another app instance runs besides the launched pid $($Launch.pid): $(($others | ForEach-Object Id) -join ', ')" }
   if ((Get-AppPipes).Count -eq 0) { throw "$($When): the app pipe is not listed (launched pid $($Launch.pid) alive)" }
 }
@@ -355,7 +357,7 @@ function Get-RelatedProcesses($State) {
   $dir = if ($State.installDir) { $State.installDir.TrimEnd('\') + '\' } else { $null }
   @(Get-AllProcesses | Where-Object {
       ($dir -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) -or
-      $_.Name -in @("$ProductName.exe", 'clipboard-manager-host.exe') -or
+      $_.Name -in @($AppExeName, 'clipboard-manager-host.exe') -or
       ($_.Name -eq 'msedgewebview2.exe' -and "$($_.CommandLine)" -match [regex]::Escape($WebViewDataMarker))
     })
 }
@@ -437,7 +439,7 @@ function Get-LaunchTrees($Creations, $Launches) {
   $owner = @{}
   $descendants = [System.Collections.Generic.List[object]]::new()
   foreach ($launch in $Launches) {
-    $root = @($Creations | Where-Object { $_.pid -eq $launch.pid -and $_.image -like "*\$ProductName.exe" -and
+    $root = @($Creations | Where-Object { $_.pid -eq $launch.pid -and $_.image -like "*\$AppExeName" -and
         [math]::Abs($_.timeMs - [int64]$launch.startMs) -le 2000 }) | Select-Object -First 1
     if ($root) { $roots[$launch.name] = $root.key; $owner[$root.key] = $launch.name }
   }
@@ -1025,7 +1027,7 @@ function Invoke-Install($State) {
   $files = @(Get-ChildItem -LiteralPath $installDir -Recurse -File -Force)
   $size = [int64]0; foreach ($file in $files) { $size += $file.Length }
   Write-Table ($files | Select-Object @{ n = 'File'; e = { $_.FullName.Substring($installDir.Length + 1) } }, Length)
-  $exe = Join-Path $installDir "$ProductName.exe"
+  $exe = Join-Path $installDir $AppExeName
   if (-not (Test-Path $exe)) { Fail "App executable not found at $exe" }
   # An app started by the installer may appear a moment after the installer exits.
   $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -1045,7 +1047,7 @@ function Invoke-Install($State) {
   # Gate on creation events, not only on live processes: an app, host or shell started
   # during the install and gone before the poll above is in the Security log.
   $installPrefix = $installDir.TrimEnd('\') + '\'
-  $appImages = @("$ProductName.exe", 'clipboard-manager-host.exe' | ForEach-Object { $_.ToLowerInvariant() })
+  $appImages = @($AppExeName, 'clipboard-manager-host.exe' | ForEach-Object { $_.ToLowerInvariant() })
   $timer.Restart()
   do {
     Start-Sleep -Seconds 1
@@ -1084,7 +1086,7 @@ function Invoke-FirstStart($State) {
   # It is read when the WebView2 environment is created, so it is removed once the driver ends.
   $policyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
   New-Item -Path $policyKey -Force | Out-Null
-  Set-ItemProperty -Path $policyKey -Name "$ProductName.exe" -Value "--remote-debugging-port=$DevToolsPort"
+  Set-ItemProperty -Path $policyKey -Name $AppExeName -Value "--remote-debugging-port=$DevToolsPort"
   try {
     $launch = Start-App $State 'first-start'
     Write-Host "Started pid $($launch.pid) with the WebView2 DevTools policy (port $DevToolsPort)"
@@ -1093,7 +1095,7 @@ function Invoke-FirstStart($State) {
     $driverExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
   } finally {
-    Remove-ItemProperty -Path $policyKey -Name "$ProductName.exe" -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $policyKey -Name $AppExeName -ErrorAction SilentlyContinue
   }
   $report = Get-Content -Raw (Join-Path $Shots 'first-run-cdp.json') -ErrorAction SilentlyContinue | ConvertFrom-Json -AsHashtable
   $ready = ($driverExit -eq 0) -and $report -and $report.pipe -and $report.pipe.atEpochMs
@@ -1702,7 +1704,7 @@ function Invoke-AuditCheck($State) {
   # The uninstall clean-up (the installed app with --cleanup-owned-registration) starts nothing.
   # Classified in log order by ancestry first: a process started by a clean-up is its child even
   # when its own command line is a clean-up invocation too.
-  $appExe = if ($State.installDir) { Join-Path $State.installDir "$ProductName.exe" } else { '::none::' }
+  $appExe = if ($State.installDir) { Join-Path $State.installDir $AppExeName } else { '::none::' }
   $cleanupKeys = @{}
   $cleanups = [System.Collections.Generic.List[object]]::new()
   $cleanupChildren = [System.Collections.Generic.List[object]]::new()
@@ -1969,7 +1971,7 @@ function Invoke-Diagnostics($State) {
       Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, Message | Format-List | Out-String -Width 400 | Set-Content $file
   }
   $appErrors = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -ErrorAction SilentlyContinue |
-      Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting', '.NET Runtime') -or $_.Message -match 'ClipBoard Manager|msedgewebview2' })
+      Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting', '.NET Runtime') -or $_.Message -match "ClipBoard Manager|$([regex]::Escape($AppExeName))|msedgewebview2" })
   Write-Table ($appErrors | Select-Object TimeCreated, Id, ProviderName, @{ n = 'Message'; e = { ($_.Message -split "`n" | Select-Object -First 4) -join ' ' } })
   if ($Account.localAppData) {
     $crashpad = Join-Path $Account.localAppData "$WebViewDataMarker\EBWebView\Crashpad\reports"

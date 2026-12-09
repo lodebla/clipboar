@@ -127,7 +127,7 @@ describe("signed Windows release preflight", () => {
     }));
     writeFileSync(join(root, "dist", "native-host", "clipboard-manager-host.exe"), "native host");
     writeFileSync(join(root, "dist", "native-host", "extension-ids.json"), JSON.stringify(extensionIds));
-    writeFileSync(join(targetDir, "x86_64-pc-windows-msvc", "release", "ClipBoard Manager.exe"), "Tauri app");
+    writeFileSync(join(targetDir, "x86_64-pc-windows-msvc", "release", "clipboar.exe"), "Tauri app");
     writeFileSync(expectedInstallerPath({ root, targetDir, version }), "NSIS installer");
     const certificateFile = join(root, "release.pfx");
     writeFileSync(certificateFile, "test certificate fixture");
@@ -159,7 +159,7 @@ describe("signed Windows release preflight", () => {
     const fixture = releaseFixture();
     const expectedExecutables = [
       join(fixture.root, "dist", "native-host", "clipboard-manager-host.exe"),
-      join(fixture.targetDir, "x86_64-pc-windows-msvc", "release", "ClipBoard Manager.exe"),
+      join(fixture.targetDir, "x86_64-pc-windows-msvc", "release", "clipboar.exe"),
       expectedInstallerPath({
         root: fixture.root,
         targetDir: fixture.targetDir,

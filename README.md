@@ -123,7 +123,7 @@ npm ci
 | Run the desktop app in development | `npm run dev:desktop` | Tauri app with Vite UI at `http://127.0.0.1:9000` |
 | Extension UI with mocked browser APIs | `npm run dev` | `http://localhost:9000/` |
 
-The build wrappers use `native/target` by default; set `CARGO_TARGET_DIR` to change it. On Windows the app executable is `ClipBoard Manager.exe` (`mainBinaryName` in `src-tauri/tauri.conf.json`).
+The build wrappers use `native/target` by default; set `CARGO_TARGET_DIR` to change it. On Windows the app executable is `clipboar.exe` (`mainBinaryName` in `src-tauri/tauri.windows.conf.json`); the product name, install folder `%LOCALAPPDATA%\ClipBoard Manager`, shortcuts and the Run value `ClipBoard Manager` keep the `ClipBoard Manager` name. Releases up to 0.13.0 installed `ClipBoard Manager.exe`, the name the Electron app also uses; the installer stops and removes that old file on upgrade.
 
 `npm run build:desktop:windows` can produce an unsigned local bundle. A signed local release build must run on Windows with `WIN_CSC_FILE` pointing to a PFX and `WIN_CSC_KEY_PASSWORD` set; `npm run release:desktop:windows` also requires `CLIPBOARD_CHROME_EXTENSION_ID` and `CLIPBOARD_EDGE_EXTENSION_ID` and verifies the packaged signatures and installer hash. This command validates but does not publish.
 

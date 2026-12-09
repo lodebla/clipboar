@@ -116,7 +116,8 @@ const installDir = join(localAppData, PRODUCT);
 const legacyInstallDir = join(localAppData, "Programs", "clipboard-manager");
 const legacyExe = join(legacyInstallDir, `${PRODUCT}.exe`);
 const legacyUninstaller = join(legacyInstallDir, `Uninstall ${PRODUCT}.exe`);
-const exe = join(installDir, `${PRODUCT}.exe`);
+// `mainBinaryName` in src-tauri/tauri.windows.conf.json; Electron and Tauri up to 0.13.0 used `${PRODUCT}.exe`.
+const exe = join(installDir, "clipboar.exe");
 const hostExe = join(installDir, "resources", "native-host", "clipboard-manager-host.exe");
 const manifestsDir = join(localAppData, "ClipBoardManager", "native-host");
 const profileDir = join(appData, PRODUCT, "profile");
@@ -227,14 +228,17 @@ async function startApp(): Promise<void> {
   await sleep(2_000);
 }
 
+/** Stops the Tauri app and any app still named `${PRODUCT}.exe` (Electron, Tauri up to 0.13.0). */
 function stopApp(): void {
-  try {
-    execFileSync("taskkill", ["/IM", `${PRODUCT}.exe`, "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-  } catch {
-    // Not running.
+  for (const image of ["clipboar.exe", `${PRODUCT}.exe`]) {
+    try {
+      execFileSync("taskkill", ["/IM", image, "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    } catch {
+      // Not running.
+    }
   }
 }
 
