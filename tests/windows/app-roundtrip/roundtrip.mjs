@@ -1121,7 +1121,7 @@ function Values($path) {
   $values
 }
 $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-$notifier = try { "$([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifierWithId('${APP_ID}').Setting)" } catch { "error: $($_.Exception.Message)" }
+$notifier = try { "$([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${APP_ID}').Setting)" } catch { "error: $($_.Exception.Message)" }
 $quietHours = try {
   Add-Type -TypeDefinition @"
 using System;
