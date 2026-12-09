@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { HISTORY_QUERY_DEBOUNCE_MS } from "../../src/shared/history-query";
 import { launchDesktop, type DesktopApp } from "./desktop-app";
 import { seedProfile } from "./seed-profile";
-import { isOverlayVisible, openArmory, openTooltip, type TauriWindow } from "./windows";
+import { isOverlayVisible, leaveApp, openArmory, openTooltip, type TauriWindow } from "./windows";
 
 const TEXT_CLIPS = 10_000;
 const IMAGE_CLIPS = 500;
@@ -195,8 +195,11 @@ test("gates warm overlays, history queries, renderer memory, and long tasks at s
   for (let index = 0; index < SAMPLES; index += 1) {
     await tooltipPage.press("Escape");
     await expect.poll(() => isOverlayVisible(desktop!, "tooltip")).toBe(false);
+    // Windows: leave the app before the clock starts (openTooltip would do it inside the timing).
+    if (process.platform === "win32") await leaveApp(desktop);
     await prepareOpening(tooltipPage, "tooltip");
-    await openTooltip(desktop);
+    if (process.platform === "win32") await desktop.control.openTooltip();
+    else await openTooltip(desktop);
     tooltipOpens.push(await openingTime(tooltipPage));
   }
 
@@ -244,8 +247,10 @@ test("gates warm overlays, history queries, renderer memory, and long tasks at s
   for (let index = 0; index < SAMPLES; index += 1) {
     await armoryPage.press("Escape");
     await expect.poll(() => isOverlayVisible(desktop!, "armory")).toBe(false);
+    if (process.platform === "win32") await leaveApp(desktop);
     await prepareOpening(armoryPage, "armory");
-    await openArmory(desktop);
+    if (process.platform === "win32") await desktop.control.openArmory();
+    else await openArmory(desktop);
     armoryOpens.push(await openingTime(armoryPage));
   }
   const renderer = await tooltipPage.execute(async () => {

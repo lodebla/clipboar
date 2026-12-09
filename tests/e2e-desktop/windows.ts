@@ -470,24 +470,6 @@ export async function leaveApp(app: DesktopApp): Promise<void> {
   await delay(300);
 }
 
-/**
- * Windows only: brings the app window `label` to the foreground through the Win32 agent, as a
- * user's click would. In run 48406583349 the control channel's `focus` did not focus Settings
- * while an OLE drag was running. The window is matched by its native bounds.
- */
-export async function focusNatively(app: DesktopApp, label: WindowLabel): Promise<void> {
-  const agent = await win32Agent();
-  const { pid } = await app.control.runtimeStatus();
-  const { bounds } = await app.control.windowInfo(label);
-  if (!bounds) throw new Error(`${label} has no native bounds`);
-  const windows = await agent.windows(pid);
-  const window = windows.find((candidate) => candidate.Visible && candidate.Left === bounds.x && candidate.Top === bounds.y
-    && candidate.Width === bounds.width && candidate.Height === bounds.height);
-  if (!window) throw new Error(`No native window of ${label} at ${JSON.stringify(bounds)}: ${JSON.stringify(windows)}`);
-  const activation = await agent.activate(window.Hwnd);
-  if (!activation.Ok) throw new Error(`${label} did not take the foreground: ${JSON.stringify(activation)}`);
-}
-
 export async function openTooltip(app: DesktopApp): Promise<TauriWindow> {
   if (process.platform === "win32") await leaveApp(app);
   await app.control.openTooltip();
@@ -535,7 +517,11 @@ export async function captureTexts(app: DesktopApp, window: TauriWindow, texts: 
       await captured;
     } catch (error) {
       const agent = await win32Agent();
-      const seen = { clipboard: await agent.clipboard(), foreground: await agent.foreground(), runtime: await app.control.runtimeStatus() };
+      const stored = await window.execute(async (query: string) => (await globalThis.window.clipboardDesktop.queryHistory({
+        clientId: "capture-diagnostic", token: Date.now(), query, category: "all",
+        filters: { date: "all", pin: "all", source: "all", language: "", app: "", format: "" }, offset: 0, limit: 5,
+      })).items.map((item) => item.preview), text).catch((failure: unknown) => String(failure));
+      const seen = { stored, clipboard: await agent.clipboard(), foreground: await agent.foreground(), runtime: await app.control.runtimeStatus() };
       throw new Error(`${text} was not captured; ${JSON.stringify(seen)}`, { cause: error });
     }
   }
@@ -575,6 +561,12 @@ export async function nativeHover(window: TauriWindow, element: WebElement): Pro
     await delay(30);
     await agent.move(point.x, point.y);
     await delay(50);
+    // Run 48419876826: after a reopening from another app the real pointer left the file row
+    // unhovered (no actions shown); msedgedriver's pointer move then reaches the page's events.
+    if (!await window.execute((target) => (target as Element).matches(":hover"), element)) {
+      await element.moveTo();
+      await delay(50);
+    }
     return;
   }
   xdotool([
