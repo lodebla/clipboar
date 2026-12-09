@@ -481,7 +481,14 @@ async function tooltip() {
           break;
         }
       }
-      const entry = { index, keysMs, polls, pollMs: Math.round((Date.now() - t0) / polls), viewBefore, ...(shown ? { ms: shown.ms, window: `${shown.window.Hwnd} ${shown.window.ClassName} '${shown.window.Title}' ${shown.window.Width}x${shown.window.Height}`, rows: shown.view.rows, visibility: shown.view.visibility, focused: shown.view.focused } : { error: "not shown with rows within 10 s", last }) };
+      const pollMs = Math.round((Date.now() - t0) / polls);
+      // Keyboard focus may follow the show: the first poll whose Tooltip page has focus (2 s at most).
+      let focusedMs = shown?.view.focused ? shown.ms : null;
+      while (shown && focusedMs === null && Date.now() - t0 < shown.ms + 2_000) {
+        const view = await tooltipView().catch(() => null);
+        if (view?.focused) focusedMs = Date.now() - t0;
+      }
+      const entry = { index, keysMs, polls, pollMs, viewBefore, ...(shown ? { ms: shown.ms, focusedMs, window: `${shown.window.Hwnd} ${shown.window.ClassName} '${shown.window.Title}' ${shown.window.Width}x${shown.window.Height}`, rows: shown.view.rows, visibility: shown.view.visibility, focused: shown.view.focused } : { error: "not shown with rows within 10 s", last }) };
       report.opens.push(entry);
       step(`tooltip open ${index}`, entry);
       if (index === 1) await agent.screenshot(join(out, `${values.name}-open-1.png`));

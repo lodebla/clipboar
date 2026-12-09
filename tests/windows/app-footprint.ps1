@@ -228,7 +228,8 @@ function Get-VisibleWindows([int[]]$Pids) {
   if (-not ('ClipboarWin4.Native' -as [type])) { Add-Type -Path $WindowSource }
   foreach ($id in $Pids) {
     foreach ($window in @([ClipboarWin4.Native]::TopLevel($id))) {
-      if ($window.Visible -and $window.Width -gt 0 -and $window.Height -gt 0) { "$($window.ClassName) '$($window.Title)' $($window.Width)x$($window.Height) (pid $id)" }
+      # Tao's message windows and the single-instance window are "visible" at 16x16 but never on screen.
+      if ($window.Visible -and $window.Width -ge 64 -and $window.Height -ge 64) { "$($window.ClassName) '$($window.Title)' $($window.Width)x$($window.Height) (pid $id)" }
     }
   }
 }
@@ -574,7 +575,7 @@ function Invoke-Tooltip($State) {
   Write-Host "Pages not matched to a tree process: $(if ($untagged.Count) { $untagged -join '; ' } else { 'none' })"
   Close-Group
   $times = @($opens.opens | ForEach-Object { $_.ms })
-  Add-Summary @("- **$($info.label)** Tooltip (``$($opens.tooltipUrl)``), $TooltipOpens opens with Ctrl+Shift+V over Notepad: $($times -join ', ') ms (poll period about $(Get-Median @($opens.opens | ForEach-Object { [double]$_.pollMs })) ms, key-press call $(Get-Median @($opens.opens | ForEach-Object { [double]$_.keysMs })) ms).", '')
+  Add-Summary @("- **$($info.label)** Tooltip (``$($opens.tooltipUrl)``), $TooltipOpens opens with Ctrl+Shift+V over Notepad: shown with rows after $($times -join ', ') ms; keyboard focus after $((@($opens.opens | ForEach-Object { if ($null -eq $_.focusedMs) { 'never' } else { $_.focusedMs } })) -join ', ') ms (poll period about $(Get-Median @($opens.opens | ForEach-Object { [double]$_.pollMs })) ms, key-press call $(Get-Median @($opens.opens | ForEach-Object { [double]$_.keysMs })) ms).", '')
 }
 
 function Invoke-Uninstall($State) {
@@ -644,6 +645,18 @@ function Invoke-Summary($State) {
   $ms = { param($v) '{0:N0} ms' -f $v }
   $mib = { param($v) '{0:N1} MiB' -f ($v / 1MB) }
   $count = { param($v) '{0:N0}' -f $v }
+  # Keyboard focus that never came within 2 s is a measurement too: counted, never a gap.
+  $focus = {
+    param($Items)
+    $values = @($Items | ForEach-Object { $_.focusedMs })
+    $never = @($values | Where-Object { $null -eq $_ }).Count
+    $spread = Get-Spread $values $ms
+    if ($values.Count -and $never) {
+      $spread.text = "$(if ($spread.count) { "$($spread.text); " })$never of $($values.Count) not focused within 2 s"
+      if ($null -eq $spread.median) { $spread.median = [double]::NaN }
+    }
+    $spread
+  }
   $missing = [System.Collections.Generic.List[string]]::new()
   $rows = [ordered]@{}
   foreach ($name in $Order) {
@@ -668,8 +681,10 @@ function Invoke-Summary($State) {
       'Idle, history: private working set' = Get-Spread @($history | ForEach-Object { $_.memory.privateWorkingSetBytes }) $mib
       'Idle, history: working set' = Get-Spread @($history | ForEach-Object { $_.memory.workingSetBytes }) $mib
       'Idle, history: commit' = Get-Spread @($history | ForEach-Object { $_.memory.commitBytes }) $mib
-      'Tooltip, first open → rows shown' = @{ text = $(if ($opens.Count) { & $ms $opens[0].ms } else { 'n/a' }); median = $(if ($opens.Count) { $opens[0].ms }) }
-      "Tooltip, later opens → rows shown (n=$($TooltipOpens - 1))" = Get-Spread @($opens | Select-Object -Skip 1 | ForEach-Object { $_.ms }) $ms
+      'Tooltip, first open → window shown with rows' = @{ text = $(if ($opens.Count) { & $ms $opens[0].ms } else { 'n/a' }); median = $(if ($opens.Count) { $opens[0].ms }) }
+      'Tooltip, first open → keyboard focus' = & $focus @($opens | Select-Object -First 1)
+      "Tooltip, later opens → window shown with rows (n=$($TooltipOpens - 1))" = Get-Spread @($opens | Select-Object -Skip 1 | ForEach-Object { $_.ms }) $ms
+      "Tooltip, later opens → keyboard focus (n=$($TooltipOpens - 1))" = & $focus @($opens | Select-Object -Skip 1)
     }
     foreach ($metric in $cells.Keys) {
       if (-not $rows.Contains($metric)) { $rows[$metric] = [ordered]@{} }
@@ -684,19 +699,19 @@ function Invoke-Summary($State) {
   $header = '| Measure (min / **median** / max) | ' + (($present | ForEach-Object { $State.apps[$_].label }) -join ' | ') + $(if ($present.Count -eq 2) { ' | Tauri ÷ Electron (medians) |' } else { ' |' })
   $lines = @("### App footprint (WIN8): $($Order -join ' then ') on this runner", '',
     "Runner: $($State.environment.cpu), $($State.environment.memory) RAM, $($State.environment.os), image $($State.environment.image), disk $($State.environment.disk); WebView2 $($State.environment.webView2); Defender $($State.environment.defender).", '',
-    $header, ('| --- ' * ($present.Count + 1 + [int]($present.Count -eq 2))) + '|')
+    $header, (('| --- ' * ($present.Count + 1 + [int]($present.Count -eq 2))) + '|'))
   foreach ($metric in $rows.Keys) {
     $line = "| $metric | " + (($present | ForEach-Object { $rows[$metric][$_].text }) -join ' | ') + ' |'
     if ($present.Count -eq 2) {
       $electron = $rows[$metric]['electron'].median
       $tauri = $rows[$metric]['tauri'].median
-      $ratio = if ($electron -and $null -ne $tauri) { '{0:N2}' -f ([double]$tauri / [double]$electron) } else { 'n/a' }
+      $ratio = if ($electron -gt 0 -and $tauri -gt 0) { '{0:N2}' -f ([double]$tauri / [double]$electron) } else { 'n/a' }
       $line += " $ratio |"
     }
     $lines += $line
   }
   $lines += @('',
-    "Ready = first 20 ms poll of ``\\.\pipe\`` listing ``$PipePrefix*``, from the app process creation time; both apps create this sync pipe last, after the tray, the overlays and the global shortcuts. Cold = modified list flushed and standby list purged right before the start (not a reboot); warm = the next starts. Idle = the app tree $SettleSeconds s after ready, no window open, no DevTools; memory from the Process performance counters summed over the app process and all its descendants (WebView2 / Chromium children included): private working set = ``Working Set - Private``, working set = ``Working Set`` (shared pages counted once per process), commit = ``Private Bytes``. History = $HistoryTexts texts and $HistoryImages 1280×720 PNG images imported through the app's ``importHistory``. Tooltip = real Ctrl+Shift+V over Notepad (DevTools open) to the first poll showing a newly visible app window whose page holds Tooltip rows. Installed size excludes the WebView2 runtime the Tauri app uses ($(if ($State.environment.webView2RuntimeBytes) { "$(Format-MiB $State.environment.webView2RuntimeBytes) on this runner, shipped with Windows" } else { 'size unknown' })).", '')
+    "Ready = first 20 ms poll of ``\\.\pipe\`` listing ``$PipePrefix*``, from the app process creation time; both apps create this sync pipe last, after the tray, the overlays and the global shortcuts. Cold = modified list flushed and standby list purged right before the start (not a reboot); warm = the next starts. Idle = the app tree $SettleSeconds s after ready, no window open, no DevTools; memory from the Process performance counters summed over the app process and all its descendants (WebView2 / Chromium children included): private working set = ``Working Set - Private``, working set = ``Working Set`` (shared pages counted once per process), commit = ``Private Bytes``. History = $HistoryTexts texts and $HistoryImages 1280×720 PNG images imported through the app's ``importHistory``. Tooltip = real Ctrl+Shift+V over Notepad (DevTools open, history loaded) to the first poll (a few ms apart) showing a newly visible app window whose page holds Tooltip rows, then to the first poll where that page has keyboard focus; both apps keep the Tooltip page rendered while hidden, so this is the show latency, not a list render. Installed size excludes the WebView2 runtime the Tauri app uses ($(if ($State.environment.webView2RuntimeBytes) { "$(Format-MiB $State.environment.webView2RuntimeBytes) on this runner, shipped with Windows" } else { 'size unknown' })).", '')
   foreach ($name in $present) {
     $info = $State.apps[$name]
     if (-not ($info.tooltip -and $info.tooltip.memory)) { continue }
