@@ -1106,11 +1106,77 @@ $lines = @($toasts | ForEach-Object { @($_.Content.GetElementsByTagName('text') 
 }
 
 /**
+ * The runner's settings that decide whether a toast banner is drawn: the notifier's own verdict
+ * (`ToastNotifier.Setting`), the per-user and per-app registry switches, the policies, the quiet
+ * hours / Focus Assist profile (WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED: 0 off, 1 priority
+ * only, 2 alarms only) and the shell host that draws banners. Read only, for the record.
+ */
+function notificationSettings() {
+  const script = `$ErrorActionPreference = 'Continue'
+function Values($path) {
+  if (-not (Test-Path -LiteralPath $path)) { return 'absent' }
+  $item = Get-ItemProperty -LiteralPath $path
+  $values = [ordered]@{}
+  foreach ($name in $item.PSObject.Properties.Name) { if ($name -notlike 'PS*') { $values[$name] = "$($item.$name)" } }
+  $values
+}
+$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+$notifier = try { "$([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifierWithId('${APP_ID}').Setting)" } catch { "error: $($_.Exception.Message)" }
+$quietHours = try {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class RoundtripWnf {
+  [DllImport("ntdll.dll")] static extern int NtQueryWnfStateData(ref ulong name, IntPtr type, IntPtr scope, out uint stamp, byte[] buffer, ref uint size);
+  public static string Read(ulong name) {
+    var buffer = new byte[16]; uint size = 16, stamp;
+    int status = NtQueryWnfStateData(ref name, IntPtr.Zero, IntPtr.Zero, out stamp, buffer, ref size);
+    return status != 0 ? "status 0x" + status.ToString("x8") : (size >= 4 ? BitConverter.ToUInt32(buffer, 0).ToString() : "empty");
+  }
+}
+"@
+  [RoundtripWnf]::Read([uint64]0x0D83063EA3BF1C75)
+} catch { "error: $($_.Exception.Message)" }
+$settings = [ordered]@{
+  notifierSetting = $notifier
+  quietHoursProfile = $quietHours
+  pushNotifications = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  notificationSettings = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings'
+  appSettings = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\${APP_ID}'
+  userPolicy = Values 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  machinePolicy = Values 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  explorerPolicy = Values 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer'
+  shellHosts = @(Get-Process -Name ShellExperienceHost, ShellHost -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)#$($_.Id) session $($_.SessionId)" })
+}
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $settings -Depth 4 -Compress)))`;
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 60_000 });
+  if (result.status !== 0) return { error: spawnResult(result) };
+  try {
+    return JSON.parse(fromB64(result.stdout.trim()));
+  } catch (error) {
+    return { error: String(error), output: spawnResult(result) };
+  }
+}
+
+/** `after` without one occurrence of each entry of `before`: the toasts added in between. */
+function addedToasts(before, after) {
+  const remaining = [...before];
+  return after.filter((text) => {
+    const index = remaining.indexOf(text);
+    if (index === -1) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
+}
+
+/**
  * 1e: a paste whose target is gone. The Tooltip opens over a Notepad window that is then closed
  * (WM_CLOSE, window destroyed) before Enter: deterministic, the app's check of the captured
  * window (IsWindow and its process) fails whatever the timing. A second, empty Notepad is next
- * in Z-order, the window Windows activates when the Tooltip hides: a stray Ctrl+V would land
- * there. The app must leave the chosen clip on the clipboard, send nothing, and raise its toast.
+ * in Z-order, the window Windows activates when the Tooltip hides. The foreground is sampled
+ * from the hide until the refusal has settled and must be that Notepad throughout, so a Ctrl+V
+ * sent anywhere (SendInput goes to the foreground) would show in its text. The app must leave
+ * the chosen clip on the clipboard, send nothing, and raise a new toast with its sentence.
  */
 async function refusal(agent) {
   assertAppAlive();
@@ -1136,17 +1202,30 @@ async function refusal(agent) {
     if (foregroundAtEnter.Hwnd !== opened.overlay.Hwnd) throw new Error(`The Tooltip lost the foreground when the target closed: ${JSON.stringify(foregroundAtEnter)}`);
     const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`);
     const hidden = await waitOverlayHidden(agent);
+    // Foreground from the hide until past the paste delay (the app waits 250 ms before Ctrl+V).
+    const foregrounds = [];
+    const sampleUntil = Date.now() + 2_000;
+    while (Date.now() < sampleUntil) {
+      const window = await agent.foreground();
+      if (foregrounds.at(-1)?.Hwnd !== window.Hwnd) foregrounds.push({ Hwnd: window.Hwnd, Pid: window.Pid, ClassName: window.ClassName, Title: window.Title });
+      await sleep(50);
+    }
     const clipboard = await readClipboardUntil(agent, (value) => normalize(value.text) === textA);
-    const toast = await waitFor("the app's toast in the notification history", () => {
-      const toasts = toastHistory();
-      return toasts.length > toastsBefore.length && toasts.some((text) => text.includes(STALE_NOTICE)) ? toasts : null;
+    const toast = await waitFor("a new toast of the app with its sentence", () => {
+      const added = addedToasts(toastsBefore, toastHistory());
+      return added.some((text) => text.includes(STALE_NOTICE)) ? added : null;
     }, 10_000, 500).catch(() => null);
     await agent.screenshot("refusal-toast");
-    // Past the paste delay: a keystroke sent anyway would have reached the bystander by now.
+    const settings = notificationSettings();
     await sleep(1_500);
     await agent.screenshot("refusal-toast-later");
-    const bystanderText = (await agent.text(bystander.Hwnd)).text;
     const foregroundAfter = await agent.foreground();
+    if (foregrounds.at(-1)?.Hwnd !== foregroundAfter.Hwnd) foregrounds.push({ Hwnd: foregroundAfter.Hwnd, Pid: foregroundAfter.Pid, ClassName: foregroundAfter.ClassName, Title: foregroundAfter.Title });
+    // The refusal has settled and the toast was seen: the chosen clip must still be there.
+    const clipboardAfter = await readClipboardUntil(agent, (value) => normalize(value.text) === textA, 3_000);
+    const bystanderText = (await agent.text(bystander.Hwnd)).text;
+    // No foreground window (0x0, during the switch) receives no keystroke.
+    const strangers = foregrounds.filter((window) => window.Hwnd !== bystander.Hwnd && Number(window.Hwnd) !== 0);
     const ipc = await tooltipPage.network();
     const replies = ipc.filter((entry) => /paste/i.test(`${entry.url} ${entry.body}`)).map((entry) => entry.reply ?? "");
     // The command answers JSON text, which the IPC layer may encode once more as a JSON string.
@@ -1163,15 +1242,18 @@ async function refusal(agent) {
       "reply target-stale, copied, not injected": stale,
       "Tooltip hidden": hidden,
       "clip on the clipboard": Boolean(clipboard.value),
+      "clip still on the clipboard once settled": Boolean(clipboardAfter.value),
+      [`foreground only the bystander Notepad ${bystander.Hwnd}`]: strangers.length === 0,
       "bystander untouched": bystanderText === "",
-      "toast in the notification history": Boolean(toast),
+      "new toast with the app's sentence": Boolean(toast),
     };
-    step("paste into a closed target", { decoy, chosenRow: chosen.selected.text, hidden, clipboard: clipboard.value?.text ?? clipboard.reads, bystanderText, foregroundAfter, replies, toastsBefore, toastsAfter: toast ?? toastHistory(), checks });
+    step("paste into a closed target", { decoy, chosenRow: chosen.selected.text, hidden, clipboard: clipboard.value?.text ?? clipboard.reads, clipboardAfter: clipboardAfter.value?.text ?? clipboardAfter.reads, bystanderText, foregrounds, replies, toastsBefore, toastsAdded: toast, notificationSettings: settings, checks });
     const ok = Object.values(checks).every(Boolean);
     criterion("1e", ok ? "pass" : "fail",
       `Tooltip opened over Notepad ${target.Hwnd} (target label ${JSON.stringify(opened.view.targetLabel)}), Notepad closed (WM_CLOSE, window destroyed) before ↓×${chosen.index + 1} + Enter on the row of ${JSON.stringify(firstLine)} with decoy ${JSON.stringify(decoyText)} on the clipboard → `
       + `${Object.entries(checks).map(([name, passed]) => `${passed ? "" : "**not** "}${name}`).join("; ")}; app reply ${JSON.stringify(replies.join(" ").slice(0, 300))}; `
-      + `bystander Notepad text ${JSON.stringify(bystanderText)}; toasts of ${APP_ID} ${JSON.stringify(toast ?? toastHistory())} (before Enter ${toastsBefore.length})`);
+      + `foreground from the hide on ${JSON.stringify(foregrounds.map((window) => `${window.Hwnd} ${window.ClassName} "${window.Title}"`))}; bystander Notepad text ${JSON.stringify(bystanderText)}; clipboard once settled ${JSON.stringify(clipboardAfter.value?.text ?? clipboardAfter.reads)}; `
+      + `toasts of ${APP_ID} added after Enter ${JSON.stringify(toast ?? addedToasts(toastsBefore, toastHistory()))} (before Enter ${toastsBefore.length}); notification settings ${JSON.stringify(settings)}`);
     if (!ok) throw new Error("A paste into a closed target was not reported, or it reached another window");
   } finally {
     kill(bystander.Pid);
