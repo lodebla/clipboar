@@ -104,7 +104,7 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
   libayatana-appindicator3-dev librsvg2-dev patchelf
 ```
 
-The Windows app always targets `x86_64-pc-windows-msvc`; its standalone native host and helper resources target Windows GNU. On native Windows, install MSVC Build Tools and the Windows SDK, plus the GNU Rust target and MinGW-w64 for those sidecars. To cross-build the Windows app from Linux, install both Rust targets, `cargo-xwin`, LLVM (`clang-cl`, `lld-link`, `llvm-rc`, `llvm-lib`, `llvm-ar`), Ninja, and MinGW-w64 (`x86_64-w64-mingw32-gcc`). Keep cargo-xwin's default `clang-cl` driver: QuickJS's MSVC build uses C11 compiler switches that the Unix-style `clang` driver does not accept.
+The Windows app always targets `x86_64-pc-windows-msvc`; its standalone native host resource targets Windows GNU. On native Windows, install MSVC Build Tools and the Windows SDK, plus the GNU Rust target and MinGW-w64 for that sidecar. To cross-build the Windows app from Linux, install both Rust targets, `cargo-xwin`, LLVM (`clang-cl`, `lld-link`, `llvm-rc`, `llvm-lib`, `llvm-ar`), Ninja, and MinGW-w64 (`x86_64-w64-mingw32-gcc`). Keep cargo-xwin's default `clang-cl` driver: QuickJS's MSVC build uses C11 compiler switches that the Unix-style `clang` driver does not accept.
 
 ```bash
 git clone https://github.com/lodebla/clipboar.git
@@ -120,7 +120,6 @@ npm ci
 | Linux desktop `.deb` | `npm run build:desktop` | `native/target/release/bundle/deb/` |
 | Windows desktop NSIS installer | `npm run build:desktop:windows` | `<CARGO_TARGET_DIR>/x86_64-pc-windows-msvc/release/bundle/nsis/ClipBoard Manager_<version>_x64-setup.exe` |
 | Development native host | `npm run build:native-host` | `dist/native-host/clipboard-manager-host[.exe]` |
-| Windows native helper | `npm run build:win-helper` | `dist/win-helper/clipboard-win-helper.exe` |
 | Run the desktop app in development | `npm run dev:desktop` | Tauri app with Vite UI at `http://127.0.0.1:9000` |
 | Extension UI with mocked browser APIs | `npm run dev` | `http://localhost:9000/` |
 

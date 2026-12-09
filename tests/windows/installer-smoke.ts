@@ -117,7 +117,6 @@ const legacyInstallDir = join(localAppData, "Programs", "clipboard-manager");
 const legacyExe = join(legacyInstallDir, `${PRODUCT}.exe`);
 const legacyUninstaller = join(legacyInstallDir, `Uninstall ${PRODUCT}.exe`);
 const exe = join(installDir, `${PRODUCT}.exe`);
-const helperExe = join(installDir, "resources", "win-helper", "clipboard-win-helper.exe");
 const hostExe = join(installDir, "resources", "native-host", "clipboard-manager-host.exe");
 const manifestsDir = join(localAppData, "ClipBoardManager", "native-host");
 const profileDir = join(appData, PRODUCT, "profile");
@@ -358,7 +357,6 @@ async function main(): Promise<void> {
     scenario("clean install", [
       ["installed per user under %LOCALAPPDATA%", existsSync(exe)],
       ["bundled Rust host present", existsSync(hostExe)],
-      ["bundled Windows helper present", existsSync(helperExe)],
       ["host registered for at least one browser", manifests.length > 0],
       [
         "registered manifests exist and point at the bundled host",
@@ -466,7 +464,6 @@ async function main(): Promise<void> {
     scenario("uninstall", [
       ["binaries removed", !existsSync(exe)],
       ["bundled native host removed", !existsSync(hostExe)],
-      ["bundled Windows helper removed", !existsSync(helperExe)],
       [
         "host registrations removed",
         HOST_KEYS.every((key) => regValue(key) === null),

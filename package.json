@@ -36,7 +36,6 @@
     "typecheck": "tsc --noEmit -p .",
     "build:native-host": "node scripts/build-native-host.mjs",
     "build:native-host:windows": "node scripts/build-native-host.mjs --target win-x64",
-    "build:win-helper": "node scripts/build-win-helper.mjs",
     "prepare:ocr": "node scripts/prepare-ocr-assets.mjs",
     "install:native-host": "tsx scripts/install-native-host.ts",
     "lint": "eslint --ext .js,.mjs,.ts,.tsx ./",

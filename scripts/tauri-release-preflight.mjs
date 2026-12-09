@@ -87,7 +87,6 @@ export function packagedWindowsExecutables({ root = ROOT, targetDir, version = p
   const appBinary = join(targetDir, TARGET, "release", `${PRODUCT}.exe`);
   const executables = [
     join(resourceRoot, "native-host", "clipboard-manager-host.exe"),
-    join(resourceRoot, "win-helper", "clipboard-win-helper.exe"),
     appBinary,
     installer,
   ];

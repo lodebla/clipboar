@@ -355,7 +355,7 @@ function Get-RelatedProcesses($State) {
   $dir = if ($State.installDir) { $State.installDir.TrimEnd('\') + '\' } else { $null }
   @(Get-AllProcesses | Where-Object {
       ($dir -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) -or
-      $_.Name -in @("$ProductName.exe", 'clipboard-manager-host.exe', 'clipboard-win-helper.exe') -or
+      $_.Name -in @("$ProductName.exe", 'clipboard-manager-host.exe') -or
       ($_.Name -eq 'msedgewebview2.exe' -and "$($_.CommandLine)" -match [regex]::Escape($WebViewDataMarker))
     })
 }
@@ -1042,10 +1042,10 @@ function Invoke-Install($State) {
   Invoke-AuditCanary $State 'install: end'
   $endCanary = @($State.canaries)[-1]
   Test-RegistryUnchanged $State 'after-install' 'the installer writes no browser-host registration' $preInstall (Save-RegistrySnapshot $State 'after-install' -Quiet)
-  # Gate on creation events, not only on live processes: an app, host, helper or shell started
+  # Gate on creation events, not only on live processes: an app, host or shell started
   # during the install and gone before the poll above is in the Security log.
   $installPrefix = $installDir.TrimEnd('\') + '\'
-  $appImages = @("$ProductName.exe", 'clipboard-manager-host.exe', 'clipboard-win-helper.exe' | ForEach-Object { $_.ToLowerInvariant() })
+  $appImages = @("$ProductName.exe", 'clipboard-manager-host.exe' | ForEach-Object { $_.ToLowerInvariant() })
   $timer.Restart()
   do {
     Start-Sleep -Seconds 1

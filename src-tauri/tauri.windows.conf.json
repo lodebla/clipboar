@@ -3,8 +3,7 @@
   "bundle": {
     "targets": ["nsis"],
     "resources": {
-      "../dist/native-host/*": "native-host/",
-      "../dist/win-helper/clipboard-win-helper.exe": "win-helper/clipboard-win-helper.exe"
+      "../dist/native-host/*": "native-host/"
     },
     "windows": {
       "webviewInstallMode": {
