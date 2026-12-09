@@ -113,7 +113,7 @@ impl PasteService {
         };
         let result = self.runtime.paste_foreground(&item.id).await;
         // A quick paste has no panel of its own; it pastes on behalf of the Tooltip.
-        self.notices.report(OverlaySource::Tooltip, &result);
+        drop(self.notices.report(OverlaySource::Tooltip, &result));
         Ok(Some(result))
     }
 

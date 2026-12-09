@@ -69,7 +69,7 @@ impl PasteController for RecordingPasteController {
     async fn paste(&self, request: PasteExecuteRequest) -> ControllerResult<PasteResult> {
         let source = overlay_source(&request.source)?;
         let result = self.runtime.paste(&request.item_id, source).await;
-        self.notices.report(source, &result);
+        drop(self.notices.report(source, &result));
         Ok(self.record("paste", &request.source, result))
     }
 
@@ -96,7 +96,7 @@ impl PasteController for RecordingPasteController {
             .runtime
             .paste_items(&request.item_ids, source, separator)
             .await;
-        self.notices.report(source, &result);
+        drop(self.notices.report(source, &result));
         Ok(self.record("paste", &request.source, result))
     }
 }

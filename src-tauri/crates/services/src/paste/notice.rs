@@ -7,6 +7,7 @@ use desktop_contracts::PasteResult;
 use desktop_platform::paste::{OverlaySource, OverlayUi};
 use serde_json::json;
 use std::sync::Arc;
+use tokio::task::JoinHandle;
 
 /// The sentence for `result`, worded as the Tooltip words it; `None` for a paste that went
 /// through and for `paste.busy` (the paste already running reports its own outcome).
@@ -28,6 +29,15 @@ pub fn paste_notice(result: &PasteResult) -> Option<&'static str> {
         ("target-stale", false) => "Nessuna destinazione per incollare.",
         ("permission-denied", true) => {
             "Incolla non consentito: la clip è negli appunti, incolla con Ctrl+V."
+        }
+        // Writing or reading the clipboard failed: another program holds it open.
+        ("permission-denied", false)
+            if matches!(
+                diagnostic,
+                Some("clipboard.stage-failed" | "clipboard.snapshot-failed")
+            ) =>
+        {
+            "Appunti in uso da un'altra app: riprova."
         }
         ("permission-denied", false) => "Clip non disponibile: sblocca il profilo e riprova.",
         (_, true) => "Incolla automatico non disponibile: la clip è negli appunti.",
@@ -52,28 +62,32 @@ impl PasteNotices {
     }
 
     /// Notifies the user of `result` unless it needs no message or `source`, the panel the
-    /// paste came from, is on screen and shows the message itself.
-    pub fn report(&self, source: OverlaySource, result: &PasteResult) {
-        let Some(message) = paste_notice(result) else {
-            return;
-        };
+    /// paste came from, is on screen and shows the message itself. The notification is a
+    /// blocking system call, so it runs on the blocking pool, off the paste reply: the handle
+    /// (`None` when nothing is shown) may be dropped, and the outcome is a diagnostic.
+    pub fn report(&self, source: OverlaySource, result: &PasteResult) -> Option<JoinHandle<()>> {
+        let message = paste_notice(result)?;
         if self.overlays.is_visible(source) {
-            return;
+            return None;
         }
-        let shown = self.shell.notify(message);
         // Diagnostics keep allow-listed keys only: `ok` says whether the user got the message.
         let mut event = json!({
             "code": "PASTE_NOTICE",
             "surface": source.as_str(),
             "status": result.status,
-            "ok": shown.is_ok(),
         });
         if let Some(diagnostic) = &result.diagnostic_code {
             event["diagnosticCode"] = json!(diagnostic);
         }
-        if let Err(error) = &shown {
-            event["lastErrorCode"] = json!(error.code);
-        }
-        self.hub.record(event);
+        let shell = Arc::clone(&self.shell);
+        let hub = Arc::clone(&self.hub);
+        Some(tokio::task::spawn_blocking(move || {
+            let shown = shell.notify(message);
+            event["ok"] = json!(shown.is_ok());
+            if let Err(error) = &shown {
+                event["lastErrorCode"] = json!(error.code);
+            }
+            hub.record(event);
+        }))
     }
 }
