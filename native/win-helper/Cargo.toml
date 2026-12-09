@@ -7,10 +7,6 @@ edition = "2021"
 name = "clipboard_win_helper"
 path = "src/lib.rs"
 
-[[bin]]
-name = "clipboard-win-helper"
-path = "src/main.rs"
-
 [dependencies]
 base64 = "0.22"
 native-dpapi = { path = "../dpapi" }

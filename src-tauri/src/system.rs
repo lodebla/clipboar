@@ -9,11 +9,12 @@
 //!   in its normalized form by [`crate::effects::open_url`]; nothing goes through a shell.
 //! * `set_launch_at_login`: a `HKCU\...\Run` value on packaged Windows builds, a no-op elsewhere.
 //! * `on_app_focus`: the application-wide focus signal the window factory feeds.
+//! * `notify`: a system notification ([`crate::effects::show_notification`]).
 //! * `quit`: `AppHandle::exit(0)`; the integrator owns the orderly shutdown behind it.
 //!
 //! [`ShellParts`] builds all four shell adapters over one app, sharing the window registry and
 //! the focus signal.
-use crate::effects::{EffectError, open_url};
+use crate::effects::{EffectError, open_url, show_notification};
 use crate::registry::WindowRegistry;
 use crate::shortcuts::TauriShortcutPort;
 use crate::tray::TauriTrayFactory;
@@ -253,6 +254,19 @@ impl<R: Runtime> SystemShell for TauriSystemShell<R> {
 
     fn on_app_focus(&self, listener: Callback) {
         self.focus.subscribe(listener);
+    }
+
+    /// A toast under the bundle identifier, the AppUserModelID the installer puts on the Start
+    /// menu shortcut. Other platforms have no implementation: the error says so.
+    fn notify(&self, message: &str) -> DesktopResult<()> {
+        show_notification(&self.app.config().identifier, message).map_err(|error| {
+            let code = match error {
+                EffectError::Unsupported => "NOTIFICATION_UNSUPPORTED",
+                EffectError::Invalid | EffectError::Failed => "NOTIFICATION_FAILED",
+            };
+            eprintln!("{code}");
+            DesktopError::new(code, "The notification could not be shown.")
+        })
     }
 
     /// Asks the app to exit. Tauri answers with `RunEvent::ExitRequested { code: Some(0) }`; the

@@ -19,6 +19,8 @@
  *   shortcut-tray  1d: global shortcuts as real key input; tray icon present, its menu works
  *   image          1c: an image copied by another program is pasted into an Edge field and
  *                  read back pixel for pixel
+ *   refusal        1e: the Tooltip's target is closed before Enter; the clip stays on the
+ *                  clipboard, nothing reaches another window, and Windows holds the app's toast
  *   stop           stops the app and removes the policies
  *   summary        criteria table; fails unless every criterion passed
  *
@@ -33,7 +35,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const phase = process.argv[2];
-const PHASES = ["probe", "install", "start", "copy", "paste", "shortcut-tray", "image", "stop", "summary"];
+const PHASES = ["probe", "install", "start", "copy", "paste", "shortcut-tray", "image", "refusal", "stop", "summary"];
 if (!PHASES.includes(phase)) throw new Error(`Usage: roundtrip.mjs <${PHASES.join("|")}>`);
 if (!["summary"].includes(phase) && (process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNER_ENVIRONMENT !== "github-hosted")) {
   console.log(`::error::Refusing to run phase '${phase}' outside a GitHub-hosted runner: it installs the app, sets machine-wide policies and sends input to the desktop.`);
@@ -1085,6 +1087,182 @@ async function startEdgeOrReuse(agent) {
   return { window: existing, page: await Page.find(EDGE_DEVTOOLS, "edge-target.html") };
 }
 
+/** AppUserModelID of the installed app's shortcut, under which the app raises its toasts. */
+const APP_ID = JSON.parse(readFileSync(join(HERE, "..", "..", "..", "src-tauri", "tauri.conf.json"), "utf8")).identifier;
+/** The sentence the app shows for a paste whose target is gone (`target-stale`, copied). */
+const STALE_NOTICE = "La destinazione non è più disponibile: la clip è negli appunti, incolla con Ctrl+V.";
+
+/**
+ * The app's toasts Windows keeps in the notification centre, as their text lines. Windows
+ * PowerShell, not pwsh: only it projects WinRT types. Text crosses the pipe as base64 UTF-8.
+ */
+function toastHistory() {
+  const script = `$ErrorActionPreference = 'Stop'
+$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+$toasts = @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('${APP_ID}'))
+$lines = @($toasts | ForEach-Object { @($_.Content.GetElementsByTagName('text') | ForEach-Object { $_.InnerText }) -join ' | ' })
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @($lines) -Compress)))`;
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 60_000 });
+  if (result.status !== 0) throw new Error(`Toast history read failed: ${JSON.stringify(spawnResult(result))}`);
+  return [].concat(JSON.parse(fromB64(result.stdout.trim())) ?? []);
+}
+
+/**
+ * The runner's settings that decide whether a toast banner is drawn: the notifier's own verdict
+ * (`ToastNotifier.Setting`), the per-user and per-app registry switches, the policies, the quiet
+ * hours / Focus Assist profile (WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED: 0 off, 1 priority
+ * only, 2 alarms only) and the shell host that draws banners. Read only, for the record.
+ */
+function notificationSettings() {
+  const script = `$ErrorActionPreference = 'Continue'
+function Values($path) {
+  if (-not (Test-Path -LiteralPath $path)) { return 'absent' }
+  $item = Get-ItemProperty -LiteralPath $path
+  $values = [ordered]@{}
+  foreach ($name in $item.PSObject.Properties.Name) { if ($name -notlike 'PS*') { $values[$name] = "$($item.$name)" } }
+  $values
+}
+$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+$notifier = try { "$([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${APP_ID}').Setting)" } catch { "error: $($_.Exception.Message)" }
+$quietHours = try {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class RoundtripWnf {
+  [DllImport("ntdll.dll")] static extern int NtQueryWnfStateData(ref ulong name, IntPtr type, IntPtr scope, out uint stamp, byte[] buffer, ref uint size);
+  public static string Read(ulong name) {
+    var buffer = new byte[16]; uint size = 16, stamp;
+    int status = NtQueryWnfStateData(ref name, IntPtr.Zero, IntPtr.Zero, out stamp, buffer, ref size);
+    return status != 0 ? "status 0x" + status.ToString("x8") : (size >= 4 ? BitConverter.ToUInt32(buffer, 0).ToString() : "empty");
+  }
+}
+"@
+  [RoundtripWnf]::Read([uint64]0x0D83063EA3BF1C75)
+} catch { "error: $($_.Exception.Message)" }
+$settings = [ordered]@{
+  notifierSetting = $notifier
+  quietHoursProfile = $quietHours
+  pushNotifications = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  notificationSettings = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings'
+  appSettings = Values 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\${APP_ID}'
+  userPolicy = Values 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  machinePolicy = Values 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'
+  explorerPolicy = Values 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer'
+  shellHosts = @(Get-Process -Name ShellExperienceHost, ShellHost -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)#$($_.Id) session $($_.SessionId)" })
+}
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $settings -Depth 4 -Compress)))`;
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 60_000 });
+  if (result.status !== 0) return { error: spawnResult(result) };
+  try {
+    return JSON.parse(fromB64(result.stdout.trim()));
+  } catch (error) {
+    return { error: String(error), output: spawnResult(result) };
+  }
+}
+
+/** `after` without one occurrence of each entry of `before`: the toasts added in between. */
+function addedToasts(before, after) {
+  const remaining = [...before];
+  return after.filter((text) => {
+    const index = remaining.indexOf(text);
+    if (index === -1) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
+}
+
+/**
+ * 1e: a paste whose target is gone. The Tooltip opens over a Notepad window that is then closed
+ * (WM_CLOSE, window destroyed) before Enter: deterministic, the app's check of the captured
+ * window (IsWindow and its process) fails whatever the timing. A second, empty Notepad is next
+ * in Z-order, the window Windows activates when the Tooltip hides. The foreground is sampled
+ * from the hide until the refusal has settled and must be that Notepad throughout, so a Ctrl+V
+ * sent anywhere (SendInput goes to the foreground) would show in its text. The app must leave
+ * the chosen clip on the clipboard, send nothing, and raise a new toast with its sentence.
+ */
+async function refusal(agent) {
+  assertAppAlive();
+  const { textA, marker } = state.texts ?? {};
+  if (!textA) throw new Error("The copy phase did not run: no texts in state");
+  const firstLine = textA.split("\n")[0];
+  const decoyText = `DECOY-${marker} for the closed target`;
+  const tooltipPage = await Page.find(APP_DEVTOOLS, "tooltip.html");
+  const bystander = await startNotepad(agent, `bystander-${marker}`, "");
+  try {
+    const target = await startNotepad(agent, `closed-${marker}`, "");
+    await tooltipPage.watchNetwork();
+    const decoy = await putDecoyText(agent, tooltipPage, decoyText);
+    const toastsBefore = toastHistory();
+    await activate(agent, bystander, "Notepad (bystander)");
+    const opened = await openTooltip(agent, tooltipPage, target, "Notepad (to be closed)");
+    tooltipPage.capture.length = 0;
+    await agent.close_(target.Hwnd);
+    const closed = await waitFor("the target window destroyed", async () => !(await agent.windows(0)).some((window) => window.Hwnd === target.Hwnd), 10_000).catch(() => false);
+    const foregroundAtEnter = await agent.foreground();
+    step("target closed under the open Tooltip", { target, closed, foregroundAtEnter, tooltip: opened.overlay, toastsBefore });
+    if (!closed) throw new Error(`The target Notepad ${target.Hwnd} did not close`);
+    if (foregroundAtEnter.Hwnd !== opened.overlay.Hwnd) throw new Error(`The Tooltip lost the foreground when the target closed: ${JSON.stringify(foregroundAtEnter)}`);
+    const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`);
+    const hidden = await waitOverlayHidden(agent);
+    // Foreground from the hide until past the paste delay (the app waits 250 ms before Ctrl+V).
+    const foregrounds = [];
+    const sampleUntil = Date.now() + 2_000;
+    while (Date.now() < sampleUntil) {
+      const window = await agent.foreground();
+      if (foregrounds.at(-1)?.Hwnd !== window.Hwnd) foregrounds.push({ Hwnd: window.Hwnd, Pid: window.Pid, ClassName: window.ClassName, Title: window.Title });
+      await sleep(50);
+    }
+    const clipboard = await readClipboardUntil(agent, (value) => normalize(value.text) === textA);
+    const toast = await waitFor("a new toast of the app with its sentence", () => {
+      const added = addedToasts(toastsBefore, toastHistory());
+      return added.some((text) => text.includes(STALE_NOTICE)) ? added : null;
+    }, 10_000, 500).catch(() => null);
+    await agent.screenshot("refusal-toast");
+    const settings = notificationSettings();
+    await sleep(1_500);
+    await agent.screenshot("refusal-toast-later");
+    const foregroundAfter = await agent.foreground();
+    if (foregrounds.at(-1)?.Hwnd !== foregroundAfter.Hwnd) foregrounds.push({ Hwnd: foregroundAfter.Hwnd, Pid: foregroundAfter.Pid, ClassName: foregroundAfter.ClassName, Title: foregroundAfter.Title });
+    // The refusal has settled and the toast was seen: the chosen clip must still be there.
+    const clipboardAfter = await readClipboardUntil(agent, (value) => normalize(value.text) === textA, 3_000);
+    const bystanderText = (await agent.text(bystander.Hwnd)).text;
+    // No foreground window (0x0, during the switch) receives no keystroke.
+    const strangers = foregrounds.filter((window) => window.Hwnd !== bystander.Hwnd && Number(window.Hwnd) !== 0);
+    const ipc = await tooltipPage.network();
+    const replies = ipc.filter((entry) => /paste/i.test(`${entry.url} ${entry.body}`)).map((entry) => entry.reply ?? "");
+    // The command answers JSON text, which the IPC layer may encode once more as a JSON string.
+    const parseReply = (text) => {
+      try {
+        const value = JSON.parse(text);
+        return typeof value === "string" ? JSON.parse(value) : value;
+      } catch {
+        return null;
+      }
+    };
+    const stale = replies.map(parseReply).some((reply) => reply?.status === "target-stale" && reply.copied === true && reply.injected === false);
+    const checks = {
+      "reply target-stale, copied, not injected": stale,
+      "Tooltip hidden": hidden,
+      "clip on the clipboard": Boolean(clipboard.value),
+      "clip still on the clipboard once settled": Boolean(clipboardAfter.value),
+      [`foreground only the bystander Notepad ${bystander.Hwnd}`]: strangers.length === 0,
+      "bystander untouched": bystanderText === "",
+      "new toast with the app's sentence": Boolean(toast),
+    };
+    step("paste into a closed target", { decoy, chosenRow: chosen.selected.text, hidden, clipboard: clipboard.value?.text ?? clipboard.reads, clipboardAfter: clipboardAfter.value?.text ?? clipboardAfter.reads, bystanderText, foregrounds, replies, toastsBefore, toastsAdded: toast, notificationSettings: settings, checks });
+    const ok = Object.values(checks).every(Boolean);
+    criterion("1e", ok ? "pass" : "fail",
+      `Tooltip opened over Notepad ${target.Hwnd} (target label ${JSON.stringify(opened.view.targetLabel)}), Notepad closed (WM_CLOSE, window destroyed) before ↓×${chosen.index + 1} + Enter on the row of ${JSON.stringify(firstLine)} with decoy ${JSON.stringify(decoyText)} on the clipboard → `
+      + `${Object.entries(checks).map(([name, passed]) => `${passed ? "" : "**not** "}${name}`).join("; ")}; app reply ${JSON.stringify(replies.join(" ").slice(0, 300))}; `
+      + `foreground from the hide on ${JSON.stringify(foregrounds.map((window) => `${window.Hwnd} ${window.ClassName} "${window.Title}"`))}; bystander Notepad text ${JSON.stringify(bystanderText)}; clipboard once settled ${JSON.stringify(clipboardAfter.value?.text ?? clipboardAfter.reads)}; `
+      + `toasts of ${APP_ID} added after Enter ${JSON.stringify(toast ?? addedToasts(toastsBefore, toastHistory()))} (before Enter ${toastsBefore.length}); notification settings ${JSON.stringify(settings)}`);
+    if (!ok) throw new Error("A paste into a closed target was not reported, or it reached another window");
+  } finally {
+    kill(bystander.Pid);
+    tooltipPage.close();
+  }
+}
+
 async function stop() {
   if (state.edge?.pid) kill(state.edge.pid);
   const pid = state.app?.pid;
@@ -1104,6 +1282,7 @@ function report() {
     ["1c", "Image copied by another program, chosen, pasted into Edge, pixels identical"],
     ["1d-shortcut", "Global shortcuts as real key input"],
     ["1d-tray", "Tray icon present, its menu opens the Tooltip"],
+    ["1e", "Paste into a target closed before Enter: clip on the clipboard, nothing sent, Windows toast"],
   ];
   const lines = ["#### Criteria (installed app)", "", "| Criterion | Check | Verdict | Evidence |", "| --- | --- | --- | --- |"];
   let failed = 0;
@@ -1120,7 +1299,7 @@ function report() {
 
 let agent;
 try {
-  if (["probe", "start", "copy", "paste", "shortcut-tray", "image"].includes(phase)) agent = await Agent.start();
+  if (["probe", "start", "copy", "paste", "shortcut-tray", "image", "refusal"].includes(phase)) agent = await Agent.start();
   switch (phase) {
     case "probe": await probe(agent); break;
     case "install": install(); break;
@@ -1129,6 +1308,7 @@ try {
     case "paste": await paste(agent); break;
     case "shortcut-tray": await shortcutTray(agent); break;
     case "image": await image(agent); break;
+    case "refusal": await refusal(agent); break;
     case "stop": await stop(); break;
     case "summary": report(); break;
   }

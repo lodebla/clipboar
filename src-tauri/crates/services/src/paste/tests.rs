@@ -1,10 +1,10 @@
 //! Ports `tests/unit/shared/quick-paste.test.ts` and covers the paste glue: the diagnostics
-//! recording controller, quick paste and the direct-paste probe.
+//! recording controller, quick paste, the direct-paste probe and the notice of a failed paste.
 use super::*;
 use crate::controllers::PasteController;
 use crate::deps::DirectPasteProbe;
 use crate::testing::{Harness, diagnostic_events, settle};
-use desktop_contracts::{CopyItemsRequest, PasteExecuteRequest, QuickSlot};
+use desktop_contracts::{CopyItemsRequest, PasteExecuteRequest, PasteResult, QuickSlot};
 
 fn history() -> Vec<QuickPasteCandidate> {
     [("pinned", 1.0), ("newest", 3.0), ("second", 2.0)]
@@ -203,4 +203,133 @@ async fn paste_settings_come_from_the_surface_settings() {
     assert_eq!(settings.delay_ms, 250);
     assert!(!settings.auto_paste);
     assert!(!settings.retain_armory_item);
+}
+
+fn paste_request(item_id: &str, source: &str) -> PasteExecuteRequest {
+    PasteExecuteRequest {
+        item_id: item_id.into(),
+        source: source.into(),
+    }
+}
+
+/// The `PASTE_NOTICE` diagnostic, recorded once the notification raised off the paste reply
+/// has run on the blocking pool; `None` if none appears within `attempts` short real waits.
+async fn notice_event(harness: &Harness, attempts: u32) -> Option<serde_json::Value> {
+    for _ in 0..attempts {
+        let events = diagnostic_events(&harness.hub).await;
+        if let Some(event) = events.into_iter().find(|event| event["code"] == "PASTE_NOTICE") {
+            return Some(event);
+        }
+        tokio::task::yield_now().await;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    None
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_target_closed_before_the_paste_is_notified_with_the_clip_left_on_the_clipboard() {
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness.history.add_text("clip", "stale text", 10.0);
+    harness.overlays.open(desktop_platform::paste::OverlaySource::Tooltip).await;
+    harness.adapter.set_valid(false);
+
+    let result = harness.paste.controller().paste(paste_request("clip", "tooltip")).await.unwrap();
+
+    assert_eq!(result.status, "target-stale");
+    assert!(result.copied && !result.injected);
+    assert_eq!(harness.clipboard.written_contents(), vec!["stale text".to_owned()]);
+    assert!(harness.adapter.injections().is_empty());
+    let notice = notice_event(&harness, 1_000).await.expect("a notice diagnostic");
+    assert_eq!(
+        harness.shell.notices(),
+        vec!["La destinazione non è più disponibile: la clip è negli appunti, incolla con Ctrl+V.".to_owned()]
+    );
+    assert_eq!(notice["surface"].as_str(), Some("tooltip"));
+    assert_eq!(notice["ok"].as_bool(), Some(true));
+    assert_eq!(notice["diagnosticCode"].as_str(), Some("target.stale"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_reactivation_from_quick_armory_is_notified() {
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness.history.add_text("clip", "armory text", 10.0);
+    harness.overlays.open(desktop_platform::paste::OverlaySource::QuickArmory).await;
+    harness.adapter.set_reactivation_succeeds(false);
+
+    let result = harness.paste.controller().paste(paste_request("clip", "quick-armory")).await.unwrap();
+
+    assert_eq!(result.status, "permission-denied");
+    assert_eq!(result.diagnostic_code.as_deref(), Some("target.reactivation-failed"));
+    assert!(harness.adapter.injections().is_empty());
+    assert!(notice_event(&harness, 1_000).await.is_some());
+    assert_eq!(
+        harness.shell.notices(),
+        vec!["Incolla non consentito: la clip è negli appunti, incolla con Ctrl+V.".to_owned()]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_successful_paste_is_not_notified() {
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness.history.add_text("clip", "text", 10.0);
+    harness.overlays.open(desktop_platform::paste::OverlaySource::Tooltip).await;
+
+    let pasted = harness.paste.controller().paste(paste_request("clip", "tooltip")).await.unwrap();
+
+    assert_eq!(pasted.status, "confirmed");
+    assert!(notice_event(&harness, 25).await.is_none());
+    assert!(harness.shell.notices().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refusal_the_open_tooltip_shows_itself_is_not_notified() {
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness.history.add_text("clip", "text", 10.0);
+    harness.history.set_locked(true);
+    harness.overlays.open(desktop_platform::paste::OverlaySource::Tooltip).await;
+
+    // Refused before the Tooltip hides: the Tooltip, still on screen, shows the message.
+    let locked = harness.paste.controller().paste(paste_request("clip", "tooltip")).await.unwrap();
+
+    assert_eq!(locked.status, "permission-denied");
+    assert!(notice_event(&harness, 25).await.is_none());
+    assert!(harness.shell.notices().is_empty());
+}
+
+#[test]
+fn only_a_paste_that_did_not_go_through_has_a_notice() {
+    let outcome = |status: &str, copied: bool, diagnostic: Option<&str>| PasteResult {
+        status: status.into(),
+        copied,
+        injected: matches!(status, "confirmed" | "injected-unverified"),
+        adapter: "window-keystroke".into(),
+        diagnostic_code: diagnostic.map(str::to_owned),
+    };
+    assert_eq!(paste_notice(&outcome("confirmed", true, None)), None);
+    assert_eq!(paste_notice(&outcome("injected-unverified", true, None)), None);
+    assert_eq!(paste_notice(&outcome("unsupported", false, Some("paste.busy"))), None);
+    assert_eq!(
+        paste_notice(&outcome("copied-only", true, Some("paste.injection-failed"))),
+        Some("Copiato negli appunti: premi Ctrl+V nella destinazione.")
+    );
+    assert_eq!(
+        paste_notice(&outcome("permission-denied", false, Some("payload.unavailable"))),
+        Some("Clip non disponibile: sblocca il profilo e riprova.")
+    );
+    assert_eq!(
+        paste_notice(&outcome("permission-denied", false, Some("clipboard.stage-failed"))),
+        Some("Appunti in uso da un'altra app: riprova.")
+    );
+    assert_eq!(
+        paste_notice(&outcome("permission-denied", false, Some("clipboard.snapshot-failed"))),
+        Some("Appunti in uso da un'altra app: riprova.")
+    );
+    assert_eq!(
+        paste_notice(&outcome("unsupported", false, Some("payload.missing"))),
+        Some("Impossibile incollare questa clip.")
+    );
 }

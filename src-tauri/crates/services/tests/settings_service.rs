@@ -56,6 +56,9 @@ impl SystemShell for FakeShell {
         self.supported
     }
     fn on_app_focus(&self, _listener: Callback) {}
+    fn notify(&self, _message: &str) -> DesktopResult<()> {
+        Ok(())
+    }
     fn quit(&self) {}
 }
 

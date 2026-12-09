@@ -1,16 +1,19 @@
 //! The paste component (port of `ensurePasteController` and the quick-paste handlers in
 //! `src-electron/runtime/app-runtime.ts`, glued over `desktop_platform::paste`).
 use super::controller::RecordingPasteController;
+use super::notice::PasteNotices;
 use super::quick::resolve_quick_paste_item;
 use super::repository::{PasteHistory, StorePasteRepository};
 use crate::deps::{DirectPasteProbe, SettingsView};
 use crate::hub::Hub;
 use crate::overlays::OverlayManager;
+use crate::ports::SystemShell;
 use async_trait::async_trait;
 use desktop_contracts::{DesktopResult, PasteResult};
 use desktop_platform::clipboard::{Fingerprint, WriteSuppression};
 use desktop_platform::paste::{
-    OverlayUi, PasteClipboard, PasteRuntime, PasteRuntimeOptions, PasteTime, TargetAdapter,
+    OverlaySource, OverlayUi, PasteClipboard, PasteRuntime, PasteRuntimeOptions, PasteTime,
+    TargetAdapter,
 };
 use std::sync::Arc;
 
@@ -39,6 +42,8 @@ pub struct PasteServiceDeps {
     pub excluded_processes: Vec<u32>,
     /// Clock and sleeper of the paste transaction.
     pub time: Arc<dyn PasteTime>,
+    /// Shows the message of a paste that did not go through while its panel is hidden.
+    pub shell: Arc<dyn SystemShell>,
 }
 
 /// The paste runtime and the glue the rest of the application calls it through.
@@ -46,6 +51,7 @@ pub struct PasteService {
     runtime: Arc<PasteRuntime>,
     history: Arc<dyn PasteHistory>,
     controller: Arc<RecordingPasteController>,
+    notices: Arc<PasteNotices>,
     direct_paste: bool,
 }
 
@@ -58,6 +64,11 @@ impl PasteService {
             deps.history.clone(),
         ));
         let overlays: Arc<dyn OverlayUi> = deps.overlays.clone();
+        let notices = Arc::new(PasteNotices::new(
+            overlays.clone(),
+            deps.shell,
+            deps.hub.clone(),
+        ));
         let runtime = PasteRuntime::new(PasteRuntimeOptions {
             clipboard: deps.clipboard,
             adapter: deps.adapter,
@@ -70,9 +81,14 @@ impl PasteService {
         });
         deps.overlays.attach_paste_runtime(&runtime);
         Arc::new(Self {
-            controller: Arc::new(RecordingPasteController::new(runtime.clone(), deps.hub)),
+            controller: Arc::new(RecordingPasteController::new(
+                runtime.clone(),
+                deps.hub,
+                notices.clone(),
+            )),
             runtime,
             history: deps.history,
+            notices,
             direct_paste: deps.direct_paste,
         })
     }
@@ -95,7 +111,10 @@ impl PasteService {
         else {
             return Ok(None);
         };
-        Ok(Some(self.runtime.paste_foreground(&item.id).await))
+        let result = self.runtime.paste_foreground(&item.id).await;
+        // A quick paste has no panel of its own; it pastes on behalf of the Tooltip.
+        drop(self.notices.report(OverlaySource::Tooltip, &result));
+        Ok(Some(result))
     }
 
     /// Stops the runtime: in-flight operations are cancelled and new ones are refused.

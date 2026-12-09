@@ -24,7 +24,7 @@
 - `npm run build:extension:chrome` / `npm run build:extension:firefox`: build the selected extension to `dist/bex-chrome/` / `dist/bex-firefox/`.
 - `npm run build:desktop-ui`: build the Tauri renderer pages and local OCR assets to `dist/desktop-ui/`.
 - `npm run build:desktop`: build the Linux native host and Tauri `.deb`.
-- `npm run build:desktop:windows`: build Windows GNU host/helper sidecars, apply configured signing, and package the Tauri application for MSVC as a current-user NSIS installer. Linux cross-builds require `cargo-xwin`; Windows runtime/signing qualification requires its real Windows environment and credentials.
+- `npm run build:desktop:windows`: build the Windows GNU host sidecar, apply configured signing, and package the Tauri application for MSVC as a current-user NSIS installer. Linux cross-builds require `cargo-xwin`; Windows runtime/signing qualification requires its real Windows environment and credentials.
 - `npm run typecheck` and `npm run lint`: TypeScript type-check and ESLint.
 
 ## Test commands

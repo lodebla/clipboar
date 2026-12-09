@@ -126,6 +126,9 @@ pub trait SystemShell: Send + Sync {
     fn launch_at_login_supported(&self) -> bool;
     /// Registers a listener for "an application window of ours gained focus" (watcher activation).
     fn on_app_focus(&self, listener: Callback);
+    /// Shows `message` as a system notification, outside the app's windows. An error means
+    /// the user did not get it (no notification service, or the system refused it).
+    fn notify(&self, message: &str) -> DesktopResult<()>;
     /// Requests an orderly application exit (the shell then calls `DesktopServices::stop`).
     fn quit(&self);
 }

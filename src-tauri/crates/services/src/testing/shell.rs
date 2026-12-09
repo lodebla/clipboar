@@ -13,6 +13,7 @@ pub struct FakeSystemShell {
     opened: Mutex<Vec<String>>,
     launch_at_login: Mutex<Vec<bool>>,
     focus_listeners: Mutex<Vec<Callback>>,
+    notices: Mutex<Vec<String>>,
     quits: AtomicUsize,
     launch_supported: AtomicBool,
 }
@@ -61,6 +62,11 @@ impl FakeSystemShell {
     pub fn quit_count(&self) -> usize {
         self.quits.load(Ordering::SeqCst)
     }
+
+    /// Messages passed to `notify`, oldest first.
+    pub fn notices(&self) -> Vec<String> {
+        lock(&self.notices).clone()
+    }
 }
 
 #[async_trait]
@@ -85,6 +91,11 @@ impl SystemShell for FakeSystemShell {
 
     fn on_app_focus(&self, listener: Callback) {
         lock(&self.focus_listeners).push(listener);
+    }
+
+    fn notify(&self, message: &str) -> DesktopResult<()> {
+        lock(&self.notices).push(message.to_owned());
+        Ok(())
     }
 
     fn quit(&self) {

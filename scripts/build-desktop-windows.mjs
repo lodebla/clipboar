@@ -10,9 +10,7 @@ const TAURI_CLI = join(ROOT, "node_modules", "@tauri-apps", "cli", "tauri.js");
 export function windowsBuildPlan(platform = process.platform) {
   return [
     [NODE, ["scripts/build-native-host.mjs", "--target", "win-x64"]],
-    [NODE, ["scripts/build-win-helper.mjs", "--target", "x86_64-pc-windows-gnu"]],
     [NODE, ["scripts/sign-windows.mjs", "dist/native-host/clipboard-manager-host.exe"]],
-    [NODE, ["scripts/sign-windows.mjs", "dist/win-helper/clipboard-win-helper.exe"]],
     [NODE, [
       TAURI_CLI,
       "build",

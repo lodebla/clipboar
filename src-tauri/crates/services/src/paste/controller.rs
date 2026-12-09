@@ -1,6 +1,8 @@
 //! The renderer-facing paste controller (port of `recordingPasteController` in
 //! `src-electron/runtime/app-runtime.ts`): every paste/copy outcome feeds diagnostics as
-//! codes only, never content.
+//! codes only, never content, and a paste that did not go through is reported to the user
+//! when its panel is hidden.
+use super::notice::PasteNotices;
 use crate::controllers::{ControllerResult, PasteController};
 use crate::hub::Hub;
 use async_trait::async_trait;
@@ -18,6 +20,7 @@ const DEFAULT_SEPARATOR: &str = "newline";
 pub struct RecordingPasteController {
     runtime: Arc<PasteRuntime>,
     hub: Arc<Hub>,
+    notices: Arc<PasteNotices>,
 }
 
 /// The overlay a request names (validated at the IPC boundary, re-checked here).
@@ -34,8 +37,12 @@ fn overlay_source(source: &str) -> DesktopResult<OverlaySource> {
 
 impl RecordingPasteController {
     /// A controller over `runtime`.
-    pub fn new(runtime: Arc<PasteRuntime>, hub: Arc<Hub>) -> Self {
-        Self { runtime, hub }
+    pub fn new(runtime: Arc<PasteRuntime>, hub: Arc<Hub>, notices: Arc<PasteNotices>) -> Self {
+        Self {
+            runtime,
+            hub,
+            notices,
+        }
     }
 
     fn record(&self, code: &str, surface: &str, result: PasteResult) -> PasteResult {
@@ -62,6 +69,7 @@ impl PasteController for RecordingPasteController {
     async fn paste(&self, request: PasteExecuteRequest) -> ControllerResult<PasteResult> {
         let source = overlay_source(&request.source)?;
         let result = self.runtime.paste(&request.item_id, source).await;
+        drop(self.notices.report(source, &result));
         Ok(self.record("paste", &request.source, result))
     }
 
@@ -88,6 +96,7 @@ impl PasteController for RecordingPasteController {
             .runtime
             .paste_items(&request.item_ids, source, separator)
             .await;
+        drop(self.notices.report(source, &result));
         Ok(self.record("paste", &request.source, result))
     }
 }

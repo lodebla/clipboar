@@ -27,9 +27,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - On Windows the app writes the browser-host registration through the Windows registry API inside the process instead of running `reg.exe` at every start; the `windows-first-start` CI job now allows an app launch to start only WebView2 and, on the first start, its own native host.
 
+- The Windows installer no longer ships `win-helper\clipboard-win-helper.exe`: since the Tauri cutover the app links the helper's Rust library and never started the executable. Its build script, start-up benchmark and the crate's binary target are gone.
+
 ### Fixed
 
 - Windows: choosing an item in the Tooltip or Quick Armory pasted nothing (`permission-denied` / `target.reactivation-failed`, the item only copied). Reactivating the target checked the foreground window right after `SetForegroundWindow`, before Windows had finished activating the other app's window; it now waits up to 300 ms for the activation to settle.
+- Windows: when a paste did not go through after the Tooltip or Quick Armory had hidden (target closed, foreground refused, keystroke rejected), the message was set in the hidden panel and the user saw nothing. The app now shows it as a Windows notification, e.g. «Incolla non consentito: la clip è negli appunti, incolla con Ctrl+V.»; a quick paste that does not go through is notified too. The `windows-app-roundtrip` job checks it (step 1e) with a target closed before Enter.
 - Preserve foreign browser and autostart registrations when uninstalling Tauri; remove only registrations and login entries owned by the Tauri installation.
 - Recheck the profile lock generation after decrypting and deserializing records and both mailbox formats, so a concurrent lock cannot return stale plaintext.
 - Bound each desktop-link connection to four admitted requests and four queued output frames, backpressuring requests and closing stalled broadcast consumers.

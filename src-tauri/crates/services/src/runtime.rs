@@ -214,6 +214,7 @@ impl DesktopRuntime {
             suppression: Arc::new(WriteSuppression::default()),
             excluded_processes: vec![std::process::id()],
             time: Arc::new(SystemPasteTime),
+            shell: options.shell.clone(),
         });
         let capture = Arc::new(CaptureService::new(CaptureDeps {
             store: store.clone(),

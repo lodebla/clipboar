@@ -121,7 +121,8 @@ jobs:
 
   # The installed app does its job (tests/windows/app-roundtrip/roundtrip.mjs): text copied in
   # Notepad reaches its history; an item chosen in the Tooltip is pasted into Notepad and Edge and
-  # read back; image round trip; global shortcuts and tray. All user input is real (SendInput).
+  # read back; image round trip; global shortcuts and tray; a paste into a closed target leaves the
+  # clip on the clipboard and raises a Windows toast. All user input is real (SendInput).
   windows-app-roundtrip:
     needs: windows-installer
     runs-on: windows-latest
@@ -157,6 +158,9 @@ jobs:
       - name: 1c Image copied and pasted
         if: ${{ !cancelled() }}
         run: node tests/windows/app-roundtrip/roundtrip.mjs image
+      - name: 1e Paste into a closed target is notified
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs refusal
       - name: Stop the app
         if: ${{ !cancelled() }}
         run: node tests/windows/app-roundtrip/roundtrip.mjs stop
@@ -209,10 +213,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build:desktop-ui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # tauri.windows.conf.json bundles these two as resources; tauri-build needs them to exist.
+          # tauri.windows.conf.json bundles the host as a resource; tauri-build needs it to exist.
           node scripts/build-native-host.mjs --target win-x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node scripts/build-win-helper.mjs --target x86_64-pc-windows-gnu
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --manifest-path src-tauri/Cargo.toml -p clipboard-desktop --features e2e,custom-protocol
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
