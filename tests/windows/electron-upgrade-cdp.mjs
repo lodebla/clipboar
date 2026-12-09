@@ -89,6 +89,9 @@ class Page {
     this.url = url;
     this.nextId = 0;
     this.pending = new Map();
+    this.isClosed = false;
+    const { promise, resolve } = Promise.withResolvers();
+    this.closed = promise;
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(String(event.data));
       const waiter = this.pending.get(message.id);
@@ -100,12 +103,16 @@ class Page {
     // A window that closes or navigates away drops its socket: fail the calls in flight instead of
     // leaving them pending (node would exit with an unsettled top-level await).
     socket.addEventListener("close", () => {
+      this.isClosed = true;
       for (const waiter of this.pending.values()) waiter.reject(new Error(`CDP socket closed for ${url}`));
       this.pending.clear();
+      resolve();
     });
   }
 
   send(method, params = {}) {
+    // WebSocket.send on a closed socket drops the message silently: the call would never settle.
+    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`CDP socket closed for ${this.url}`));
     const id = ++this.nextId;
     const { promise, resolve, reject } = Promise.withResolvers();
     this.pending.set(id, { resolve, reject });
@@ -274,14 +281,43 @@ async function electronSetup() {
     report.recoveryKey = recoveryKey; // throwaway test profile on a disposable runner
     choice = { mode: "encrypted", passphrase: values.passphrase, recoveryConfirmation: recoveryKey };
   }
-  const created = await setup.evaluate(`window.clipboardDesktop.createProfile(${JSON.stringify(choice)})`);
-  step("createProfile", { mode: choice.mode, result: created });
-  if (!created?.success) throw new Error(`createProfile failed: ${JSON.stringify(created)}`);
+  // createProfile is the final setup action. On success Electron destroys the first-run window right
+  // after answering the renderer (profile-setup-window.ts: setTimeout(finish("created"), 0)), often
+  // before DevTools delivers the Runtime.evaluate result: the call in flight then fails with the
+  // socket. That closure is the expected end of setup only once createProfile was sent; any earlier
+  // closure fails above (generateRecoveryKey, or Page.send refusing a closed socket).
+  step("createProfile sent", { mode: choice.mode });
+  let created;
+  try {
+    created = await setup.evaluate(`window.clipboardDesktop.createProfile(${JSON.stringify(choice)})`);
+  } catch (error) {
+    // CDP may answer "target closed" before the socket itself closes: give the close a moment.
+    await Promise.race([setup.closed, sleep(5_000)]);
+    if (!setup.isClosed) throw new Error(`createProfile failed: ${error.message}`);
+    report.setupWindowClosedDuringCreateProfile = error.message;
+    step("first-run window closed while createProfile was in flight", { error: error.message });
+  }
+  if (created !== undefined) {
+    step("createProfile", { mode: choice.mode, result: created });
+    if (!created?.success) throw new Error(`createProfile failed: ${JSON.stringify(created)}`);
+  }
   setup.close();
   const pipe = await waitFor("the Electron app pipe", () => appPipes()[0], 60_000);
   step("ready: app pipe listed", { pipe });
   await connectApi();
+  // Positive confirmation that setup finished, whichever way the createProfile call ended: the
+  // first-run window is gone, and the main app reports the profile in the requested mode, unlocked,
+  // with Phase B pending.
+  const leftovers = (await targets()).filter((t) => t.url.includes("first-run")).map((t) => t.url);
+  if (leftovers.length) throw new Error(`The first-run window is still open after setup: ${leftovers.join(", ")}`);
+  report.cryptoAfterSetup = await api("getCryptoStatus");
   report.onboardingBefore = await api("getOnboardingState");
+  const setUp = report.cryptoAfterSetup?.mode === choice.mode && report.cryptoAfterSetup?.locked === false &&
+    report.onboardingBefore?.profileMode === choice.mode && report.onboardingBefore?.active === true;
+  step("setup confirmed by the main app", { ok: setUp, wantMode: choice.mode, crypto: report.cryptoAfterSetup, onboarding: report.onboardingBefore });
+  if (!setUp) {
+    throw new Error(`Setup not confirmed: want mode ${choice.mode} unlocked with Phase B pending, got crypto ${JSON.stringify(report.cryptoAfterSetup)}, onboarding ${JSON.stringify(report.onboardingBefore)}`);
+  }
   await api("completeOnboarding", "postponed");
   report.onboardingAfter = await api("getOnboardingState");
   step("onboarding completed (pairing postponed)", { before: report.onboardingBefore, after: report.onboardingAfter });
