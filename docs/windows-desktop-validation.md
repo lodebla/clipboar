@@ -118,32 +118,35 @@ The `windows-electron-upgrade` job (`tests/windows/electron-upgrade.ps1`, driver
 
 ### CI footprint: Electron 0.11.2 vs Tauri
 
+**The first start after install is slower in the Tauri app than in Electron 0.11.2, and the cause is not known.** From launch to the first-run page loaded, Tauri was 1.9–5.4 s slower in all six legs measured (runs 48375028296, 48380371195 and 48385537893, two legs each). On every other row of the table below the Tauri app is lighter or faster.
+
 The `windows-app-footprint` job (`tests/windows/app-footprint.ps1`, driver `tests/windows/app-footprint-cdp.mjs`) installs Electron 0.11.2 and the Tauri app one after the other on the same `windows-latest` runner, measures both the same way, uninstalls each and deletes what it leaves (shared profile folder, WebView2/Chromium data, host manifests, updater cache, Run value, host keys) before installing the other. A two-leg matrix runs both orders, so an order effect shows as a difference between legs. Each app completes its first run through its own `window.clipboardDesktop` API (`createProfile` plain, `completeOnboarding`), then gets 5 cold starts (modified list flushed and standby list purged, not a reboot), 5 warm starts, 500 texts and 20 PNG images imported with `importHistory`, 3 starts with that history and 6 real Ctrl+Shift+V presses over Notepad. **Ready** is the first 20 ms poll that lists the app's sync pipe `\\.\pipe\clipboard-manager-*`, timed from process creation; both apps create it last, after the tray, the hidden windows and the global shortcuts, but it does not prove that every hidden page has finished loading. **Idle** is the app's process tree 30 s after ready, without DevTools: private working set (`Working Set - Private`), working set (shared pages counted in every process) and commit (`Private Bytes`) summed over the app and all its descendants, WebView2 and Chromium children included. The job fails only when a measurement is missing, never on a threshold.
 
-Run 48380371195 (installers of run 48364204730, `tauri` at 1bf5725; Electron-first leg on an EPYC 7763, 2 cores / 4 threads, 16 GiB, Windows Server 2025, WebView2 158.0.4370.61; the last column is the Tauri-first leg on an EPYC 9V74):
+Run 48385537893 (sha afad8d8, the commit before the merge of WIN12, which removed the helper executable from the bundle, so today's installed size may be slightly smaller; Electron-first leg on an EPYC 9V45, 2 cores / 4 threads, 16 GiB, Windows Server 2025, WebView2 158; the last column is the Tauri-first leg on an EPYC 9V74):
 
 | Measure (min / **median** / max) | Tauri | Electron 0.11.2 | Tauri ÷ Electron | Tauri-first leg, medians Tauri / Electron |
 | --- | --- | --- | --- | --- |
 | Installer size | 13.1 MiB | 121.8 MiB | 0.11 | same |
 | Installed size (install folder; WebView2 runtime not counted) | 33.6 MiB, 5 files | 471.3 MiB, 87 files | 0.07 | same |
-| First start after install → first-run page loaded | 7,818 ms | 3,452 ms | **2.26** | 3,361 / 1,425 ms |
-| Cold start → ready (n=5) | 1,898 / **2,030** / 4,918 ms | 3,931 / **4,373** / 5,989 ms | 0.46 | 1,795 / 3,362 ms |
-| Warm start → ready (n=5) | 832 / **838** / 866 ms | 1,686 / **1,699** / 1,758 ms | 0.49 | 825 / 1,614 ms |
+| **First start after install → first-run page loaded** | **4,926 ms** | **1,933 ms** | **2.55** | **6,003 / 650 ms** |
+| Cold start → ready (n=5) | 2,552 / **2,656** / 3,414 ms | 3,051 / **3,143** / 3,814 ms | 0.85 | 1,688 / 3,449 ms |
+| Warm start → ready (n=5) | 574 / **606** / 614 ms | 1,065 / **1,118** / 1,922 ms | 0.54 | 654 / 1,291 ms |
 | Idle, empty: processes | 9 | 10 | 0.90 | 9 / 10 |
-| Idle, empty: private working set | 108.9 / **111.8** / 115.8 MiB | 267.7 / **277.4** / 288.6 MiB | 0.40 | 111.9 / 278.6 MiB |
-| Idle, empty: working set | 498.3 / **502.4** / 506.7 MiB | 740.8 / **746.1** / 761.5 MiB | 0.67 | 498.8 / 752.6 MiB |
-| Idle, empty: commit | 166.3 / **170.3** / 177.0 MiB | 440.1 / **449.9** / 460.4 MiB | 0.38 | 170.0 / 451.8 MiB |
-| Start with history → ready (n=3) | 1,132 / **1,162** / 1,199 ms | 2,302 / **2,309** / 2,431 ms | 0.50 | 1,162 / 2,163 ms |
-| Idle, history: private working set | 117.1 / **122.9** / 123.3 MiB | 294.7 / **296.8** / 297.5 MiB | 0.41 | 120.8 / 297.3 MiB |
-| Idle, history: working set | 518.4 / **523.9** / 526.3 MiB | 790.4 / **791.1** / 793.2 MiB | 0.66 | 518.3 / 794.2 MiB |
-| Idle, history: commit | 175.2 / **181.5** / 183.3 MiB | 467.9 / **470.8** / 473.1 MiB | 0.39 | 179.8 / 471.2 MiB |
-| Tooltip, first open → shown with rows | 55 ms | 124 ms | 0.44 | 76 / 114 ms |
-| Tooltip, later opens → shown with rows (n=5) | 10 / **13** / 15 ms | 35 / **41** / 45 ms | 0.32 | 9 / 39 ms |
-| Tooltip, later opens → keyboard focus (n=5) | 18 / **26** / 35 ms | 35 / **41** / 45 ms | 0.63 | 16 / 39 ms |
+| Idle, empty: private working set | 108.7 / **109.9** / 112.3 MiB | 268.6 / **271.9** / 288.6 MiB | 0.40 | 110.8 / 278.4 MiB |
+| Idle, empty: working set | 491.8 / **498.2** / 499.9 MiB | 737.6 / **745.7** / 762.1 MiB | 0.67 | 497.4 / 753.1 MiB |
+| Idle, empty: commit | 166.7 / **169.9** / 172.7 MiB | 439.5 / **446.5** / 462.9 MiB | 0.38 | 169.5 / 451.3 MiB |
+| Start with history → ready (n=3) | 728 / **734** / 766 ms | 1,339 / **1,445** / 1,559 ms | 0.51 | 881 / 1,727 ms |
+| Idle, history: processes | 9 | 10 | 0.90 | 9 / 10 |
+| Idle, history: private working set | 120.1 / **120.5** / 122.0 MiB | 292.7 / **296.2** / 299.5 MiB | 0.41 | 121.2 / 294.6 MiB |
+| Idle, history: working set | 517.2 / **517.7** / 517.9 MiB | 787.5 / **793.7** / 797.8 MiB | 0.65 | 519.5 / 791.9 MiB |
+| Idle, history: commit | 179.8 / **180.0** / 181.1 MiB | 467.0 / **470.5** / 472.5 MiB | 0.38 | 179.5 / 469.8 MiB |
+| Tooltip, first open → shown with rows | 41 ms | 131 ms | 0.31 | 56 / 94 ms |
+| Tooltip, later opens → shown with rows (n=5) | 7 / **7** / 9 ms | 20 / **23** / 30 ms | 0.30 | 9 / 25 ms |
+| Tooltip, later opens → keyboard focus (n=5) | 11 / **12** / 18 ms | 20 / **23** / 30 ms | 0.52 | 14 / 25 ms |
 
-How to read it: compare medians within one leg, since runners differ between legs and runs (the Electron-first leg of run 48375028296 had one 63 s Electron cold start, and the same Tauri build is 0.5–0.8 s warm depending on the CPU). The Tauri app is lighter and faster on every row except the first start after install, where it was 1.9–4.4 s slower than Electron in all four legs seen so far, most likely while WebView2 creates its user-data folder. Working set counts each shared DLL page once per process, so it overstates both trees; private working set and commit are the figures to compare. Electron's tree includes two resident `powershell.exe` children (with their `conhost.exe`), about 110 MiB private, more than a third of its total; the Tooltip page is kept rendered while hidden in both apps, so the Tooltip rows measure how fast the window is shown and focused, not how fast the list renders.
+How to read it: compare medians within one leg, since runners differ between legs and runs (one Electron cold start took 63 s in run 48375028296, and the same Tauri build is 0.6–0.8 s warm depending on the CPU). The first start after install is the one row where Tauri is slower (1.9–5.4 s over six legs, cause not known). Working set counts each shared DLL page once per process, so it overstates both trees; private working set and commit are the figures to compare. Electron's tree includes two resident `powershell.exe` children (with their `conhost.exe`), about 110 MiB private, more than a third of its total; the Tooltip page is kept rendered while hidden in both apps, so the Tooltip rows measure how fast the window is shown and focused, not how fast the list renders.
 
-Tauri tree with history (Electron-first leg, 30 s after ready, DevTools attached; each renderer matched to its page by growing the page's heap by 128 MiB and seeing which process grows): `clipboar.exe` 10.9 MiB private, WebView2 browser process 29.5 MiB, GPU 8.8 MiB, network service 6.4 MiB, storage service 2.8 MiB, crash reporter 2.1 MiB, and one renderer per hidden window: Tooltip 23.5 MiB, Quick Armory 17.0 MiB, Settings 24.5 MiB. The three hidden webviews are 65 MiB of the 123 MiB private working set; the OCR webview is not created at idle. In the sensitivity run (run 48380379568, a throwaway build with one more hidden webview and a 1.5 s sleep before the sync pipe), processes went from 9 to 10, idle private working set from about 112 to 137 MiB (the extra renderer alone 18 MiB) and warm ready from about 0.8 to 2.6 s.
+Tauri tree with history (run 48380371195, Electron-first leg, 30 s after ready, DevTools attached; each renderer matched to its page by growing the page's heap by 128 MiB and seeing which process grows): `clipboar.exe` 10.9 MiB private, WebView2 browser process 29.5 MiB, GPU 8.8 MiB, network service 6.4 MiB, storage service 2.8 MiB, crash reporter 2.1 MiB, and one renderer per hidden window: Tooltip 23.5 MiB, Quick Armory 17.0 MiB, Settings 24.5 MiB. The three hidden webviews are 65 MiB of the 123 MiB private working set; the OCR webview is not created at idle. In the sensitivity run (run 48380379568, a throwaway build with one more hidden webview and a 1.5 s sleep before the sync pipe, on the same CPU model as that leg), processes went from 9 to 10, idle private working set from about 112 to 137 MiB (the extra renderer alone 18 MiB) and warm ready from about 0.8 to 2.6 s.
 
 ### CI app round trip and desktop E2E
 
