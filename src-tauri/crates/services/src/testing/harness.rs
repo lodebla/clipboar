@@ -75,6 +75,7 @@ impl Harness {
             suppression: Arc::new(WriteSuppression::default()),
             excluded_processes: vec![std::process::id()],
             time: Arc::new(SystemPasteTime),
+            shell: shell.clone(),
         });
         Self {
             log,

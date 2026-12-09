@@ -1,5 +1,6 @@
 //! Native effects Tauri does not expose portably: whole-window opacity (Win32 layered alpha /
-//! GTK opacity) and opening a URL with the system handler (`ShellExecuteExW` / `xdg-open`).
+//! GTK opacity), opening a URL with the system handler (`ShellExecuteExW` / `xdg-open`) and a
+//! system notification (a WinRT toast on Windows).
 //!
 //! This is the only module of the crate that contains `unsafe`; every block states the invariant
 //! it relies on. Everything that can be decided without a window or an OS call is a plain
@@ -232,6 +233,53 @@ fn platform_open_url(_url: &str) -> Result<(), EffectError> {
     Err(EffectError::Unsupported)
 }
 
+/// Shows `message` as a system notification of the app whose AppUserModelID is `app_id`. On
+/// Windows that is a toast; Windows drops toasts of an id no Start menu shortcut carries, and the
+/// installer puts the bundle identifier on the app's shortcut.
+pub fn show_notification(app_id: &str, message: &str) -> Result<(), EffectError> {
+    if app_id.is_empty() || message.is_empty() {
+        return Err(EffectError::Invalid);
+    }
+    platform_show_notification(app_id, &toast_xml(message))
+}
+
+/// The toast payload: the message as its only line of text, escaped for XML.
+fn toast_xml(message: &str) -> String {
+    let mut text = String::with_capacity(message.len());
+    for character in message.chars() {
+        match character {
+            '&' => text.push_str("&amp;"),
+            '<' => text.push_str("&lt;"),
+            '>' => text.push_str("&gt;"),
+            '"' => text.push_str("&quot;"),
+            '\'' => text.push_str("&apos;"),
+            other => text.push(other),
+        }
+    }
+    format!("<toast><visual><binding template=\"ToastGeneric\"><text>{text}</text></binding></visual></toast>")
+}
+
+#[cfg(windows)]
+fn platform_show_notification(app_id: &str, xml: &str) -> Result<(), EffectError> {
+    use ::windows::Data::Xml::Dom::XmlDocument;
+    use ::windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+    use ::windows::core::HSTRING;
+
+    // Safe WinRT calls; on a thread without COM, windows-core joins the multithreaded apartment.
+    let show = || -> ::windows::core::Result<()> {
+        let document = XmlDocument::new()?;
+        document.LoadXml(&HSTRING::from(xml))?;
+        let toast = ToastNotification::CreateToastNotification(&document)?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)
+    };
+    show().map_err(|_| EffectError::Failed)
+}
+
+#[cfg(not(windows))]
+fn platform_show_notification(_app_id: &str, _xml: &str) -> Result<(), EffectError> {
+    Err(EffectError::Unsupported)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,6 +293,16 @@ mod tests {
         assert_eq!(clamp_opacity(0.25), Ok(0.25));
         assert_eq!(clamp_opacity(-3.0), Ok(0.0));
         assert_eq!(clamp_opacity(7.5), Ok(1.0));
+    }
+
+    #[test]
+    fn the_toast_carries_the_message_as_escaped_text() {
+        assert_eq!(
+            toast_xml("Incolla <non> consentito & \"Ctrl+V\" l'app"),
+            "<toast><visual><binding template=\"ToastGeneric\"><text>Incolla &lt;non&gt; consentito &amp; &quot;Ctrl+V&quot; l&apos;app</text></binding></visual></toast>"
+        );
+        assert_eq!(show_notification("clipboard-manager", ""), Err(EffectError::Invalid));
+        assert_eq!(show_notification("", "testo"), Err(EffectError::Invalid));
     }
 
     #[test]

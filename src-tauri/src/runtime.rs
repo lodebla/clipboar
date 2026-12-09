@@ -654,6 +654,7 @@ impl SystemShell for E2eSystemShell {
     fn set_launch_at_login(&self, enabled: bool) -> DesktopResult<()> { self.inner.set_launch_at_login(enabled) }
     fn launch_at_login_supported(&self) -> bool { self.inner.launch_at_login_supported() }
     fn on_app_focus(&self, listener: Callback) { self.inner.on_app_focus(listener); }
+    fn notify(&self, message: &str) -> DesktopResult<()> { self.inner.notify(message) }
     fn quit(&self) { self.inner.quit(); }
 }
 
