@@ -1144,6 +1144,7 @@ async function refusal(agent) {
     await agent.screenshot("refusal-toast");
     // Past the paste delay: a keystroke sent anyway would have reached the bystander by now.
     await sleep(1_500);
+    await agent.screenshot("refusal-toast-later");
     const bystanderText = (await agent.text(bystander.Hwnd)).text;
     const foregroundAfter = await agent.foreground();
     const ipc = await tooltipPage.network();
