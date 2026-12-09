@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { launchDesktop, type DesktopApp } from "./desktop-app";
-import { captureTexts, isOverlayVisible, openTooltip, type TauriWindow, windowAt } from "./windows";
+import { captureTexts, isOverlayVisible, leaveApp, openTooltip, type TauriWindow, windowAt } from "./windows";
 
 let desktop: DesktopApp | undefined;
 
@@ -23,6 +23,8 @@ for (const surface of ["tooltip", "quick-armory"] as const) {
     const overlaySurface = surface === "tooltip" ? "tooltip" : "quick-armory";
     const targetId = surface === "tooltip" ? "tooltip-target-status" : "armory-target-status";
     const targetAttribute = surface === "tooltip" ? "data-state" : "data-target";
+    // Windows: open from another application, as the shortcut does (see leaveApp).
+    if (process.platform === "win32") await leaveApp(app);
     await app.control.toggleOverlay(overlaySurface);
     let window: TauriWindow = await windowAt(app, route, surface === "tooltip" ? "tooltip" : "armory");
     const chip = await window.testId(targetId);
@@ -44,6 +46,7 @@ for (const surface of ["tooltip", "quick-armory"] as const) {
     if (await isOverlayVisible(app, route)) await window.press("Escape");
     await expect.poll(() => isOverlayVisible(app, route)).toBe(false);
 
+    if (process.platform === "win32") await leaveApp(app);
     await app.control.toggleOverlay(overlaySurface);
     window = await windowAt(app, route, surface === "tooltip" ? "tooltip" : "armory");
     const reloadedChip = await window.testId(targetId);

@@ -89,6 +89,8 @@ $Handlers = @{
     try { $image.Save($stream, [Drawing.Imaging.ImageFormat]::Png); @{ pngB64 = [Convert]::ToBase64String($stream.ToArray()) } }
     finally { $stream.Dispose(); $image.Dispose() }
   }
+  # CF_HDROP paths; WinForms retries while another process holds the clipboard open.
+  clipboardfiles = { param($a) , @([Windows.Forms.Clipboard]::GetFileDropList()) }
   clipboard    = {
     param($a)
     $result = [ClipboarWin4.Native]::Clipboard()

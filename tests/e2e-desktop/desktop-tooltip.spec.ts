@@ -487,10 +487,11 @@ test("pages long histories and filters by custom category, source and language",
 });
 
 test("opens desktop-backed Settings from the drawer and keeps pin state through double clicks", async () => {
-  // DesktopTooltipShell's togglePinned drops a click while the previous pin save is pending; on
-  // Windows the save outlasts msedgedriver's double click, so the second click is lost and the
-  // Tooltip stays pinned (run 48406583349). A product behaviour to decide, not a harness gap.
-  test.skip(process.platform === "win32", "the pin button drops a second click while its save is pending (product behaviour, reported)");
+  // DesktopTooltipShell's togglePinned drops a click while the previous pin save is pending. On
+  // Windows the outcome depends on whether the save outlasts msedgedriver's double click: the
+  // second click was lost in run 48406583349 and counted in run 48413275397. A product behaviour
+  // to decide, not a harness gap.
+  test.skip(process.platform === "win32", "flaky on Windows: the pin button drops a second click while its save is pending (product behaviour, reported)");
   const { app, page } = await started();
   const pin = await page.role("button", "Mantieni aperto");
   await pin.doubleClick();

@@ -1,5 +1,6 @@
 import { createConnection, type Socket } from "node:net";
 import { readFile } from "node:fs/promises";
+import { win32 } from "node:path";
 import { win32Agent } from "../windows/win32-agent-client";
 
 export type OverlaySurface = "tooltip" | "quick-armory";
@@ -247,7 +248,11 @@ export class DesktopControl {
     return this.request("writeClipboardFiles", { paths });
   }
 
-  readClipboardFiles(): Promise<Array<{ path: string; name?: string }>> {
+  /** The clipboard's file list; on Windows read through the Win32 agent, like `readClipboardText`. */
+  async readClipboardFiles(): Promise<Array<{ path: string; name?: string }>> {
+    if (process.platform === "win32") {
+      return (await (await win32Agent()).clipboardFiles()).map((path) => ({ path, name: win32.basename(path) }));
+    }
     return this.request("readClipboardFiles");
   }
 

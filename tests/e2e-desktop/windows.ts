@@ -456,7 +456,7 @@ export function windowAt(app: DesktopApp, route: string, label: WindowLabel, tim
  * one of its windows has focus (then the Tooltip shows «Solo copia»), and in run 48406583349 a
  * Tooltip reopened while focused ended up hidden. Linux keeps its unchanged path.
  */
-async function leaveApp(app: DesktopApp): Promise<void> {
+export async function leaveApp(app: DesktopApp): Promise<void> {
   const agent = await win32Agent();
   const taskbar = (await agent.windows(0)).find((window) => window.ClassName === "Shell_TrayWnd");
   if (!taskbar) throw new Error("No Shell_TrayWnd window to take the foreground");
@@ -526,7 +526,18 @@ export async function overlayBounds(app: DesktopApp, route: "tooltip" | "armory"
 export async function captureTexts(app: DesktopApp, window: TauriWindow, texts: readonly string[]): Promise<void> {
   for (const text of texts) {
     await app.control.writeClipboardText(text);
-    await expect.poll(async () => (await window.matching(".clipboard-item", text)).length, { timeout: 15_000 }).toBeGreaterThan(0);
+    const captured = expect.poll(async () => (await window.matching(".clipboard-item", text)).length, { timeout: 15_000 }).toBeGreaterThan(0);
+    if (process.platform !== "win32") {
+      await captured;
+      continue;
+    }
+    try {
+      await captured;
+    } catch (error) {
+      const agent = await win32Agent();
+      const seen = { clipboard: await agent.clipboard(), foreground: await agent.foreground(), runtime: await app.control.runtimeStatus() };
+      throw new Error(`${text} was not captured; ${JSON.stringify(seen)}`, { cause: error });
+    }
   }
 }
 

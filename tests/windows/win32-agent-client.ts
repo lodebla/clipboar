@@ -190,6 +190,11 @@ export class Win32Agent {
     return pngB64 ? `data:image/png;base64,${pngB64}` : "";
   }
 
+  /** The clipboard's CF_HDROP paths ([] when it holds none). */
+  async clipboardFiles(): Promise<string[]> {
+    return ([] as string[]).concat((await this.call<string[] | string | null>("clipboardfiles")) ?? []);
+  }
+
   writeText(text: string): Promise<ClipboardWrite> {
     return this.call("setclipboard", { kind: "text", textB64: b64(text) });
   }

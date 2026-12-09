@@ -970,6 +970,10 @@ async function executeAttempt(
       else if (test.id === "external-mutation") {
         results = [
           await paste(async () => {
+            // The case writes after the target consumed the paste. Chromium reads the clipboard
+            // asynchronously after Ctrl+V, so wait for the browser's paste event first (read()
+            // only waits for it); Notepad has read it by the time Ctrl+V returns.
+            if (driver instanceof BrowserDriver) await driver.read(test);
             await clipboard.writeText(EXTERNAL);
           }),
         ];
