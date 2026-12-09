@@ -52,7 +52,10 @@ test.afterEach(async () => {
 });
 
 test.beforeEach(() => {
-  test.skip(process.platform !== "linux", "user-data-dir native host lookup is Linux-specific");
+  // Chromium finds a native-messaging host in `<user-data-dir>/NativeMessagingHosts` only on
+  // Linux and macOS; on Windows only through an HKCU/HKLM registry key, which the harness never
+  // writes (it must not register a test host for the real user).
+  test.skip(process.platform !== "linux", "needs a per-profile native-messaging host: Chromium reads it from the user-data-dir on Linux only, from the user's registry on Windows");
 });
 
 test("the extension reaches the running desktop through the native host", async () => {

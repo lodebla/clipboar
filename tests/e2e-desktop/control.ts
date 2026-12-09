@@ -1,5 +1,6 @@
 import { createConnection, type Socket } from "node:net";
 import { readFile } from "node:fs/promises";
+import { win32Agent } from "../windows/win32-agent-client";
 
 export type OverlaySurface = "tooltip" | "quick-armory";
 export type WindowLabel = "tooltip" | "armory" | "settings" | "first-run" | "ocr-runtime";
@@ -47,6 +48,7 @@ interface Discovery {
 }
 
 interface PendingRequest {
+  method: string;
   resolve(value: unknown): void;
   reject(error: Error): void;
   timeout: NodeJS.Timeout;
@@ -117,7 +119,7 @@ export class DesktopControl {
       clearTimeout(pending.timeout);
       this.pending.delete(message.id);
       if (Object.hasOwn(message, "error")) {
-        pending.reject(new Error("desktop E2E control request failed"));
+        pending.reject(new Error(`desktop E2E control ${pending.method} failed: ${JSON.stringify(message.error)}`));
       } else {
         pending.resolve(message.result);
       }
@@ -140,7 +142,7 @@ export class DesktopControl {
       this.pending.delete(id);
       reject(new Error(`desktop E2E control method ${method} timed out`));
     }, 30_000);
-    this.pending.set(id, { resolve, reject, timeout });
+    this.pending.set(id, { method, resolve, reject, timeout });
     const request = JSON.stringify({ id, token: this.token, method, params });
     const socket = this.socket;
     if (!socket || socket.destroyed) {
@@ -203,8 +205,19 @@ export class DesktopControl {
     return this.request("closeWindow", { label });
   }
 
-  writeClipboardText(text: string): Promise<void> {
-    return this.request("writeClipboardText", { text });
+  /**
+   * Puts text on the clipboard as a copy made in another application. On Windows the app ignores
+   * a clipboard change it made itself: its watcher attributes a change to the clipboard owner's
+   * process, or to the foreground window's when no visible window owns it, and drops its own
+   * process. The control channel writes from inside the app with no owner while an app window is
+   * in the foreground, so on Windows the Win32 agent writes instead, from its own visible window.
+   */
+  async writeClipboardText(text: string): Promise<void> {
+    if (process.platform === "win32") {
+      await (await win32Agent()).writeText(text);
+      return;
+    }
+    await this.request("writeClipboardText", { text });
   }
 
   readClipboardText(): Promise<string> {
@@ -215,8 +228,13 @@ export class DesktopControl {
     return this.request("readClipboardImage");
   }
 
-  writeClipboardImage(size = 64): Promise<void> {
-    return this.request("writeClipboardImage", { size });
+  /** A size×size image of one colour, written like `writeClipboardText`. */
+  async writeClipboardImage(size = 64): Promise<void> {
+    if (process.platform === "win32") {
+      await (await win32Agent()).writeSolidImage(size, [190, 55, 135]);
+      return;
+    }
+    await this.request("writeClipboardImage", { size });
   }
 
   writeClipboardFiles(paths: string[]): Promise<void> {

@@ -84,7 +84,7 @@ export class DesktopApp {
 
   static async launch(options: DesktopLaunchOptions = {}): Promise<DesktopApp> {
     // A real pointer left over a row by an earlier test would hover it in this one.
-    if (process.platform === "linux") parkNativePointer();
+    await parkNativePointer();
     const ownsUserData = options.userData === undefined;
     const userData = options.userData ?? await mkdtemp(join(tmpdir(), "kb-tauri-e2e-"));
     await mkdir(userData, { recursive: true });

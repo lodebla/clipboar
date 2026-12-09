@@ -126,7 +126,8 @@ test("a real pointer drag starts native image export and Escape cleans it up aft
   await expect.poll(() => image.getAttribute("draggable")).toBe("true");
   await expect.poll(() => app.control.windowInfo("settings")).toMatchObject({ visible: true });
 
-  // GTK drag-and-drop grabs the real X pointer and keyboard: drive it with XTEST input.
+  // A native drag-and-drop (GTK's or OLE's) grabs the real pointer and keyboard: drive it with
+  // real input (XTEST on Linux, SendInput on Windows).
   let escapeSent = false;
   try {
     await nativePointerDrag(page, image, 100, 60, false);
@@ -143,13 +144,13 @@ test("a real pointer drag starts native image export and Escape cleans it up aft
       imageDragActive: true,
       privateExportActive: true,
     });
-    nativeKey("Escape");
+    await nativeKey("Escape");
     escapeSent = true;
   } finally {
     if (!escapeSent) {
-      try { nativeKey("Escape"); } catch { /* the drag may not have started */ }
+      try { await nativeKey("Escape"); } catch { /* the drag may not have started */ }
     }
-    nativePointerUp();
+    await nativePointerUp();
   }
   await expect.poll(() => app.control.runtimeStatus()).toMatchObject({
     imageDragActive: false,

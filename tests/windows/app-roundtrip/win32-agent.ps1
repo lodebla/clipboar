@@ -37,6 +37,8 @@ $Handlers = @{
   children     = { param($a) , @([ClipboarWin4.Native]::Children((Get-Hwnd $a))) }
   activate     = { param($a) [ClipboarWin4.Native]::Activate((Get-Hwnd $a)) }
   keys         = { param($a) @{ sent = [ClipboarWin4.Native]::SendKeys([string]$a.chord) } }
+  move         = { param($a) @{ sent = [ClipboarWin4.Native]::MoveTo([int]$a.x, [int]$a.y) } }
+  button       = { param($a) @{ sent = [ClipboarWin4.Native]::Button([string]$a.button, [bool]$a.up) } }
   type         = { param($a) @{ sent = [ClipboarWin4.Native]::TypeText((ConvertFrom-B64 $a.textB64)) } }
   click        = { param($a) @{ sent = [ClipboarWin4.Native]::Click([int]$a.x, [int]$a.y, [string]$a.button) } }
   close        = { param($a) @{ posted = [ClipboarWin4.Native]::Close((Get-Hwnd $a)) } }
@@ -52,6 +54,40 @@ $Handlers = @{
     $edit = [ClipboarWin4.Native]::EditControl((Get-Hwnd $a))
     if ($edit -eq [IntPtr]::Zero) { throw "No Edit/RichEdit control under $($a.hwnd)" }
     @{ ok = [ClipboarWin4.Native]::SetText($edit, (ConvertFrom-B64 $a.textB64)) }
+  }
+  # Writes as another application: ClipboardSource owns the clipboard with a visible window.
+  setclipboard = {
+    param($a)
+    switch ([string]$a.kind) {
+      'text' { [ClipboarWin4.ClipboardSource]::SetText((ConvertFrom-B64 $a.textB64)) }
+      'solid' { [ClipboarWin4.ClipboardSource]::SetSolid([int]$a.size, [byte]$a.red, [byte]$a.green, [byte]$a.blue) }
+      'png' {
+        $stream = [IO.MemoryStream]::new([Convert]::FromBase64String([string]$a.pngB64))
+        $source = [Drawing.Bitmap]::new($stream)
+        try {
+          $rect = [Drawing.Rectangle]::new(0, 0, $source.Width, $source.Height)
+          $bitmap = $source.Clone($rect, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          try {
+            $data = $bitmap.LockBits($rect, [Drawing.Imaging.ImageLockMode]::ReadOnly, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            try {
+              $rows = [byte[]]::new($data.Stride * $bitmap.Height)
+              [Runtime.InteropServices.Marshal]::Copy($data.Scan0, $rows, 0, $rows.Length)
+              [ClipboarWin4.ClipboardSource]::SetBitmap24($bitmap.Width, $bitmap.Height, $data.Stride, $rows)
+            } finally { $bitmap.UnlockBits($data) }
+          } finally { $bitmap.Dispose() }
+        } finally { $source.Dispose(); $stream.Dispose() }
+      }
+      'empty' { [ClipboarWin4.ClipboardSource]::Clear() }
+      default { throw "Unknown clipboard kind: $($a.kind)" }
+    }
+  }
+  clipboardimage = {
+    param($a)
+    $image = [Windows.Forms.Clipboard]::GetImage()
+    if ($null -eq $image) { return @{ pngB64 = $null } }
+    $stream = [IO.MemoryStream]::new()
+    try { $image.Save($stream, [Drawing.Imaging.ImageFormat]::Png); @{ pngB64 = [Convert]::ToBase64String($stream.ToArray()) } }
+    finally { $stream.Dispose(); $image.Dispose() }
   }
   clipboard    = {
     param($a)

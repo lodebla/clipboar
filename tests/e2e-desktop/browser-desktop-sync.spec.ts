@@ -75,7 +75,8 @@ test.afterEach(async () => {
 });
 
 test.beforeEach(() => {
-  test.skip(process.platform !== "linux", "user-data-dir native host lookup is Linux-specific");
+  // See browser-desktop-link.spec.ts: no per-profile native-messaging host on Windows.
+  test.skip(process.platform !== "linux", "needs a per-profile native-messaging host: Chromium reads it from the user-data-dir on Linux only, from the user's registry on Windows");
 });
 
 test("plain profile: live in both directions, and offline changes apply once after a restart", async () => {

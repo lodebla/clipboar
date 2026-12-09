@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, firefox, type Browser, type Page } from "playwright";
 import { PasteInteropClient, type RustPasteResult, type RustTargetLease } from "./paste-interop-client";
+import { win32Agent } from "./win32-agent-client";
 import {
   aggregateResults,
   evaluateGate,
@@ -41,13 +42,15 @@ type ClipboardSnapshot = {
   type: "text" | "image";
   content: string;
   complete?: boolean;
+  /** Format ids on the clipboard, for the message when it cannot be restored. */
+  formats?: string[];
 };
 interface PasteClipboardPort {
-  writeText(content: string): void;
-  writeImage(content: string): void;
-  readText(): string;
-  readImage(): string;
-  snapshot(): ClipboardSnapshot;
+  writeText(content: string): Promise<void>;
+  writeImage(content: string): Promise<void>;
+  readText(): Promise<string>;
+  readImage(): Promise<string>;
+  snapshot(): Promise<ClipboardSnapshot>;
 }
 type MatrixPayload = {
   id: string;
@@ -77,20 +80,34 @@ function psArgument(value: string): string {
   return psQuote(`"${value.replaceAll('"', '\\"')}"`);
 }
 
-function foregroundProcessId(): number {
-  return Number(
-    powerShell(`Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class MatrixForeground {
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+/**
+ * Brings the first visible top-level window whose title contains `title` to the foreground
+ * through the Win32 agent (SetForegroundWindow, AttachThreadInput, an Alt tap): Windows refuses
+ * `WScript.Shell.AppActivate` from a background PowerShell under the foreground lock.
+ */
+async function activateWindow(title: string, timeoutMs = 10_000): Promise<string> {
+  const agent = await win32Agent();
+  const deadline = Date.now() + timeoutMs;
+  let last: unknown = "no such window";
+  for (;;) {
+    const window = (await agent.windows(0)).find((candidate) => candidate.Title.includes(title));
+    if (window) {
+      const activation = await agent.activate(window.Hwnd);
+      if (activation.Ok) return window.Hwnd;
+      last = activation;
+    }
+    if (Date.now() > deadline)
+      throw new Error(`matrix-activation-failed: *${title}*: ${JSON.stringify(last)}`);
+    await sleep(100);
+  }
 }
-'@
-[uint32]$pidOfWindow = 0
-[void][MatrixForeground]::GetWindowThreadProcessId([MatrixForeground]::GetForegroundWindow(), [ref]$pidOfWindow)
-[Console]::Out.Write($pidOfWindow)`),
-  );
+
+/** Activates the window titled `title`, then sends each chord ("ctrl+end", "right") as real input. */
+async function sendKeys(title: string, chords: readonly string[]): Promise<void> {
+  await activateWindow(title);
+  await sleep(75);
+  const agent = await win32Agent();
+  for (const chord of chords) await agent.keys(chord);
 }
 
 class OverlayWindow {
@@ -109,15 +126,12 @@ $p = Start-Process powershell.exe -ArgumentList @('-NoLogo','-NoProfile','-STA',
     this.pid = Number(launched);
     if (!Number.isSafeInteger(this.pid) || this.pid <= 0)
       throw new Error("Overlay did not start");
-    for (let i = 0; i < 40; i++) {
-      if (foregroundProcessId() === this.pid) return;
-      if (i % 4 === 0)
-        powerShell(`$shell = New-Object -ComObject WScript.Shell
-[void]$shell.AppActivate(${psQuote(`Paste matrix ${source}`)})`);
-      await sleep(50);
+    await activateWindow(`Paste matrix ${source}`);
+    const foreground = await (await win32Agent()).foreground();
+    if (foreground.Pid !== this.pid) {
+      await this.hide();
+      throw new Error(`Overlay did not take foreground focus: ${JSON.stringify(foreground)}`);
     }
-    await this.hide();
-    throw new Error("Overlay did not take foreground focus");
   }
   async hide(): Promise<void> {
     if (this.pid === undefined) return;
@@ -176,66 +190,47 @@ try {
   );
 }
 
+/**
+ * Formats Windows synthesizes beside the one written (CF_TEXT, CF_OEMTEXT and CF_LOCALE beside
+ * CF_UNICODETEXT; CF_BITMAP and CF_DIBV5 beside CF_DIB): writing the main format back restores
+ * them, so they do not make a clipboard unrestorable. Registered formats read as "<id>:<name>".
+ */
+const TEXT_FORMATS: Record<string, true> = { "1": true, "7": true, "13": true, "16": true };
+const IMAGE_FORMATS: Record<string, true> = { "2": true, "8": true, "17": true };
+
+/** The real clipboard through the Win32 agent, which writes as a separate application would. */
 function windowsClipboard(): PasteClipboardPort {
-  const writeText = (content: string): void => {
-    const b64 = Buffer.from(content, "utf8").toString("base64");
-    powerShell(`Add-Type -AssemblyName System.Windows.Forms
-$text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}'))
-if ($text.Length -eq 0) {
-  $data = New-Object Windows.Forms.DataObject
-  $data.SetData([Windows.Forms.DataFormats]::UnicodeText, $text)
-  [Windows.Forms.Clipboard]::SetDataObject($data, $true)
-} else { [Windows.Forms.Clipboard]::SetText($text) }`);
-  };
-  const writeImage = (content: string): void => {
-    const match = /^data:image\/png;base64,(.+)$/.exec(content);
-    if (!match) throw new Error("Expected PNG data URL");
-    powerShell(`Add-Type -AssemblyName System.Windows.Forms
-$bytes = [Convert]::FromBase64String('${match[1]}')
-$stream = New-Object IO.MemoryStream(,$bytes)
-try { $image = [Drawing.Image]::FromStream($stream); try { [Windows.Forms.Clipboard]::SetImage($image) } finally { $image.Dispose() } } finally { $stream.Dispose() }`);
-  };
-  const snapshot = (): {
-    type: "text" | "image";
-    content: string;
-    complete: boolean;
-  } => {
-    const output = powerShell(`Add-Type -AssemblyName System.Windows.Forms
-$data = [Windows.Forms.Clipboard]::GetDataObject()
-$formats = if ($null -eq $data) { @() } else { @($data.GetFormats($false)) }
-if ([Windows.Forms.Clipboard]::ContainsImage()) {
-  $image = [Windows.Forms.Clipboard]::GetImage()
-  $stream = New-Object IO.MemoryStream
-  try { $image.Save($stream, [Drawing.Imaging.ImageFormat]::Png); $content = 'data:image/png;base64,' + [Convert]::ToBase64String($stream.ToArray()) } finally { $stream.Dispose(); $image.Dispose() }
-  $type = 'image'; $complete = ($formats | Where-Object { $_ -notin @('Bitmap','DeviceIndependentBitmap','PNG') }).Count -eq 0
-} else {
-  $text = [Windows.Forms.Clipboard]::GetText()
-  $content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))
-  $type = 'text'; $complete = ($formats | Where-Object { $_ -notin @('UnicodeText','Text','OEMText') }).Count -eq 0
-}
-[pscustomobject]@{ type = $type; content = $content; complete = $complete } | ConvertTo-Json -Compress`);
-    const parsed = JSON.parse(output) as {
-      type: "text" | "image";
-      content: string;
-      complete: boolean;
-    };
+  const snapshot = async (): Promise<ClipboardSnapshot> => {
+    const agent = await win32Agent();
+    const current = await agent.clipboard();
+    if (current.formats.some((format) => IMAGE_FORMATS[format])) {
+      return {
+        type: "image",
+        content: await agent.clipboardImage(),
+        complete: current.formats.every((format) => IMAGE_FORMATS[format] || format.endsWith(":PNG")),
+        formats: current.formats,
+      };
+    }
     return {
-      ...parsed,
-      content:
-        parsed.type === "text"
-          ? Buffer.from(parsed.content, "base64").toString("utf8")
-          : parsed.content,
+      type: "text",
+      content: current.text ?? "",
+      complete: current.formats.every((format) => TEXT_FORMATS[format]),
+      formats: current.formats,
     };
   };
   return {
-    writeText,
-    writeImage,
-    readText: () => {
-      const current = snapshot();
+    writeText: async (content) => {
+      await (await win32Agent()).writeText(content);
+    },
+    writeImage: async (content) => {
+      await (await win32Agent()).writePng(content);
+    },
+    readText: async () => {
+      const current = await snapshot();
       return current.type === "text" ? current.content : "";
     },
-    readImage: () => {
-      const current = snapshot();
+    readImage: async () => {
+      const current = await snapshot();
       return current.type === "image" ? current.content : "";
     },
     snapshot,
@@ -248,15 +243,15 @@ function memoryClipboard(): PasteClipboardPort {
     content: "",
   };
   return {
-    writeText(content) {
+    async writeText(content) {
       current = { type: "text", content };
     },
-    writeImage(content) {
+    async writeImage(content) {
       current = { type: "image", content };
     },
-    readText: () => (current.type === "text" ? current.content : ""),
-    readImage: () => (current.type === "image" ? current.content : ""),
-    snapshot: () => ({ ...current }),
+    readText: async () => (current.type === "text" ? current.content : ""),
+    readImage: async () => (current.type === "image" ? current.content : ""),
+    snapshot: async () => ({ ...current }),
   };
 }
 
@@ -305,21 +300,15 @@ class SimulatedDriver implements MatrixDriver {
 }
 
 
-function sendKeys(title: string, keys: string): void {
-  powerShell(`$shell = New-Object -ComObject WScript.Shell
-if (-not $shell.AppActivate(${psQuote(title)})) { throw 'matrix-target-activation-failed' }
-Start-Sleep -Milliseconds 75
-$shell.SendKeys(${psQuote(keys)})`);
-}
-
-function positionKeys(test: MatrixCase): string {
+/** Puts the caret or selection where the case starts, as key chords. */
+function positionKeys(test: MatrixCase): string[] {
   const { mode, start = 0, end = start } = test.initialTarget;
-  if (mode !== "caret" && mode !== "selection") return "^{END}";
-  return (
-    "^{HOME}" +
-    "{RIGHT}".repeat(start) +
-    (mode === "selection" ? "+{RIGHT}".repeat(end - start) : "")
-  );
+  if (mode !== "caret" && mode !== "selection") return ["ctrl+end"];
+  return [
+    "ctrl+home",
+    ...Array<string>(start).fill("right"),
+    ...Array<string>(mode === "selection" ? end - start : 0).fill("shift+right"),
+  ];
 }
 
 class FileDriver implements MatrixDriver {
@@ -370,11 +359,10 @@ if ($p.MainWindowHandle -eq 0) { throw 'notepad-window-timeout' }`);
       }
     }
     await this.activate();
-    sendKeys(this.title, positionKeys(test));
+    await sendKeys(this.title, positionKeys(test));
   }
   async activate(): Promise<void> {
-    powerShell(`$shell = New-Object -ComObject WScript.Shell
-if (-not $shell.AppActivate(${psQuote(this.title)})) { throw 'matrix-target-activation-failed' }`);
+    await activateWindow(this.title);
   }
   async read(test: MatrixCase): Promise<string> {
     if (this.closed) {
@@ -414,34 +402,34 @@ if ($null -eq $doc) { throw 'matrix-word-document-not-found' }
     // Read the live editor before saving it: a stale disk file cannot prove a paste.
     await this.activate();
     const clipboard = windowsClipboard();
-    const prior = clipboard.snapshot!();
+    const prior = await clipboard.snapshot();
     if (!prior.complete)
-      throw new Error("Cannot preserve clipboard while observing target");
+      throw new Error(`Cannot preserve clipboard while observing target (formats ${prior.formats?.join(",")})`);
     let observed = "";
     try {
       for (let i = 0; i < 20; i++) {
-        sendKeys(this.title, "^a^c");
+        await sendKeys(this.title, ["ctrl+a", "ctrl+c"]);
         await sleep(50);
-        observed = normalizeText(clipboard.readText());
+        observed = normalizeText(await clipboard.readText());
         if (observed === test.expected.targetText) {
           this.observedAt = performance.now();
           break;
         }
       }
     } finally {
-      if (prior.type === "image") clipboard.writeImage(prior.content);
-      else clipboard.writeText(prior.content);
+      if (prior.type === "image") await clipboard.writeImage(prior.content);
+      else await clipboard.writeText(prior.content);
     }
-    sendKeys(this.title, "^s");
+    await sendKeys(this.title, ["ctrl+s"]);
     return observed;
   }
   async image(): Promise<string> {
     if (this.kind !== "word" || this.closed) return "";
     // Inspect the live document before saving; restore the staged clipboard.
     const clipboard = windowsClipboard();
-    const prior = clipboard.snapshot!();
+    const prior = await clipboard.snapshot();
     if (!prior.complete)
-      throw new Error("Cannot preserve clipboard while observing image");
+      throw new Error(`Cannot preserve clipboard while observing image (formats ${prior.formats?.join(",")})`);
     try {
       for (let i = 0; i < 20; i++) {
         const observed = powerShell(`Add-Type -AssemblyName System.Windows.Forms
@@ -467,33 +455,33 @@ if ($doc.InlineShapes.Count -eq 1) {
       }
       return "";
     } finally {
-      if (prior.type === "image") clipboard.writeImage(prior.content);
-      else clipboard.writeText(prior.content);
+      if (prior.type === "image") await clipboard.writeImage(prior.content);
+      else await clipboard.writeText(prior.content);
     }
   }
   async decoy(): Promise<string> {
     if (!this.decoyFile) return "";
     // The foreground decoy is checked before reactivating the original editor.
     const clipboard = windowsClipboard();
-    const prior = clipboard.snapshot!();
+    const prior = await clipboard.snapshot();
     if (!prior.complete)
-      throw new Error("Cannot preserve clipboard while observing decoy");
+      throw new Error(`Cannot preserve clipboard while observing decoy (formats ${prior.formats?.join(",")})`);
     const marker = `matrix-empty-decoy-${Date.now()}-${Math.random()}`;
     try {
-      clipboard.writeText(marker);
-      sendKeys(this.decoyTitle, "^a^c");
+      await clipboard.writeText(marker);
+      await sendKeys(this.decoyTitle, ["ctrl+a", "ctrl+c"]);
       await sleep(100);
-      const copied = clipboard.readText();
+      const copied = await clipboard.readText();
       return copied === marker ? "" : copied;
     } finally {
-      if (prior.type === "image") clipboard.writeImage(prior.content);
-      else clipboard.writeText(prior.content);
+      if (prior.type === "image") await clipboard.writeImage(prior.content);
+      else await clipboard.writeText(prior.content);
     }
   }
   async invalidate(mode: "closed" | "changed"): Promise<void> {
     if (mode === "closed") {
       await this.activate();
-      sendKeys(this.title, "%{F4}");
+      await sendKeys(this.title, ["alt+f4"]);
       this.closed = true;
     }
     this.decoyFile = join(this.directory, `matrix-decoy-${Date.now()}.txt`);
@@ -502,15 +490,7 @@ if ($doc.InlineShapes.Count -eq 1) {
     powerShell(
       `Start-Process notepad.exe -ArgumentList @(${psArgument(this.decoyFile)})`,
     );
-    for (let i = 0; i < 30; i++) {
-      try {
-        sendKeys(this.decoyTitle, "");
-        return;
-      } catch {
-        await sleep(100);
-      }
-    }
-    throw new Error("Decoy window unavailable");
+    await activateWindow(this.decoyTitle);
   }
   async close(): Promise<void> {
     try {
@@ -518,8 +498,8 @@ if ($doc.InlineShapes.Count -eq 1) {
         powerShell(`$word = [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application')
 $doc = @($word.Documents) | Where-Object { $_.FullName -eq ${psQuote(this.file)} } | Select-Object -First 1
 if ($null -ne $doc) { $doc.Close($false) }`);
-      } else if (!this.closed) sendKeys(this.title, "%{F4}");
-      if (this.decoyTitle) sendKeys(this.decoyTitle, "%{F4}");
+      } else if (!this.closed && this.title) await sendKeys(this.title, ["alt+f4"]);
+      if (this.decoyTitle) await sendKeys(this.decoyTitle, ["alt+f4"]);
     } finally {
       if (this.directory)
         rmSync(this.directory, { recursive: true, force: true });
@@ -655,8 +635,7 @@ class BrowserDriver implements MatrixDriver {
   }
   async activate(): Promise<void> {
     await this.page?.bringToFront();
-    powerShell(`$shell = New-Object -ComObject WScript.Shell
-if (-not $shell.AppActivate('Paste matrix editor')) { throw 'matrix-browser-activation-failed' }`);
+    await activateWindow("Paste matrix editor");
     await this.page?.locator("#editor").focus();
   }
   async read(test: MatrixCase): Promise<string> {
@@ -684,9 +663,12 @@ if (-not $shell.AppActivate('Paste matrix editor')) { throw 'matrix-browser-acti
       throw new Error("Browser fixture lost TCP port");
     this.decoyPage = await this.browser!.newPage();
     await this.decoyPage.goto(`http://127.0.0.1:${address.port}/?decoy`);
+    // A title of its own: in "changed" mode the target's window is still titled "Paste matrix editor".
+    await this.decoyPage.evaluate(() => {
+      document.title = "Paste matrix decoy";
+    });
     await this.decoyPage.bringToFront();
-    powerShell(`$shell = New-Object -ComObject WScript.Shell
-if (-not $shell.AppActivate('Paste matrix editor')) { throw 'matrix-browser-decoy-activation-failed' }`);
+    await activateWindow("Paste matrix decoy");
     await this.decoyPage.locator("#editor").focus();
   }
   async close(): Promise<void> {
@@ -801,13 +783,13 @@ function driverFor(app: MatrixApp, dryRun: boolean): MatrixDriver {
   }
 }
 
-function failureReason(
+async function failureReason(
   results: PasteResult[],
   actual: string,
   clipboard: PasteClipboardPort,
   injections: number,
   test: MatrixCase,
-): string | undefined {
+): Promise<string | undefined> {
   const statuses = results.map((result) => result.status);
   if (test.id === "double-enter") {
     if (
@@ -834,7 +816,7 @@ function failureReason(
       : test.expected.clipboardAfter === "external"
         ? EXTERNAL
         : test.payload;
-  const snapshot = clipboard.snapshot?.();
+  const snapshot = await clipboard.snapshot();
   const sameContent =
     snapshot?.type === "image" &&
     expectedClipboard !== snapshot.content &&
@@ -870,26 +852,26 @@ async function simulateDryRunPaste(
 ): Promise<PasteResult[]> {
   if (test.id === "escape") return [];
   if (test.initialTarget.mode === "none") {
-    if (payload.type === "image") clipboard.writeImage(payload.content);
-    else clipboard.writeText(payload.content);
+    if (payload.type === "image") await clipboard.writeImage(payload.content);
+    else await clipboard.writeText(payload.content);
     return [simulatedResult("copied-only", true, false)];
   }
-  if (payload.type === "image") clipboard.writeImage(payload.content);
-  else clipboard.writeText(payload.content);
+  if (payload.type === "image") await clipboard.writeImage(payload.content);
+  else await clipboard.writeText(payload.content);
   if (!driver.isValid())
     return [simulatedResult("target-stale", true, false)];
 
-  const staged = clipboard.snapshot();
+  const staged = await clipboard.snapshot();
   await driver.applyPaste(staged.content, staged.type);
   const results = [simulatedResult("confirmed", true, true)];
   if (test.id === "double-enter")
     results.push(simulatedResult("unsupported", false, false));
-  if (test.id === "external-mutation") clipboard.writeText(EXTERNAL);
+  if (test.id === "external-mutation") await clipboard.writeText(EXTERNAL);
   else if (
     test.source === "quick-armory" &&
     test.retainConfirmedItemInClipboard === false
   )
-    clipboard.writeText(PREVIOUS);
+    await clipboard.writeText(PREVIOUS);
   return results;
 }
 
@@ -916,14 +898,14 @@ async function executeAttempt(
     ...(app.driver === "collaboration" && !dryRun ? { manual: true } : {}),
   };
   try {
-    prior = dryRun ? undefined : clipboard.snapshot();
+    prior = dryRun ? undefined : await clipboard.snapshot();
     if (prior?.complete === false)
       throw new Error(
-        "Original clipboard formats cannot be restored faithfully",
+        `Original clipboard formats cannot be restored faithfully: ${prior.formats?.join(",")}`,
       );
     await driver.prepare(test);
     if (driver.provenance) manualProvenance.add(driver.provenance());
-    clipboard.writeText(PREVIOUS);
+    await clipboard.writeText(PREVIOUS);
     await driver.activate();
 
     let lease: RustTargetLease | null = null;
@@ -988,7 +970,7 @@ async function executeAttempt(
       else if (test.id === "external-mutation") {
         results = [
           await paste(async () => {
-            clipboard.writeText(EXTERNAL);
+            await clipboard.writeText(EXTERNAL);
           }),
         ];
       } else results = [await paste()];
@@ -1015,7 +997,7 @@ async function executeAttempt(
             observedImage !== undefined &&
             !imagePixelsEqual(observedImage ?? "", test.payload)
           ? "target mismatch"
-          : failureReason(results, actual, clipboard, injections, test);
+          : await failureReason(results, actual, clipboard, injections, test);
     if (
       !reason &&
       injections > 0 &&
@@ -1023,6 +1005,17 @@ async function executeAttempt(
       observedLatency === null
     )
       reason = "target mismatch";
+    if (reason && !dryRun)
+      process.stderr.write(
+        `[paste-matrix] ${app.id}/${test.id}#${repetition} ${reason}: ${JSON.stringify({
+          results,
+          actual,
+          expected: test.expected.targetText,
+          decoy,
+          injections,
+          latency: observedLatency,
+        })}\n`,
+      );
     const latencyMs =
       !reason && injections > 0 && app.driver !== "collaboration"
         ? observedLatency
@@ -1162,7 +1155,7 @@ async function main(): Promise<void> {
       process.stdout
         .write(`Usage: paste-matrix [--adapter window-keystroke] [--report path] [--apps id,id] [--cases id,id] [--repetitions N] [--dry-run] [--simulate-failure-rate 0..1] [--help]
 
-Windows hardware prerequisites: run from an interactive, unlocked Windows desktop (not a service/RDP-disconnected session) with PowerShell 5.1 STA, .NET Windows Forms/System.Drawing, Notepad, VS Code CLI (code), Microsoft Word COM, Chrome, Edge, Firefox, and Playwright browser binaries installed. Permit foreground focus and clipboard access; turn off other clipboard managers for the run. Close unsaved fixtures/popups; the runner creates temporary documents and restores only faithfully representable clipboard formats. Keep --report under artifacts/ (default: artifacts/paste-window-keystroke.json). For collaboration runs, sign into Teams or Slack, choose the actual app and About-screen version, and verify each attempted paste, image pixels/dimensions and decoy draft manually. Only a complete hardware matrix can pass the gate; --dry-run exercises orchestration, not desktop integration.
+Windows hardware prerequisites: run from an interactive, unlocked Windows desktop (not a service/RDP-disconnected session) with PowerShell 5.1 STA, PowerShell 7 (pwsh, for the Win32 input and clipboard agent in tests/windows/app-roundtrip), .NET Windows Forms/System.Drawing, Notepad, VS Code CLI (code), Microsoft Word COM, Chrome, Edge, Firefox, and Playwright browser binaries installed. Permit foreground focus and clipboard access; turn off other clipboard managers for the run. Close unsaved fixtures/popups; the runner creates temporary documents and restores only faithfully representable clipboard formats. Keep --report under artifacts/ (default: artifacts/paste-window-keystroke.json). For collaboration runs, sign into Teams or Slack, choose the actual app and About-screen version, and verify each attempted paste, image pixels/dimensions and decoy draft manually. Only a complete hardware matrix can pass the gate; --dry-run exercises orchestration, not desktop integration.
 Real runs start the desktop-e2e-tools test-only paste-interop CLI, which uses the Rust Windows clipboard, target adapter, and paste transaction service. --dry-run uses deterministic simulated target state and performs no Windows injection.
 `);
       return;

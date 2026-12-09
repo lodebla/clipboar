@@ -358,6 +358,29 @@ namespace ClipboarWin4
             return Send(inputs);
         }
 
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+
+        /// <summary>Moves the pointer with one absolute SendInput move, as a mouse does (not SetCursorPos).</summary>
+        public static uint MoveTo(int x, int y)
+        {
+            int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = GetSystemMetrics(78), height = GetSystemMetrics(79);
+            var input = new INPUT { type = INPUT_MOUSE };
+            input.u.mi.dx = (int)Math.Round((x - left) * 65535.0 / Math.Max(1, width - 1));
+            input.u.mi.dy = (int)Math.Round((y - top) * 65535.0 / Math.Max(1, height - 1));
+            // MOUSEEVENTF_MOVE | MOUSEEVENTF_VIRTUALDESK | MOUSEEVENTF_ABSOLUTE
+            input.u.mi.dwFlags = 0x0001 | 0x4000 | 0x8000;
+            return Send(new List<INPUT> { input });
+        }
+
+        /// <summary>Presses or releases one mouse button where the pointer is.</summary>
+        public static uint Button(string button, bool up)
+        {
+            bool right = string.Equals(button, "right", StringComparison.OrdinalIgnoreCase);
+            var input = new INPUT { type = INPUT_MOUSE };
+            input.u.mi.dwFlags = right ? (up ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_RIGHTDOWN) : (up ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_LEFTDOWN);
+            return Send(new List<INPUT> { input });
+        }
+
         public static Dictionary<string, object> Clipboard()
         {
             var result = new Dictionary<string, object>();
@@ -456,6 +479,151 @@ namespace ClipboarWin4
             }
             result["foreground"] = Foreground();
             return result;
+        }
+    }
+
+    /// <summary>
+    /// Puts content on the clipboard as another application does: the clipboard is opened with a
+    /// visible window of this process as its owner, so a clipboard manager attributes the change to
+    /// this process rather than to the window that happens to be in the foreground. The window is
+    /// off screen, never activated, and pumps messages on its own thread, so WM_DESTROYCLIPBOARD
+    /// sent by the next writer's EmptyClipboard is answered while the agent waits on stdin.
+    /// </summary>
+    public static class ClipboardSource
+    {
+        public const string Title = "Clipboar test clipboard source";
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr CreateWindowEx(uint exStyle, string className, string title, uint style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+        [DllImport("user32.dll")] static extern int GetMessage(out MSG message, IntPtr hwnd, uint min, uint max);
+        [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG message);
+        [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG message);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(IntPtr owner);
+        [DllImport("user32.dll")] static extern bool CloseClipboard();
+        [DllImport("user32.dll", SetLastError = true)] static extern bool EmptyClipboard();
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetClipboardData(uint format, IntPtr data);
+        [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+        [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+        [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern IntPtr GlobalFree(IntPtr handle);
+
+        const uint WS_POPUP = 0x80000000, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+        const int SW_SHOWNOACTIVATE = 4;
+        const uint CF_UNICODETEXT = 13, CF_DIB = 8, GMEM_MOVEABLE = 0x2;
+
+        static readonly object Gate = new object();
+        static IntPtr window = IntPtr.Zero;
+
+        public static IntPtr Window()
+        {
+            lock (Gate)
+            {
+                if (window != IntPtr.Zero) return window;
+                var created = new ManualResetEventSlim(false);
+                Exception failure = null;
+                var thread = new Thread(() =>
+                {
+                    IntPtr hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", Title, WS_POPUP, -32000, -32000, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    if (hwnd == IntPtr.Zero) failure = new Win32Exception(Marshal.GetLastWin32Error(), "CreateWindowEx failed");
+                    else { ShowWindow(hwnd, SW_SHOWNOACTIVATE); window = hwnd; }
+                    created.Set();
+                    if (hwnd == IntPtr.Zero) return;
+                    MSG message;
+                    while (GetMessage(out message, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref message); DispatchMessage(ref message); }
+                });
+                thread.IsBackground = true;
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                created.Wait();
+                if (failure != null) throw failure;
+                return window;
+            }
+        }
+
+        static IntPtr Global(byte[] bytes)
+        {
+            IntPtr handle = GlobalAlloc(GMEM_MOVEABLE, new UIntPtr((uint)bytes.Length));
+            if (handle == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), "GlobalAlloc failed");
+            IntPtr locked = GlobalLock(handle);
+            try { Marshal.Copy(bytes, 0, locked, bytes.Length); }
+            finally { GlobalUnlock(handle); }
+            return handle;
+        }
+
+        /// <summary>Empties the clipboard as its owner and sets each (format, bytes) pair; none empties it.</summary>
+        static Dictionary<string, object> Put(params KeyValuePair<uint, byte[]>[] formats)
+        {
+            IntPtr owner = Window();
+            bool open = false;
+            for (int i = 0; i < 40 && !open; i++)
+            {
+                open = OpenClipboard(owner);
+                if (!open) Thread.Sleep(50);
+            }
+            if (!open) throw new Win32Exception(Marshal.GetLastWin32Error(), "OpenClipboard failed");
+            try
+            {
+                if (!EmptyClipboard()) throw new Win32Exception(Marshal.GetLastWin32Error(), "EmptyClipboard failed");
+                foreach (var format in formats)
+                {
+                    IntPtr handle = Global(format.Value);
+                    if (SetClipboardData(format.Key, handle) == IntPtr.Zero)
+                    {
+                        int error = Marshal.GetLastWin32Error();
+                        GlobalFree(handle);
+                        throw new Win32Exception(error, "SetClipboardData(" + format.Key + ") failed");
+                    }
+                }
+            }
+            finally { CloseClipboard(); }
+            var result = new Dictionary<string, object>();
+            result["sequence"] = GetClipboardSequenceNumber();
+            result["owner"] = "0x" + GetClipboardOwner().ToInt64().ToString("X");
+            result["source"] = "0x" + owner.ToInt64().ToString("X");
+            return result;
+        }
+
+        public static Dictionary<string, object> Clear() { return Put(); }
+
+        public static Dictionary<string, object> SetText(string text)
+        {
+            return Put(new KeyValuePair<uint, byte[]>(CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0")));
+        }
+
+        /// <summary>A 24-bit bottom-up CF_DIB from top-down rows of `stride` bytes (BGR, 4-byte aligned).</summary>
+        public static Dictionary<string, object> SetBitmap24(int width, int height, int stride, byte[] topDown)
+        {
+            if (width <= 0 || height <= 0 || stride < width * 3 || stride % 4 != 0 || topDown.Length < stride * height)
+                throw new ArgumentException("Invalid 24-bit bitmap rows");
+            var dib = new byte[40 + stride * height];
+            BitConverter.GetBytes(40).CopyTo(dib, 0);
+            BitConverter.GetBytes(width).CopyTo(dib, 4);
+            BitConverter.GetBytes(height).CopyTo(dib, 8);
+            BitConverter.GetBytes((short)1).CopyTo(dib, 12);
+            BitConverter.GetBytes((short)24).CopyTo(dib, 14);
+            BitConverter.GetBytes(stride * height).CopyTo(dib, 20);
+            for (int row = 0; row < height; row++)
+                Buffer.BlockCopy(topDown, row * stride, dib, 40 + (height - 1 - row) * stride, stride);
+            return Put(new KeyValuePair<uint, byte[]>(CF_DIB, dib));
+        }
+
+        public static Dictionary<string, object> SetSolid(int size, byte red, byte green, byte blue)
+        {
+            int stride = (size * 3 + 3) & ~3;
+            var rows = new byte[stride * size];
+            for (int row = 0; row < size; row++)
+                for (int column = 0; column < size; column++)
+                {
+                    int offset = row * stride + column * 3;
+                    rows[offset] = blue; rows[offset + 1] = green; rows[offset + 2] = red;
+                }
+            return SetBitmap24(size, size, stride, rows);
         }
     }
 }

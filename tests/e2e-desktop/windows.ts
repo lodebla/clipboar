@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { win32Agent } from "../windows/win32-agent-client";
 import { expect } from "@playwright/test";
 import { Key, type TransformElement, type TransformReturn } from "webdriverio";
 import type { DesktopApp } from "./desktop-app";
@@ -164,7 +165,11 @@ export class TauriWindow {
       } catch (error) {
         if (!isStaleElement(error)) throw error;
       }
-      if (Date.now() >= deadline) throw new Error(failure());
+      if (Date.now() >= deadline) {
+        // A lookup in a hidden or unfocused window fails the same way as a missing element.
+        const native = await this.app.control.windowInfo(this.windowLabel).catch((error: unknown) => String(error));
+        throw new Error(`${failure()}; native window: ${JSON.stringify(native)}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, LOCATOR_RETRY_MS));
     }
   }
@@ -228,12 +233,18 @@ export class TauriWindow {
 
   /**
    * Clicks a control that asks `window.confirm()` and answers like a user. In the app
-   * `tauri-plugin-dialog` backs it with a modal GTK message dialog outside the webview, so
-   * WebDriver's alert commands never see it; XTEST answers it instead (Escape cancels, OK
-   * is the right half of GTK's bottom button row). The dialog is activated first: the window
-   * manager need not focus it, and GTK ignores keys sent to an unfocused window.
+   * `tauri-plugin-dialog` backs it with a modal native message dialog outside the webview, so
+   * WebDriver's alert commands never see it. On Linux it is a GTK dialog and XTEST answers it
+   * (Escape cancels, OK is the right half of GTK's bottom button row); on Windows it is the
+   * app's `#32770` message box and SendInput answers it (Escape cancels, Enter takes the
+   * default OK button). The dialog is activated first: neither the window manager nor Windows
+   * need focus it, and keys go to the focused window.
    */
   async clickAndConfirm(element: WebElement, answer: "ok" | "cancel" = "ok"): Promise<void> {
+    if (process.platform === "win32") {
+      await this.clickAndConfirmWindows(element, answer);
+      return;
+    }
     const before = new Set(confirmDialogs());
     await element.click();
     let dialog: string | undefined;
@@ -254,6 +265,29 @@ export class TauriWindow {
       ]);
     }
     await expect.poll(() => confirmDialogs().includes(dialog!)).toBe(false);
+  }
+
+  private async clickAndConfirmWindows(element: WebElement, answer: "ok" | "cancel"): Promise<void> {
+    const agent = await win32Agent();
+    const { pid } = await this.app.control.runtimeStatus();
+    const dialogs = async (): Promise<string[]> => (await agent.windows(pid))
+      .filter((window) => window.Visible && window.ClassName === "#32770" && window.Title === CONFIRM_DIALOG_TITLE)
+      .map((window) => window.Hwnd);
+    const before = new Set(await dialogs());
+    await element.click();
+    let dialog: string | undefined;
+    try {
+      await expect.poll(async () => {
+        dialog = (await dialogs()).find((hwnd) => !before.has(hwnd));
+        return dialog !== undefined;
+      }).toBe(true);
+    } catch (error) {
+      throw new Error(`No new "${CONFIRM_DIALOG_TITLE}" #32770 dialog of process ${pid}; its windows: ${JSON.stringify(await agent.windows(pid))}`, { cause: error });
+    }
+    const activation = await agent.activate(dialog!);
+    if (!activation.Ok) throw new Error(`The confirmation dialog did not take the foreground: ${JSON.stringify(activation)}`);
+    await agent.keys(answer === "cancel" ? "escape" : "enter");
+    await expect.poll(async () => (await dialogs()).includes(dialog!)).toBe(false);
   }
 
   /** Rendered text of a candidate, or "" once a virtualized re-render has removed it. */
@@ -460,8 +494,9 @@ export async function clickTrayItem(app: DesktopApp, id: string): Promise<void> 
 }
 
 /**
- * Real X11 input through XTEST (`xdotool`). WebKitWebDriver synthesizes pointer and key actions
- * inside the webview, so GTK drag-and-drop grabs and window-manager moves never receive them.
+ * Real input outside the webview: WebKitWebDriver and msedgedriver synthesize pointer and key
+ * actions inside the webview, so native drag-and-drop, window-manager moves and native dialogs
+ * never receive them. Linux uses X11 XTEST (`xdotool`), Windows SendInput through the Win32 agent.
  */
 function xdotool(args: string[]): string {
   const result = spawnSync("xdotool", args, { encoding: "utf8" });
@@ -482,6 +517,14 @@ function confirmDialogs(): string[] {
  */
 export async function nativeHover(window: TauriWindow, element: WebElement): Promise<void> {
   const point = await window.screenPoint(element);
+  if (process.platform === "win32") {
+    const agent = await win32Agent();
+    await agent.move(0, 0);
+    await delay(30);
+    await agent.move(point.x, point.y);
+    await delay(50);
+    return;
+  }
   xdotool([
     "mousemove", "0", "0", "sleep", "0.03",
     "mousemove", String(point.x), String(point.y), "sleep", "0.05",
@@ -498,27 +541,50 @@ export async function nativePointerDrag(
 ): Promise<void> {
   const start = await window.screenPoint(element);
   const steps = 10;
-  const moves = Array.from({ length: steps }, (_, step) => [
-    "mousemove", String(Math.round(start.x + (dx * (step + 1)) / steps)), String(Math.round(start.y + (dy * (step + 1)) / steps)),
-    "sleep", "0.03",
-  ]).flat();
+  const points = Array.from({ length: steps }, (_, step) => ({
+    x: Math.round(start.x + (dx * (step + 1)) / steps),
+    y: Math.round(start.y + (dy * (step + 1)) / steps),
+  }));
+  if (process.platform === "win32") {
+    const agent = await win32Agent();
+    await agent.move(start.x, start.y);
+    await delay(100);
+    await agent.button(false);
+    await delay(120);
+    for (const point of points) {
+      await agent.move(point.x, point.y);
+      await delay(30);
+    }
+    if (release) await agent.button(true);
+    return;
+  }
   xdotool([
     "mousemove", String(start.x), String(start.y), "sleep", "0.1",
     "mousedown", "1", "sleep", "0.12",
-    ...moves,
+    ...points.flatMap((point) => ["mousemove", String(point.x), String(point.y), "sleep", "0.03"]),
     ...(release ? ["mouseup", "1"] : []),
   ]);
 }
 
 /** Moves the real pointer to the screen corner, away from every overlay. */
-export function parkNativePointer(): void {
-  xdotool(["mousemove", "0", "0"]);
+export async function parkNativePointer(): Promise<void> {
+  if (process.platform === "win32") await (await win32Agent()).move(0, 0);
+  else xdotool(["mousemove", "0", "0"]);
 }
 
-export function nativePointerUp(): void {
-  xdotool(["mouseup", "1"]);
+export async function nativePointerUp(): Promise<void> {
+  if (process.platform === "win32") await (await win32Agent()).button(true);
+  else xdotool(["mouseup", "1"]);
 }
 
-export function nativeKey(key: string): void {
-  xdotool(["key", key]);
+/** One key by its xdotool name (`Escape`); the Win32 agent takes the same name in lower case. */
+export async function nativeKey(key: string): Promise<void> {
+  if (process.platform === "win32") await (await win32Agent()).keys(key.toLowerCase());
+  else xdotool(["key", key]);
+}
+
+async function delay(milliseconds: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, milliseconds);
+  await promise;
 }
