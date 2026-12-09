@@ -17,7 +17,8 @@ Set-Location -LiteralPath $env:GITHUB_WORKSPACE
   "Integrity: $label"
   "node $(node --version); tauri-driver $env:TAURI_DRIVER_PATH; msedgedriver $env:TAURI_NATIVE_DRIVER"
   # playwright.desktop.config.ts writes results.json under .artifacts/browser-qa/desktop-e2e/<run>.
-  npx playwright test --config playwright.desktop.config.ts 2>&1
+  # Bounded below the step's timeout, so a hung spec still leaves results.json and this log.
+  npx playwright test --config playwright.desktop.config.ts --global-timeout 2100000 2>&1
   "PLAYWRIGHT_EXIT=$LASTEXITCODE"
 } 2>&1 | Tee-Object -FilePath $log
 $match = Select-String -LiteralPath $log -Pattern '^PLAYWRIGHT_EXIT=(\d+)' | Select-Object -Last 1
