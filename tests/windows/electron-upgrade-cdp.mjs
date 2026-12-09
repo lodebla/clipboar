@@ -229,14 +229,15 @@ async function listItems() {
   }
 }
 
-// A page may not be allowed to read payloads; then the list preview stands in, and the error is reported.
-async function content(id) {
+// The item's full text through getPayload. The list preview is never a substitute: a failed read is
+// returned with its reason, and compare() fails on it.
+async function payloadOf(id) {
   try {
     const response = await api("getPayload", id);
-    return response?.success ? response.payload?.content ?? null : null;
+    if (response?.success && typeof response.payload?.content === "string") return { content: response.payload.content, error: null };
+    return { content: null, error: `getPayload answered ${JSON.stringify(response)?.slice(0, 300)}` };
   } catch (error) {
-    report.payloadError ??= String(error?.message ?? error);
-    return null;
+    return { content: null, error: String(error?.message ?? error).split("\n")[0] };
   }
 }
 
@@ -327,7 +328,10 @@ const PROBES = [
   { key: "plain", text: `WIN7 upgrade probe 1: plain text ${values.marker ?? ""}`.trim() },
   { key: "unicode", text: "WIN7 probe 2 \u2014 Unicode: \u00e0\u00e8\u00ec\u00f2\u00f9 \u20ac \u65e5\u672c\u8a9e \ud83d\ude42" },
   { key: "link", text: `https://example.com/win7-probe-3?run=${encodeURIComponent(values.marker ?? "local")}` },
-  { key: "multiline", text: "WIN7 probe 4\r\nline two\r\n\tindented line three" },
+  // 2,598 characters: far longer than the 512-unit list preview of both apps, so a preview can
+  // never equal this payload.
+  { key: "multiline", text: ["WIN7 probe 4", "line two", "\tindented line three",
+    ...Array.from({ length: 40 }, (_, i) => `line ${i + 4} of probe 4: longer than the list preview of either app`)].join("\r\n") },
   { key: "pinned", text: "WIN7 probe 5: pinned in Electron" },
   { key: "slot", text: "WIN7 probe 6: Quick Slot 1 in Electron" },
 ];
@@ -341,7 +345,7 @@ async function create() {
   const crypto = await optional("getCryptoStatus");
   step("crypto status", { crypto });
   const known = new Map();
-  for (const item of await listItems()) known.set(item.id, await content(item.id));
+  for (const item of await listItems()) known.set(item.id, (await payloadOf(item.id)).content);
   step("items before creation", { count: known.size, contents: [...known.values()] });
   const expected = { items: [], pinnedId: null, slot: null, snippet: null, shared: {}, desktop: {}, crypto };
   for (const probe of PROBES) {
@@ -351,7 +355,9 @@ async function create() {
       captured = await waitFor(`capture of ${probe.key}`, async () => {
         for (const item of await listItems()) {
           if (known.has(item.id)) continue;
-          const text = (await content(item.id)) ?? item.content ?? item.preview ?? null;
+          const payload = await payloadOf(item.id);
+          if (payload.error) report.payloadError ??= payload.error;
+          const text = payload.content ?? item.content ?? item.preview ?? null;
           known.set(item.id, text);
           const firstLine = normalize(probe.text).split("\n")[0];
           if (normalize(text) === normalize(probe.text) || (report.payloadError && normalize(text).includes(firstLine))) return { item, text: probe.text };
@@ -441,8 +447,8 @@ async function read() {
   const items = await listItems();
   report.items = [];
   for (const item of items) {
-    const payload = await content(item.id);
-    report.items.push({ ...item, content: payload ?? item.content ?? item.preview ?? null, contentSource: payload === null ? "list-preview" : "payload" });
+    const payload = await payloadOf(item.id);
+    report.items.push({ ...item, content: payload.content ?? item.content ?? item.preview ?? null, contentSource: payload.error ? "list-preview" : "payload", payloadError: payload.error });
   }
   report.quickSlots = await optional("getQuickSlots");
   report.shared = settingsOf(await optional("getSharedSettings"));
@@ -459,11 +465,12 @@ async function read() {
 }
 
 function compare(expected) {
-  const result = { missing: [], contentMismatch: [], pinnedMismatch: [], slotMismatch: null, snippetMismatch: null, settingsMismatch: [], present: [] };
+  const result = { missing: [], payloadFailed: [], contentMismatch: [], pinnedMismatch: [], slotMismatch: null, snippetMismatch: null, settingsMismatch: [], present: [] };
   const byId = new Map(report.items.map((item) => [item.id, item]));
   for (const want of expected.items) {
     const got = byId.get(want.id) ?? report.items.find((item) => normalize(item.content) === normalize(want.content));
     if (!got) { result.missing.push({ key: want.key, id: want.id, content: want.content }); continue; }
+    if (got.contentSource !== "payload") result.payloadFailed.push({ key: want.key, id: got.id, error: got.payloadError });
     if (normalize(got.content) !== normalize(want.content)) result.contentMismatch.push({ key: want.key, want: want.content, got: got.content });
     const wantPinned = (expected.pinnedIds ?? [expected.pinnedId]).includes(want.id);
     if (pinnedOf(got) !== wantPinned) result.pinnedMismatch.push({ key: want.key, want: wantPinned, got: pinnedOf(got) });
@@ -487,7 +494,7 @@ function compare(expected) {
     const got = getPath(report.desktop, key);
     if (got !== value) result.settingsMismatch.push({ scope: "desktop", key, want: value, got: got ?? null });
   }
-  result.ok = !result.missing.length && !result.contentMismatch.length && !result.pinnedMismatch.length &&
+  result.ok = !result.missing.length && !result.payloadFailed.length && !result.contentMismatch.length && !result.pinnedMismatch.length &&
     !result.slotMismatch && !result.snippetMismatch && !result.settingsMismatch.length;
   report.comparison = result;
   step("comparison with the Electron data", result);

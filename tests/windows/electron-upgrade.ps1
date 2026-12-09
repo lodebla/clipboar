@@ -74,6 +74,10 @@ $ElectronPort = 9223
 $TauriPort = 9222
 $ReadyTimeoutSeconds = 90
 $CoexistSeconds = 20
+# Electron user-data files (relative to %APPDATA%\ClipBoard Manager) the Tauri first start may
+# change, remove or add, each with the reason; anything else it touches fails T2-files. Empty: in
+# run 48341636421 the Tauri first start changed no file in any of the four variants.
+$TauriFirstStartWrites = [ordered]@{}
 $Driver = Join-Path $PSScriptRoot 'electron-upgrade-cdp.mjs'
 $HostName = 'com.lorenzo.clipboard_manager'
 $HostKeys = [ordered]@{
@@ -340,6 +344,15 @@ function Compare-Inventory($Before, $After) {
   return @{ changed = @($changed); removed = @($removed); added = @($added); unchanged = ($old.Count - @($changed).Count - @($removed).Count) }
 }
 
+# Changes between two inventories as "~ path" (changed), "- path" (removed), "+ path" (added): app
+# data only (history store, settings, onboarding, pairing, Local State) unless -AllCategories.
+function Get-InventoryChanges($Before, $After, [switch]$AllCategories) {
+  $diff = Compare-Inventory $Before $After
+  $lines = @(@($diff.changed | ForEach-Object { "~ $_" }) + @($diff.removed | ForEach-Object { "- $_" }) + @($diff.added | ForEach-Object { "+ $_" }))
+  if ($AllCategories) { return $lines }
+  return @($lines | Where-Object { (Get-DataCategory $_.Substring(2)) -notin @('Chromium runtime state', 'profile lock') })
+}
+
 function Get-Snapshot($State, [string]$Name, [switch]$WithFiles) {
   $snapshot = [ordered]@{
     name = $Name; atMs = (Get-NowMs)
@@ -475,9 +488,10 @@ function Show-Items([string]$Title, $Report) {
 
 function Format-Comparison($Comparison) {
   if (-not $Comparison) { return 'not compared' }
-  if ($Comparison.ok) { return "all $(@($Comparison.present).Count) items present with content and pin; Quick Slot, snippet tag and settings equal" }
+  if ($Comparison.ok) { return "all $(@($Comparison.present).Count) items present with content (read through getPayload) and pin; Quick Slot, snippet tag and settings equal" }
   $parts = @()
   if (@($Comparison.missing).Count) { $parts += "MISSING items: $((@($Comparison.missing) | ForEach-Object { $_.key }) -join ', ')" }
+  if (@($Comparison.payloadFailed).Count) { $parts += "PAYLOAD NOT READ: $((@($Comparison.payloadFailed) | ForEach-Object { "$($_.key) ($($_.error))" }) -join ', ')" }
   if (@($Comparison.contentMismatch).Count) { $parts += "content differs: $((@($Comparison.contentMismatch) | ForEach-Object { $_.key }) -join ', ')" }
   if (@($Comparison.pinnedMismatch).Count) { $parts += "pin differs: $((@($Comparison.pinnedMismatch) | ForEach-Object { $_.key }) -join ', ')" }
   if ($Comparison.slotMismatch) { $parts += "Quick Slot differs: $($Comparison.slotMismatch | ConvertTo-Json -Depth 5 -Compress)" }
@@ -697,6 +711,8 @@ function Invoke-TauriInstall($State) {
   $electronBefore = @(Get-MainPids $State 'electron')
   Write-Host "Tauri installer $($installer.Name) SHA-256 $sha; Electron main processes before: $($electronBefore -join ', ')"
   if ($ElectronAtInstall -eq 'running' -and $electronBefore.Count -eq 0) { throw 'Electron should be running for this variant but is not' }
+  $electronAny = @(Get-CmProcesses $State | Where-Object app -eq 'electron')
+  if ($ElectronAtInstall -eq 'closed' -and $electronAny.Count) { throw "Electron should be closed for this variant but runs: $(($electronAny | ForEach-Object { "$($_.role)#$($_.pid) $($_.path)" }) -join ', ')" }
   $filesBefore = @(Get-FileInventory $UserData)
   $before = Get-Snapshot $State 'before-tauri-install'
   $run = Invoke-Installer $installer.FullName
@@ -752,6 +768,9 @@ function Invoke-TauriFirstStart($State) {
       Start-Sleep -Seconds 5
     }
     if (@(Get-MainPids $State 'electron').Count -eq 0) { throw 'Electron should be running for the Tauri start but is not' }
+    # Hash baseline before any Tauri start, Electron running and settled: the refused start must
+    # change no app-data file.
+    $baseline = @(Get-FileInventory $UserData)
     $snapshotBefore = Get-Snapshot $State 'before-tauri-start-with-electron'
     $attempt = Test-Coexistence $State 'tauri' 'tauri-while-electron-runs'
     $snapshotAfter = Get-Snapshot $State 'after-tauri-start-with-electron'
@@ -759,17 +778,22 @@ function Invoke-TauriFirstStart($State) {
     $dialog = @($attempt.windows | Where-Object { $_ -match 'installazione sta usando il profilo|Another desktop installation' })
     # A Tauri process waiting in that dialog has not started its runtime: no capture, no tray.
     $attempt.blockedByDialog = $dialog.Count -ge 1
-    $State.tauriWhileElectron = $attempt
-    $ok = $attempt.firstStillAlive -and $dialog.Count -ge 1 -and @($diff.autostart.added).Count -eq 0 -and @($diff.hosts.added).Count -eq 0
-    Set-Criterion $State 'T3-tauri-second' $(if ($ok) { 'pass' } else { 'fail' }) "Tauri started while Electron runs: Tauri process alive after $CoexistSeconds s: $($attempt.secondAlive) (exit code $($attempt.secondExitCode)); Electron still running: $($attempt.firstStillAlive); Tauri windows: $(if ($attempt.windows.Count) { $attempt.windows -join ' || ' } else { 'none' }); pipes $($attempt.pipesBefore -join ',') -> $($attempt.pipesAfter -join ','); Run/host changes by that start: $(@($diff.autostart.added).Count)/$(@($diff.hosts.added).Count); stderr: $($attempt.stderr)"
     Stop-App $State 'tauri'
+    $probeChanges = @(Get-InventoryChanges $baseline @(Get-FileInventory $UserData))
+    $attempt.appDataChanges = $probeChanges
+    $State.tauriWhileElectron = $attempt
+    $ok = $attempt.firstStillAlive -and $dialog.Count -ge 1 -and @($diff.autostart.added).Count -eq 0 -and @($diff.hosts.added).Count -eq 0 -and $probeChanges.Count -eq 0
+    Set-Criterion $State 'T3-tauri-second' $(if ($ok) { 'pass' } else { 'fail' }) "Tauri started while Electron runs: Tauri process alive after $CoexistSeconds s: $($attempt.secondAlive) (exit code $($attempt.secondExitCode)); Electron still running: $($attempt.firstStillAlive); Tauri windows: $(if ($attempt.windows.Count) { $attempt.windows -join ' || ' } else { 'none' }); pipes $($attempt.pipesBefore -join ',') -> $($attempt.pipesAfter -join ','); Run/host changes by that start: $(@($diff.autostart.added).Count)/$(@($diff.hosts.added).Count); app-data files changed by that start (hashes): $(if ($probeChanges.Count) { $probeChanges -join ', ' } else { 'none' }); stderr: $($attempt.stderr)"
     Stop-App $State 'electron'
+  } else {
+    # Hash baseline before any Tauri start: Electron's files as it left them, before the Tauri installer ran.
+    $baseline = @($State.electronClosedFiles)
   }
   if ((Get-AppPipes).Count) { throw "An app pipe is listed before the Tauri first start: $((Get-AppPipes) -join ', ')" }
   $filesBefore = @(Get-FileInventory $UserData)
   Show-Inventory 'User data before the Tauri first start (Electron closed)' $filesBefore
-  $installerDiff = Compare-Inventory @($State.electronClosedFiles) $filesBefore
-  Write-Host "Changed since Electron closed (before any Tauri start): $($installerDiff | ConvertTo-Json -Compress)"
+  $installerChanges = @(Get-InventoryChanges $baseline $filesBefore)
+  Write-Host "App-data changes from the baseline (before any Tauri start) to just before the Tauri first start: $(if ($installerChanges.Count) { $installerChanges -join ', ' } else { 'none' })"
   $before = Get-Snapshot $State 'before-tauri-first-start'
   $launch = Start-AppProcess $State 'tauri' 'tauri-first'
   $readyMs = $null
@@ -785,7 +809,15 @@ function Invoke-TauriFirstStart($State) {
   $running = Get-Snapshot $State 'tauri-running'
   Show-Snapshot $running
   $diffRunning = Show-SnapshotDiff $before $running
+  # Electron started while Tauri runs: hashed before and after (files Tauri holds open read as
+  # unreadable both times; the gate after Tauri stops covers them).
+  $beforeSecond = @(Get-FileInventory $UserData)
   $coexist = Test-Coexistence $State 'electron' 'electron-while-tauri-runs'
+  $secondAll = @(Get-InventoryChanges $beforeSecond @(Get-FileInventory $UserData) -AllCategories)
+  $secondAppChanges = @($secondAll | Where-Object { (Get-DataCategory $_.Substring(2)) -notin @('Chromium runtime state', 'profile lock') })
+  $coexist.lockRefused = "$($coexist.stderr)" -match 'process_singleton_win\.cc.*Lock file can not be created'
+  $coexist.appDataChanges = $secondAppChanges
+  $coexist.otherChanges = @($secondAll | Where-Object { $_ -notin $secondAppChanges })
   $State.electronWhileTauri = $coexist
   Stop-App $State 'tauri'
   $stderr = Show-Log $launch.stderr
@@ -804,20 +836,29 @@ function Invoke-TauriFirstStart($State) {
   Write-Host "added app-data files ($($addedApp.Count)):"; $addedApp | ForEach-Object { Write-Host "  + $_" }
   Write-Host "changed or removed Chromium/lock files ($($otherChanges.Count)):"; $otherChanges | ForEach-Object { Write-Host "  ~ $_" }
   Close-Group
+  # T2-files: every app-data change from the baseline (before any Tauri start) to after the first
+  # start, and every change of any category during the first start (Electron closed) except those
+  # made by Electron's own refused start, must be on the allow-list.
+  $tauriWrites = @(@(Get-InventoryChanges $baseline $filesAfter) + @(Get-InventoryChanges $filesBefore $filesAfter -AllCategories | Where-Object { $_ -notin $coexist.otherChanges }) | Select-Object -Unique)
+  $allowed = @($tauriWrites | Where-Object { $TauriFirstStartWrites.Contains($_.Substring(2)) })
+  $unexplained = @($tauriWrites | Where-Object { -not $TauriFirstStartWrites.Contains($_.Substring(2)) })
+  Write-Host "Allow-list of Electron user-data files the Tauri first start may write: $(if ($TauriFirstStartWrites.Count) { ($TauriFirstStartWrites.Keys | ForEach-Object { "$_ ($($TauriFirstStartWrites[$_]))" }) -join '; ' } else { 'empty (none)' })"
+  Write-Host "Changes attributed to Tauri: allowed $($allowed.Count)$(if ($allowed.Count) { " ($($allowed -join ', '))" }); unexplained $($unexplained.Count)$(if ($unexplained.Count) { " ($($unexplained -join ', '))" })"
   $localStateChanged = 'Local State' -in @(@($fileDiff.changed) + @($fileDiff.removed))
   $comparison = $read.comparison
   $autoUnlocked = if ($Mode -eq 'encrypted') { $read.crypto -and -not $read.crypto.error -and $read.crypto.mode -eq 'encrypted' -and -not $read.crypto.locked } else { $null }
   $State.tauriFirstStart = @{ readyMs = $readyMs; pages = $pages; firstRunShown = $firstRunShown; onboardingShown = $onboardingShown; driverError = $read.error
     crypto = $read.crypto; autoUnlocked = $autoUnlocked; unlock = $read.unlock; comparison = $comparison; items = @($read.items).Count; stderr = $stderr
-    changedFiles = $changedApp; removedFiles = $removedApp; addedFiles = $addedApp; otherChanges = $otherChanges; localStateChanged = $localStateChanged
+    changedFiles = $changedApp; removedFiles = $removedApp; addedFiles = $addedApp; otherChanges = $otherChanges; localStateChanged = $localStateChanged; unexplained = $unexplained
     autostartChanges = @(@($diffRunning.autostart.removed | ForEach-Object { "- $_" }) + @($diffRunning.autostart.added | ForEach-Object { "+ $_" }))
     hostChanges = @(@($diffRunning.hosts.removed | ForEach-Object { "- $_" }) + @($diffRunning.hosts.added | ForEach-Object { "+ $_" })) }
   $opened = $readyMs -and -not $firstRunShown -and -not $read.error
   $unlockOk = $Mode -ne 'encrypted' -or $autoUnlocked
   Set-Criterion $State 'T2-open' $(if ($opened -and $unlockOk -and -not $onboardingShown) { 'pass' } else { 'fail' }) "pipe after $readyMs ms; first-run window shown: $firstRunShown; onboarding shown: $onboardingShown; pages: $($pages -join ', '); crypto: $($read.crypto | ConvertTo-Json -Compress)$(if ($read.unlock) { "; unlocked only with the passphrase: $($read.unlock | ConvertTo-Json -Compress)" }); driver error: $(if ($read.error) { $read.error } else { 'none' }); stderr: $(if ($stderr) { $stderr -replace '\s+', ' ' } else { 'empty' })"
   Set-Criterion $State 'T2-data' $(if ($comparison -and $comparison.ok) { 'pass' } else { 'fail' }) "read through the Tauri app ($(@($read.items).Count) items): $(Format-Comparison $comparison)"
-  Set-Criterion $State 'T2-files' $(if ($localStateChanged -or $removedApp.Count) { 'fail' } elseif ($changedApp.Count -or $addedApp.Count) { 'report' } else { 'pass' }) "app-data files before/after the Tauri first start: $($fileDiff.unchanged) unchanged, $($changedApp.Count) changed$(if ($changedApp.Count) { " ($($changedApp -join ', '))" }), $($removedApp.Count) removed$(if ($removedApp.Count) { " ($($removedApp -join ', '))" }), $($addedApp.Count) added$(if ($addedApp.Count) { " ($($addedApp -join ', '))" }); Local State changed: $localStateChanged; Chromium/lock files changed or removed: $($otherChanges.Count)"
-  Set-Criterion $State 'T3-electron-second' $(if (-not $coexist.bothRunning -and $coexist.firstStillAlive) { 'pass' } else { 'fail' }) "Electron started while Tauri runs: Electron alive after $CoexistSeconds s: $($coexist.secondAlive) (exit code $($coexist.secondExitCode)); Tauri still running: $($coexist.firstStillAlive); Electron windows: $(if ($coexist.windows.Count) { $coexist.windows -join ' || ' } else { 'none' }); pipes $($coexist.pipesBefore -join ',') -> $($coexist.pipesAfter -join ','); stderr: $($coexist.stderr)"
+  Set-Criterion $State 'T2-files' $(if ($unexplained.Count) { 'fail' } else { 'pass' }) "changes attributed to Tauri (app data since the baseline before any Tauri start, every file during the first start): $(if ($unexplained.Count) { "UNEXPLAINED $($unexplained -join ', ')" } else { 'none unexplained' }); allowed: $(if ($allowed.Count) { $allowed -join ', ' } else { 'none' }); allow-list: $(if ($TauriFirstStartWrites.Count) { @($TauriFirstStartWrites.Keys) -join ', ' } else { 'empty' }); before/after the first start: $($fileDiff.unchanged) unchanged, $($changedApp.Count) app-data changed, $($removedApp.Count) removed, $($addedApp.Count) added; Local State changed: $localStateChanged; Chromium/lock files changed or removed: $($otherChanges.Count)"
+  $electronRefused = -not $coexist.bothRunning -and $coexist.firstStillAlive -and $coexist.lockRefused -and $secondAppChanges.Count -eq 0
+  Set-Criterion $State 'T3-electron-second' $(if ($electronRefused) { 'pass' } else { 'fail' }) "Electron started while Tauri runs: Electron alive after $CoexistSeconds s: $($coexist.secondAlive) (exit code $($coexist.secondExitCode)); Tauri still running: $($coexist.firstStillAlive); refused by the profile lock (process_singleton_win.cc 'Lock file can not be created' in its output): $($coexist.lockRefused); app-data files changed by that start (hashes): $(if ($secondAppChanges.Count) { $secondAppChanges -join ', ' } else { 'none' }); Chromium files it changed: $(if ($coexist.otherChanges.Count) { $coexist.otherChanges -join ', ' } else { 'none' }); Electron windows: $(if ($coexist.windows.Count) { $coexist.windows -join ' || ' } else { 'none' }); pipes $($coexist.pipesBefore -join ',') -> $($coexist.pipesAfter -join ','); stderr: $($coexist.stderr)"
   Add-Summary @("- **Tauri first start** on the Electron profile: ready after $readyMs ms, first-run window: $firstRunShown, onboarding: $onboardingShown$(if ($Mode -eq 'encrypted') { ", unlocked automatically from Electron's key: **$autoUnlocked**" }). Items through the Tauri app: **$(Format-Comparison $comparison)**. Electron data files: $(if ($changedApp.Count + $removedApp.Count + $addedApp.Count) { "**not byte-identical**: $($changedApp.Count) changed, $($removedApp.Count) removed, $($addedApp.Count) added" } else { 'byte-identical' }) (Local State changed: $localStateChanged). Electron started while Tauri runs: $(if ($coexist.secondAlive) { '**kept running**' } else { "exited (code $($coexist.secondExitCode))" }).", '')
   Stop-App $State 'electron'
 }
@@ -833,8 +874,11 @@ function Invoke-Autostart($State) {
   $effective = @($managers | Where-Object { $_.enabled -and $_.exeExists })
   $apps = @($effective | ForEach-Object app | Select-Object -Unique)
   $State.autostart = @{ entries = @($managers | ForEach-Object { "$($_.source)\$($_.name) = $($_.command) (enabled $($_.enabled), exe exists $($_.exeExists), $($_.app))" }); effective = $effective.Count; apps = $apps }
-  $ok = $effective.Count -eq 1 -and $apps -contains 'tauri'
-  Set-Criterion $State 'A1' $(if ($ok) { 'pass' } else { 'fail' }) "clipboard-manager autostart entries after the upgrade: $(if ($managers.Count) { $State.autostart.entries -join '; ' } else { 'none' }); effective at logon (enabled, target exists): $($effective.Count) ($($apps -join ', '))"
+  # The single logon entry must start the installed app itself, from the HKCU Run value both apps write.
+  $runExact = $effective.Count -eq 1 -and $effective[0].source -eq 'HKCU\Run' -and $State.tauriExe -and
+    [string]::Equals([System.IO.Path]::GetFullPath($effective[0].exe), [System.IO.Path]::GetFullPath($State.tauriExe), [StringComparison]::OrdinalIgnoreCase)
+  $ok = $effective.Count -eq 1 -and $apps -contains 'tauri' -and $runExact
+  Set-Criterion $State 'A1' $(if ($ok) { 'pass' } else { 'fail' }) "clipboard-manager autostart entries after the upgrade: $(if ($managers.Count) { $State.autostart.entries -join '; ' } else { 'none' }); effective at logon (enabled, target exists): $($effective.Count) ($($apps -join ', ')); the one entry is HKCU\Run starting exactly $($State.tauriExe): $runExact"
   Add-Summary @("- **Autostart after the upgrade**: $($effective.Count) clipboard manager(s) start at logon$(if ($effective.Count) { ": $(($effective | ForEach-Object { "``$($_.source)\$($_.name)`` -> ``$($_.command)`` ($($_.app))" }) -join ', ')" }); Startup folders: $(@($entries | Where-Object { $_.source -like '*Startup' }).Count) files.", '')
 }
 
@@ -859,6 +903,8 @@ function Invoke-UninstallTauri($State) {
   $diff = Show-SnapshotDiff $before $after
   $files = Compare-Inventory $before.userData $after.userData
   $tauriLeft = Test-Path -LiteralPath $State.tauriDir
+  $tauriExeLeft = Test-Path -LiteralPath $State.tauriExe
+  $tauriEntriesLeft = @(Get-InstallEntries | Where-Object app -eq 'tauri')
   $electronAlive = $electronPids.Count -gt 0 -and @($electronPids | Where-Object { $_ -in $electronAfter }).Count -eq $electronPids.Count
   $relaunched = $false
   if (-not $electronAlive) { Stop-App $State 'electron'; $electronLaunch = Start-AppProcess $State 'electron' 'electron-after-tauri-uninstall' -DevTools; $relaunched = $true; try { $null = Wait-Pipe $electronLaunch } catch { Write-Host "::warning::$($_.Exception.Message)" } }
@@ -881,8 +927,8 @@ function Invoke-UninstallTauri($State) {
   $nameKills = @($State.uninstallTauriProcesses | Where-Object { $_ -match ' start \d+ taskkill\.exe ' })
   $ok = $run.exitCode -eq 0 -and $electronAlive -and $electronRead.comparison.ok -and $electronReadAfter.comparison.ok -and $electronShortcuts.Count -ge 1 -and
     $tauriShortcutsLeft.Count -eq 0 -and $electronAutostart.Count -ge 1 -and $electronHosts.Count -eq $hostsBeforeElectron.Count -and $profileFilesLost.Count -eq 0 -and
-    $nameKills.Count -eq 0
-  Set-Criterion $State 'U1' $(if ($ok) { 'pass' } else { 'fail' }) "Electron on the profile after the Tauri first start: $(Format-Comparison $electronRead.comparison). Tauri uninstall with Electron running: exit $($run.exitCode) in $($run.seconds) s; Electron main pid(s) before $($electronPids -join ', '), after $($electronAfter -join ', '): kept running: $electronAlive$(if ($relaunched) { ' (relaunched for the read)' }); taskkill started by the uninstall: $(if ($nameKills.Count) { $nameKills -join ' | ' } else { 'none' }); Electron afterwards: $(Format-Comparison $electronReadAfter.comparison); Tauri dir left: $tauriLeft; shortcut changes: $($State.uninstallTauri.shortcutChanges -join ' '); Electron shortcuts working: $($electronShortcuts.Count); autostart changes: $(if ($State.uninstallTauri.autostartChanges.Count) { $State.uninstallTauri.autostartChanges -join ' ' } else { 'none' }); Electron autostart left: $($electronAutostart.Count); host changes: $(if ($State.uninstallTauri.hostChanges.Count) { $State.uninstallTauri.hostChanges -join ' ' } else { 'none' }); app-data files removed: $($profileFilesLost.Count)"
+    $nameKills.Count -eq 0 -and -not $tauriLeft -and -not $tauriExeLeft -and $tauriEntriesLeft.Count -eq 0
+  Set-Criterion $State 'U1' $(if ($ok) { 'pass' } else { 'fail' }) "Electron on the profile after the Tauri first start: $(Format-Comparison $electronRead.comparison). Tauri uninstall with Electron running: exit $($run.exitCode) in $($run.seconds) s; Electron main pid(s) before $($electronPids -join ', '), after $($electronAfter -join ', '): kept running: $electronAlive$(if ($relaunched) { ' (relaunched for the read)' }); taskkill started by the uninstall: $(if ($nameKills.Count) { $nameKills -join ' | ' } else { 'none' }); Electron afterwards: $(Format-Comparison $electronReadAfter.comparison); Tauri removed before the reinstall: dir left: $tauriLeft, $TauriExeName left: $tauriExeLeft, uninstall entry left: $(if ($tauriEntriesLeft.Count) { ($tauriEntriesLeft | ForEach-Object key) -join ', ' } else { 'none' }); shortcut changes: $($State.uninstallTauri.shortcutChanges -join ' '); Electron shortcuts working: $($electronShortcuts.Count); autostart changes: $(if ($State.uninstallTauri.autostartChanges.Count) { $State.uninstallTauri.autostartChanges -join ' ' } else { 'none' }); Electron autostart left: $($electronAutostart.Count); host changes: $(if ($State.uninstallTauri.hostChanges.Count) { $State.uninstallTauri.hostChanges -join ' ' } else { 'none' }); app-data files removed: $($profileFilesLost.Count)"
   Add-Summary @("- **Uninstall Tauri, Electron running**: exit $($run.exitCode); Electron kept running: **$electronAlive**; Electron data afterwards: **$(Format-Comparison $electronReadAfter.comparison)**; Electron autostart kept: $($electronAutostart.Count -ge 1); Electron host registrations kept: $($electronHosts.Count)/$($hostsBeforeElectron.Count); shortcut changes: $(if ($State.uninstallTauri.shortcutChanges.Count) { ($State.uninstallTauri.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
 }
 
