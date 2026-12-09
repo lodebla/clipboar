@@ -166,6 +166,7 @@ export class TauriWindow {
         if (!isStaleElement(error)) throw error;
       }
       if (Date.now() >= deadline) {
+        if (process.platform !== "win32") throw new Error(failure());
         // A lookup in a hidden or unfocused window fails the same way as a missing element.
         const native = await this.app.control.windowInfo(this.windowLabel).catch((error: unknown) => String(error));
         throw new Error(`${failure()}; native window: ${JSON.stringify(native)}`);
@@ -449,12 +450,52 @@ export function windowAt(app: DesktopApp, route: string, label: WindowLabel, tim
   return findRoute(app, route, label, timeoutMs);
 }
 
+/**
+ * Windows only: gives the foreground to the taskbar, so an overlay opens the way the shortcut opens
+ * it, from another application. The E2E target adapter reports the app itself as the target while
+ * one of its windows has focus (then the Tooltip shows «Solo copia»), and in run 48406583349 a
+ * Tooltip reopened while focused ended up hidden. Linux keeps its unchanged path.
+ */
+async function leaveApp(app: DesktopApp): Promise<void> {
+  const agent = await win32Agent();
+  const taskbar = (await agent.windows(0)).find((window) => window.ClassName === "Shell_TrayWnd");
+  if (!taskbar) throw new Error("No Shell_TrayWnd window to take the foreground");
+  const activation = await agent.activate(taskbar.Hwnd);
+  if (!activation.Ok) throw new Error(`The taskbar did not take the foreground: ${JSON.stringify(activation)}`);
+  await expect.poll(async () => {
+    const states = await Promise.all((["tooltip", "armory", "settings"] as const).map((label) =>
+      app.control.windowInfo(label).then((info) => info.focused, () => false)));
+    return states.some(Boolean);
+  }).toBe(false);
+  await delay(300);
+}
+
+/**
+ * Windows only: brings the app window `label` to the foreground through the Win32 agent, as a
+ * user's click would. In run 48406583349 the control channel's `focus` did not focus Settings
+ * while an OLE drag was running. The window is matched by its native bounds.
+ */
+export async function focusNatively(app: DesktopApp, label: WindowLabel): Promise<void> {
+  const agent = await win32Agent();
+  const { pid } = await app.control.runtimeStatus();
+  const { bounds } = await app.control.windowInfo(label);
+  if (!bounds) throw new Error(`${label} has no native bounds`);
+  const windows = await agent.windows(pid);
+  const window = windows.find((candidate) => candidate.Visible && candidate.Left === bounds.x && candidate.Top === bounds.y
+    && candidate.Width === bounds.width && candidate.Height === bounds.height);
+  if (!window) throw new Error(`No native window of ${label} at ${JSON.stringify(bounds)}: ${JSON.stringify(windows)}`);
+  const activation = await agent.activate(window.Hwnd);
+  if (!activation.Ok) throw new Error(`${label} did not take the foreground: ${JSON.stringify(activation)}`);
+}
+
 export async function openTooltip(app: DesktopApp): Promise<TauriWindow> {
+  if (process.platform === "win32") await leaveApp(app);
   await app.control.openTooltip();
   return windowAt(app, "tooltip", "tooltip");
 }
 
 export async function openArmory(app: DesktopApp): Promise<TauriWindow> {
+  if (process.platform === "win32") await leaveApp(app);
   await app.control.openArmory();
   return windowAt(app, "armory", "armory");
 }

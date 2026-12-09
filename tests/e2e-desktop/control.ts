@@ -220,7 +220,13 @@ export class DesktopControl {
     await this.request("writeClipboardText", { text });
   }
 
-  readClipboardText(): Promise<string> {
+  /**
+   * The clipboard's text. On Windows the Win32 agent reads it, as another application would: the
+   * app's own read (`SystemClipboard::read_snapshot`) fails with CLIPBOARD_UNAVAILABLE when the
+   * clipboard changes or is held open while it reads, which a copy the app just made can cause.
+   */
+  async readClipboardText(): Promise<string> {
+    if (process.platform === "win32") return (await (await win32Agent()).clipboard()).text ?? "";
     return this.request("readClipboardText");
   }
 
