@@ -382,9 +382,13 @@ impl ClipboardPort for SystemClipboard {
     }
 }
 
+/// A BMP file of the image's RGB pixels for `CF_BITMAP`. clipboard-win's writer copies only a
+/// 40-byte BITMAPINFOHEADER, so the 108-byte BITMAPV4 header (and its bitfield masks) that the
+/// `image` encoder writes for RGBA pixels made every image with an alpha channel fail to stage.
+/// `CF_BITMAP` carries no alpha anyway.
 #[cfg(windows)]
 fn bitmap_bytes(content: &str) -> DesktopResult<Vec<u8>> {
-    let image = crate::images::decode_data_url(content)?;
+    let image = image::DynamicImage::ImageRgb8(crate::images::decode_data_url(content)?.to_rgb8());
     let mut bmp = std::io::Cursor::new(Vec::new());
     image
         .write_to(&mut bmp, image::ImageFormat::Bmp)
