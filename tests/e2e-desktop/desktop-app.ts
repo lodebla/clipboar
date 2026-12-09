@@ -8,6 +8,7 @@ import { CARGO_TARGET_DIR, E2E_KEY_STORE_KEY } from "./paths";
 import { startWebDriver, stopWebDriver, type DesktopWebDriver } from "./webdriver";
 import { seedProfile } from "./seed-profile";
 import { parkNativePointer } from "./windows";
+import { win32Agent } from "../windows/win32-agent-client";
 
 const delay = async (milliseconds: number): Promise<void> => {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -85,6 +86,10 @@ export class DesktopApp {
   static async launch(options: DesktopLaunchOptions = {}): Promise<DesktopApp> {
     // A real pointer left over a row by an earlier test would hover it in this one.
     if (process.platform === "linux" || process.platform === "win32") await parkNativePointer();
+    // The watcher seeds its "already seen" set from the clipboard at startup. On Windows the
+    // clipboard outlives the earlier test's app (run 48426527040: "warmup clip" left by one test
+    // was never captured in the next); empty it, as an X11 clipboard empties with its owner.
+    if (process.platform === "win32") await (await win32Agent()).clear();
     const ownsUserData = options.userData === undefined;
     const userData = options.userData ?? await mkdtemp(join(tmpdir(), "kb-tauri-e2e-"));
     await mkdir(userData, { recursive: true });
