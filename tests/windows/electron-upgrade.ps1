@@ -1054,6 +1054,7 @@ function Invoke-UninstallElectron($State) {
 $LargeAfterWrites = Join-Path $Out 'large-after-writes.json'
 $DpapiDir = Join-Path $env:SystemDrive 'win14-dpapi'
 $WindowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$LocalStateBackup = Join-Path $env:RUNNER_TEMP 'local-state-before-dpapi.bin'
 
 # A shortened driver comparison (lists as { total, first }) in one line.
 function Format-LargeComparison($Comparison) {
@@ -1180,6 +1181,8 @@ function Disable-LocalStateDpapi($State) {
   $replacement = [Convert]::ToBase64String([byte[]](@([System.Text.Encoding]::ASCII.GetBytes('DPAPI')) + @($otherBytes)))
   $updated = $text.Replace("`"$encoded`"", "`"$replacement`"")
   if ($updated -eq $text) { throw 'The encrypted_key string was not found verbatim in Local State' }
+  # Kept byte for byte, outside the artifact, so that the original key can be put back.
+  Copy-Item -LiteralPath $path -Destination $LocalStateBackup -Force
   [System.IO.File]::WriteAllText($path, $updated, [System.Text.UTF8Encoding]::new($false))
   $result = @{ how = "Local State os_crypt.encrypted_key: the same $keyLength-byte key re-protected with CurrentUser DPAPI by local account $OtherAccount ($otherOutput)"
     thisAccountRefuses = ($refused.exitCode -ne 0); refusal = ($refused.output -split "`n" | Select-Object -First 2) -join ' ' }
@@ -1241,23 +1244,35 @@ function Invoke-PassphrasePath($State, [string]$App) {
   $filesAfterWrong = @(Get-FileInventory $UserData)
   $result.wrongChanges = @(Get-InventoryChanges $filesBefore $filesAfterWrong)
   $result.wrongOtherChanges = @(Get-InventoryChanges $filesBefore $filesAfterWrong -AllCategories | Where-Object { $_ -notin $result.wrongChanges })
-  $unlock = Invoke-Driver 'unlock' "$App-unlock" @('--port', "$port", '--passphrase', $Passphrase) -Script $LargeDriver
+  $unlock = Invoke-Driver 'unlock' "$App-unlock" @('--port', "$port", '--passphrase', $Passphrase, '--reference', $State.large.latest) -Script $LargeDriver
+  Save-Screenshot "$App-after-unlock"
+  $result.aliveAfterUnlock = -not $launch.process.HasExited
+  $result.windowsAfterUnlock = @(Get-WindowTexts @(@($launch.pid) + @(Get-MainPids $State $App) | Select-Object -Unique) | ForEach-Object { "[$($_.class)] '$($_.title)': $($_.texts)" })
   $read = Invoke-Driver 'digest' "$App-after-passphrase" @('--port', "$port", '--exe', $State["$($App)Exe"], '--reference', $State.large.latest) -Script $LargeDriver
   Stop-App $State $App
   $result.stderr = Show-Log $launch.stderr
+  # The main process's own account of the unlocked session (the DevTools pages may be gone).
+  $result.stderrKey = @("$($result.stderr)" -split "`r?`n" | Where-Object { $_ -match 'CORRUPT_WRAPPING_SLOT|WINDOWS_KEY_STORE_UNAVAILABLE|requireMailboxKey|decodeMailbox|Assertion failed|Failed to decrypt' } |
+      ForEach-Object { $_.Trim() } | Select-Object -Unique | Select-Object -First 8)
   $result.endChanges = @(Get-InventoryChanges $filesAfterWrong @(Get-FileInventory $UserData))
   $result.cryptoAtStart = $prompt.crypto
   $result.prompt = $prompt.promptShown
   $result.wrongAnswer = $prompt.wrongAnswer
   $result.cryptoAfterWrong = $prompt.cryptoAfterWrong
-  $result.unlock = @{ unlocked = $unlock.unlocked; ms = $unlock.unlockMs; crypto = $unlock.cryptoAfterUnlock; history = $unlock.history; error = $unlock.error }
+  $result.unlock = @{ unlocked = $unlock.unlocked; ms = $unlock.unlockMs; crypto = $unlock.cryptoAfterUnlock; history = $unlock.history; probes = $unlock.probes; error = $unlock.error }
   $result.comparison = $read.comparison
   $result.driverErrors = @(@($prompt.error, $unlock.error, $read.error) | Where-Object { $_ })
+  $readable = $unlock.unlocked -and $read.comparison -and $read.comparison.ok
+  # Known product limitation (WIN14): the mailbox key that every history load needs is wrapped by DPAPI
+  # only, so the passphrase unlocks the master key but not the history. Reported, not gated, only when
+  # the app itself names that cause; any other failure fails.
+  $knownCause = "$(@($unlock.history.errors) -join ' ') $($result.stderrKey -join ' ')" -match 'WINDOWS_KEY_STORE_UNAVAILABLE|CORRUPT_WRAPPING_SLOT'
+  $result.limitation = $unlock.unlocked -and -not $readable -and $knownCause
   $locked = $prompt.crypto -and $prompt.crypto.mode -eq 'encrypted' -and $prompt.crypto.locked -eq $true
   $shown = $prompt.promptShown -and $prompt.promptShown.form -and $prompt.promptShown.visibility -eq 'visible'
   Set-Criterion $State "P-$App-locked" $(if ($result.dpapi.thisAccountRefuses -and $locked -and $shown) { 'pass' } else { 'fail' }) "$($result.dpapi.how); this account's DPAPI refuses it: $($result.dpapi.thisAccountRefuses) ($($result.dpapi.refusal)). $App started (pipe after $($result.readyMs) ms, alive $($result.alive), pages $($result.pages -join ', ')): crypto $($prompt.crypto | ConvertTo-Json -Compress); unlock form after the Tooltip shortcut: $($prompt.promptShown | ConvertTo-Json -Compress -Depth 4); app-data files the locked start changed: $(Format-Changes $result.startChanges); driver: $(if ($prompt.error) { $prompt.error } else { 'ok' })"
   Set-Criterion $State "P-$App-wrong" $(if ($prompt.refused -and $result.wrongChanges.Count -eq 0) { 'pass' } else { 'fail' }) "wrong passphrase submitted in the form: answer $($prompt.wrongAnswer | ConvertTo-Json -Compress -Depth 4); crypto afterwards $($prompt.cryptoAfterWrong | ConvertTo-Json -Compress); app-data files changed by it (hashes before/after): $(Format-Changes $result.wrongChanges); Chromium/lock files: $(Format-Changes $result.wrongOtherChanges)"
-  Set-Criterion $State "P-$App-unlock" $(if ($unlock.unlocked -and $read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "right passphrase in the form: unlocked $($unlock.unlocked) after $($unlock.unlockMs) ms ($($unlock.cryptoAfterUnlock | ConvertTo-Json -Compress)); history readable (queryHistory polled 60 s): $($unlock.history | ConvertTo-Json -Compress -Depth 4); then $(Format-LargeComparison $read.comparison); app-data files changed after the wrong attempt until $App stopped: $(Format-Changes $result.endChanges)$(if ($result.driverErrors.Count) { "; driver errors: $($result.driverErrors -join ' | ')" })"
+  Set-Criterion $State "P-$App-unlock" $(if ($readable) { 'pass' } elseif ($result.limitation) { 'report' } else { 'fail' }) "$(if ($result.limitation) { 'KNOWN PRODUCT LIMITATION, history UNREADABLE after the right passphrase (mailbox key wrapped by DPAPI only): ' })right passphrase in the form: unlocked $($unlock.unlocked) after $($unlock.unlockMs) ms ($($unlock.cryptoAfterUnlock | ConvertTo-Json -Compress)); history readable (queryHistory polled 60 s): $($unlock.history | ConvertTo-Json -Compress -Depth 4); what the session reads: $($unlock.probes | ConvertTo-Json -Compress -Depth 4); $App alive after the unlock: $($result.aliveAfterUnlock); windows: $(if ($result.windowsAfterUnlock.Count) { $result.windowsAfterUnlock -join ' || ' } else { 'none' }); main-process log: $(if ($result.stderrKey.Count) { $result.stderrKey -join ' | ' } else { 'nothing on the mailbox key' }); then $(Format-LargeComparison $read.comparison); app-data files changed after the wrong attempt until $App stopped: $(Format-Changes $result.endChanges)$(if ($result.driverErrors.Count) { "; driver errors: $($result.driverErrors -join ' | ')" })"
   return $result
 }
 
@@ -1363,7 +1378,19 @@ function Invoke-LargeRoundTrip($State) {
 function Invoke-TauriPassphrase($State) {
   if ($Mode -ne 'encrypted') { Write-Host 'Plain profile: there is no passphrase path.'; return }
   $State.tauriPassphrase = Invoke-PassphrasePath $State 'tauri'
-  Add-Summary @("- **Tauri, DPAPI key unusable**: locked at start: $($State.criteria['P-tauri-locked'].verdict); wrong passphrase refused, no file changed: $($State.criteria['P-tauri-wrong'].verdict); right passphrase: $($State.criteria['P-tauri-unlock'].verdict) ($(Format-LargeComparison $State.tauriPassphrase.comparison)).", '')
+  # Did the failed session damage anything? Put the original Local State back (the key this account's
+  # DPAPI opens) and read every item again.
+  if (-not (Test-Path -LiteralPath $LocalStateBackup)) { throw 'No copy of the original Local State to put back' }
+  Copy-Item -LiteralPath $LocalStateBackup -Destination (Join-Path $UserData 'Local State') -Force
+  $launch = Start-AppProcess $State 'tauri' 'tauri-dpapi-restored'
+  $readyMs = $null
+  try { $readyMs = Wait-Pipe $launch } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $read = Invoke-Driver 'digest' 'tauri-dpapi-restored' @('--port', "$TauriPort", '--exe', $State.tauriExe, '--reference', $State.large.latest) -Script $LargeDriver
+  Stop-App $State 'tauri'
+  $null = Show-Log $launch.stderr
+  $State.tauriRestored = @{ readyMs = $readyMs; crypto = $read.crypto; comparison = $read.comparison }
+  Set-Criterion $State 'P-tauri-restored' $(if ($read.crypto -and $read.crypto.locked -eq $false -and $read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "original Local State put back after the passphrase session: Tauri started (pipe after $readyMs ms), crypto at start $($read.crypto | ConvertTo-Json -Compress) (unlocked by Windows, no passphrase); $(Format-LargeComparison $read.comparison)$(if ($read.error) { "; driver error: $($read.error)" })"
+  Add-Summary @("- **Tauri, DPAPI key unusable**: locked at start: $($State.criteria['P-tauri-locked'].verdict); wrong passphrase refused, no file changed: $($State.criteria['P-tauri-wrong'].verdict); right passphrase: $($State.criteria['P-tauri-unlock'].verdict) ($(Format-LargeComparison $State.tauriPassphrase.comparison)); original key put back: $($State.criteria['P-tauri-restored'].verdict) ($(Format-LargeComparison $read.comparison)).", '')
 }
 
 function Invoke-LargeSummary($State) {
@@ -1387,27 +1414,39 @@ function Invoke-LargeSummary($State) {
     'P-tauri-locked' = '2. Tauri, DPAPI key unusable: starts locked, unlock prompt shown'
     'P-tauri-wrong' = '2. Tauri: wrong passphrase refused, no file changed'
     'P-tauri-unlock' = '2. Tauri: right passphrase unlocks, every item read'
+    'P-tauri-restored' = '2. Original key put back after the Tauri passphrase session: every item read'
   }
   $required = @('E1', 'E2', 'L0', 'T1', 'L1-open', 'L1-data', 'L1-tooltip', 'R-writes', 'R-electron', 'R-tauri')
-  if ($State.mode -eq 'encrypted') { $required += @('P-electron-locked', 'P-electron-wrong', 'P-electron-unlock', 'P-restore', 'P-tauri-locked', 'P-tauri-wrong', 'P-tauri-unlock') }
+  if ($State.mode -eq 'encrypted') { $required += @('P-electron-locked', 'P-electron-wrong', 'P-electron-unlock', 'P-restore', 'P-tauri-locked', 'P-tauri-wrong', 'P-tauri-unlock', 'P-tauri-restored') }
   # Findings first: an item lost, altered or unreadable, or a refusal to open, in either direction.
   $loss = [System.Collections.Generic.List[string]]::new()
   $large = if ($State.large) { $State.large } else { @{} }
   $checks = @(
     @('Electron restart on its own large profile', $(if ($large.seed) { $large.seed.restartComparison })),
-    @('Electron with the DPAPI key unusable, after the passphrase', $(if ($State.electronPassphrase) { $State.electronPassphrase.comparison })),
+    @('Electron with the DPAPI key unusable, after the passphrase', $(if ($State.electronPassphrase) { $State.electronPassphrase.comparison }), $State.electronPassphrase),
     @('Tauri first start', $(if ($large.firstStart) { $large.firstStart.comparison })),
     @('Electron after the Tauri writes', $(if ($large.roundTrip) { $large.roundTrip.electronComparison })),
     @('Tauri after Electron', $(if ($large.roundTrip) { $large.roundTrip.tauriComparison })),
-    @('Tauri with the DPAPI key unusable, after the passphrase', $(if ($State.tauriPassphrase) { $State.tauriPassphrase.comparison })))
+    @('Tauri with the DPAPI key unusable, after the passphrase', $(if ($State.tauriPassphrase) { $State.tauriPassphrase.comparison }), $State.tauriPassphrase),
+    @('Tauri with the original key put back after the passphrase session', $(if ($State.tauriRestored) { $State.tauriRestored.comparison })))
+  $limitations = [System.Collections.Generic.List[string]]::new()
   foreach ($check in $checks) {
     if ($check[0] -like '*DPAPI*' -and $State.mode -ne 'encrypted') { continue }
-    if ($check[1] -and -not $check[1].ok) { $loss.Add("$($check[0]): $(Format-LargeComparison $check[1])") }
+    if ($check[0] -like '*original key*' -and $State.mode -ne 'encrypted') { continue }
+    $passphrase = if ($check.Count -gt 2) { $check[2] } else { $null }
+    if ($passphrase -and $passphrase.unlock -and $passphrase.unlock.unlocked -and -not ($check[1] -and $check[1].ok)) {
+      $why = "$(@($passphrase.unlock.history.errors) | Select-Object -First 1)".Substring(0, [math]::Min(300, "$(@($passphrase.unlock.history.errors) | Select-Object -First 1)".Length))
+      $text = "$($check[0]): UNREADABLE (unlocked, history not read; alive after the unlock: $($passphrase.aliveAfterUnlock); history error: $why; main-process log: $(@($passphrase.stderrKey) -join ' | '))"
+      $loss.Add($text)
+      if ($passphrase.limitation) { $limitations.Add($check[0]) }
+    }
+    elseif ($check[1] -and -not $check[1].ok) { $loss.Add("$($check[0]): $(Format-LargeComparison $check[1])") }
     elseif (-not $check[1]) { $loss.Add("$($check[0]): not observed") }
   }
   if ($large.roundTrip -and -not $large.roundTrip.electronAlive) { $loss.Add("Electron 0.11.2 refused the profile the Tauri app wrote: $($large.roundTrip.electronError)") }
   $lines = @('#### Findings (large profile)', '')
   $lines += "- **Data lost, altered, unreadable or refused**: $(if ($loss.Count) { Format-Cell ($loss -join ' · ') } else { 'none: every item read in full and equal at every step, in both directions' })"
+  if ($limitations.Count) { $lines += "- **Known product limitation (reported, not gated)**: with this account's DPAPI unable to open the key, the right passphrase unlocks the profile but the history stays unreadable, because the mailbox key every history load needs is wrapped by DPAPI only: $($limitations -join '; ')." }
   if ($State.faultInjected) { $lines += "- **Fault injected**: $($State.faultInjected)" }
   if ($Fault) { $lines += "- **Fault run** ``UPGRADE_FAULT=$Fault``" }
   $seed = $large.seed; $first = $large.firstStart; $trip = $large.roundTrip

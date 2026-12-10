@@ -867,6 +867,27 @@ async function unlock() {
   report.history.errors = errors;
   report.readable = report.history.readableMs !== null;
   step("history after the unlock", report.history);
+  // What the unlocked session can read at all: one call per kind of data, each answer or error.
+  const reference = values.reference ? JSON.parse(readFileSync(values.reference, "utf8")) : null;
+  const someId = reference?.order?.[0] ?? null;
+  const probes = [
+    ["getCryptoStatus"], ["getSharedSettings"], ["getDesktopSettings"], ["getQuickSlots"],
+    ["queryHistory", { clientId: "electron-upgrade-large", token: ++queryToken, query: "", category: "all", filters: FILTERS, offset: 0, limit: 5 }],
+    ...(someId ? [["getPayload", someId]] : []),
+  ];
+  report.probes = {};
+  for (const [name, ...args] of probes) {
+    try {
+      for (const stale of apiPages) stale.close();
+      apiPages = await findApiPages();
+      const value = await api(name, ...args);
+      const failed = value && typeof value === "object" && value.success === false;
+      report.probes[name] = { ok: !failed, answer: JSON.stringify(value)?.slice(0, 300) ?? null };
+    } catch (error) {
+      report.probes[name] = { ok: false, error: String(error instanceof Error ? error.message : error).slice(0, 300) };
+    }
+  }
+  step("what the unlocked session reads", report.probes);
 }
 
 try {
