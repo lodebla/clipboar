@@ -431,10 +431,13 @@ const WORDS = ["clipboard", "history", "naïve", "Straße", "café", "résumé",
 /** Text t of the fixture: one in 100 is 100-400 kB, one in 10 is 5-20 kB, the rest 20-2,000 characters. */
 function textItem(t) {
   const random = xorshift(0x51ed270b ^ Math.imul(t + 1, 2246822519));
+  // Mostly short texts, as a clipboard history is; a few over 100 kB. Electron 0.11.2 rewrites its
+  // whole search index (every text in full) on each of the per-clip import transactions, so the
+  // seeding time grows with the square of the history and with its total text.
   let length;
-  if (t % 100 === 99) length = [120_000, 250_000, 400_000][Math.floor(t / 100) % 3];
-  else if (t % 10 === 9) length = 5_000 + (random() % 15_000);
-  else length = 20 + (random() % 1_980);
+  if (t % 500 === 99) length = [120_000, 250_000, 400_000][Math.floor(t / 500) % 3];
+  else if (t % 20 === 19) length = 2_000 + (random() % 10_000);
+  else length = 20 + (random() % 780);
   if (t % 29 === 7) {
     return { type: "link", content: `https://example.com/win14/${t}/${WORDS[t % 5]}?q=${t * 7}&lang=${t % 3 ? "it" : "en"}#section-${t % 11}` };
   }
