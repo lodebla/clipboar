@@ -427,6 +427,76 @@ jobs:
           path: ${{ runner.temp }}/electron-upgrade
           if-no-files-found: warn
 
+  # Upgrade from the Electron app with a realistic profile (WIN14; same script, UPGRADE_PROFILE_SIZE
+  # =large): 3000 texts and 100 images created by Electron 0.11.2, every item hashed through
+  # getPayload in Electron and compared in the Tauri app; Tauri writes, Electron 0.11.2 and Tauri
+  # read them back; encrypted: the passphrase path with the DPAPI key unusable, in both apps.
+  windows-electron-upgrade-large:
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [plain, encrypted]
+    env:
+      UPGRADE_PROFILE_MODE: ${{ matrix.profile }}
+      UPGRADE_PROFILE_SIZE: large
+      UPGRADE_ELECTRON_AT_INSTALL: closed
+      UPGRADE_TAURI_INSTALLER_DIR: tauri-installer
+      UPGRADE_ELECTRON_INSTALLER_DIR: electron-installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner, baseline and expectations
+        run: ./tests/windows/electron-upgrade.ps1 -Phase environment
+      - name: Install Electron 0.11.2
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-install
+      - name: Electron first run and data
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-data
+      - name: Large profile through Electron, reference digest
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-seed
+      - name: Electron with the DPAPI key unusable (encrypted)
+        if: ${{ !cancelled() && matrix.profile == 'encrypted' }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-passphrase
+      - name: Install the Tauri app
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-install
+      - name: Tauri first start on the large profile
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-first-start
+      - name: Tauri writes, Electron 0.11.2 and Tauri read them back
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-round-trip
+      - name: Tauri with the DPAPI key unusable (encrypted)
+        if: ${{ !cancelled() && matrix.profile == 'encrypted' }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-passphrase
+      - name: Findings and criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-electron-upgrade-large-${{ matrix.profile }}
+          path: ${{ runner.temp }}/electron-upgrade
+          if-no-files-found: warn
+
   # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
   # silent install, first run, ready signal, process-creation audit, Defender scans,
   # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.
