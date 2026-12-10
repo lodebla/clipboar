@@ -100,14 +100,16 @@ pub fn reactivate(handle: u64, expected_process_id: u32) -> bool {
     target_process_id(window) == Some(expected_process_id) && set_target_foreground(window)
 }
 
-/// Polls until `activation::settled` ends the wait for `window` to become the foreground.
-fn foreground_becomes(window: HWND, reactivation: Instant) -> bool {
+/// Polls until `activation::settled` ends the wait for `window` to become the foreground. Sets
+/// `pending` once the foreground was seen null.
+fn foreground_becomes(window: HWND, reactivation: Instant, pending: &mut bool) -> bool {
     let requested = Instant::now();
     loop {
         let foreground = unsafe { GetForegroundWindow() };
         let state = if foreground == window {
             Foreground::Target
         } else if foreground.0.is_null() {
+            *pending = true;
             Foreground::Pending
         } else {
             Foreground::Other
@@ -122,8 +124,21 @@ fn foreground_becomes(window: HWND, reactivation: Instant) -> bool {
 fn set_target_foreground(window: HWND) -> bool {
     if unsafe { GetForegroundWindow() } == window { return true; }
     let reactivation = Instant::now();
+    let mut pending = false;
+    let activated = activate_target(window, reactivation, &mut pending);
+    // The foreground is null for about 10 ms in every switch. A target that kept it null past the
+    // settle time was too busy to take its activation: rare, slow, worth a line in the app's log.
+    let elapsed = reactivation.elapsed();
+    if pending && elapsed >= activation::SETTLE {
+        let outcome = if activated { "activated" } else { "refused" };
+        eprintln!("PASTE_TARGET_ACTIVATION_PENDING:{outcome}:{}", elapsed.as_millis());
+    }
+    activated
+}
+
+fn activate_target(window: HWND, reactivation: Instant, pending: &mut bool) -> bool {
     let _ = unsafe { SetForegroundWindow(window) };
-    if foreground_becomes(window, reactivation) { return true; }
+    if foreground_becomes(window, reactivation, pending) { return true; }
     let foreground = unsafe { GetForegroundWindow() };
     if foreground.0.is_null() { return false; }
     let foreground_thread = unsafe { GetWindowThreadProcessId(foreground, None) };
@@ -138,7 +153,7 @@ fn set_target_foreground(window: HWND) -> bool {
     let _ = unsafe { BringWindowToTop(window) };
     let _ = unsafe { SetForegroundWindow(window) };
     drop(attachment);
-    foreground_becomes(window, reactivation)
+    foreground_becomes(window, reactivation, pending)
 }
 
 fn modifiers_released() -> bool {
