@@ -924,9 +924,10 @@ async function busy(agent) {
   try {
     let logStart = existsSync(appLog) ? statSync(appLog).size : 0;
     const notepad = await startNotepad(agent, `busy-${marker}`, "");
+    const busyDecoy = `DECOY-${marker} for busy Notepad`;
     let result;
     try {
-      result = await pasteInto(agent, tooltipPage, notepad, "busy Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, `DECOY-${marker} for busy Notepad`, () => suspend(notepad));
+      result = await pasteInto(agent, tooltipPage, notepad, "busy Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, busyDecoy, () => suspend(notepad));
     } finally {
       kill(notepad.Pid);
     }
@@ -942,13 +943,14 @@ async function busy(agent) {
     const target = await startNotepad(agent, `busy-left-${marker}`, "");
     const other = await startNotepad(agent, `busy-other-${marker}`, "");
     try {
+      // 1g chooses the 1f decoy, already in the history, while the clipboard holds what 1f pasted:
+      // the chosen item on the clipboard afterwards shows the app staged it. No new history row,
+      // so the rows later phases choose stay in the Tooltip's view.
       await tooltipPage.watchNetwork();
-      const decoyText = `DECOY-${marker} for the left Notepad`;
-      await putDecoyText(agent, tooltipPage, decoyText);
+      const clipboardBefore = await agent.clipboard();
       await openTooltip(agent, tooltipPage, target, "the left Notepad");
       tooltipPage.capture.length = 0;
-      const firstLine = textA.split("\n")[0];
-      await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`, () => suspend(target));
+      await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(busyDecoy), `the row of ${JSON.stringify(busyDecoy)}`, () => suspend(target));
       const enterAt = Date.now();
       await sleep(BUSY_LEAVE_AT_MS);
       const moved = await agent.activate(other.Hwnd);
@@ -959,12 +961,13 @@ async function busy(agent) {
       const ipc = await tooltipPage.network();
       const reply = ipc.filter((entry) => /paste|confirm/i.test(`${entry.url} ${entry.body}`)).map((entry) => `${decodeURIComponent(entry.url.split("/").pop())} → ${entry.reply}`).join(" ");
       const leftLog = appLogSince(appLog, logStart);
-      step("app log during 1g", leftLog);
+      step("app log during 1g", { ...leftLog, clipboardBefore: clipboardBefore.text });
       await agent.screenshot("busy-left");
       const refusedLogged = leftLog.pending.some((entry) => entry.outcome === "refused");
-      left = moved.Ok && texts.target === "" && texts.other === "" && normalize(clipboard.text ?? "") === textA && /reactivation-failed/.test(reply) && refusedLogged;
+      const staged = normalize(clipboard.text ?? "") === busyDecoy && normalize(clipboardBefore.text ?? "") !== busyDecoy;
+      left = moved.Ok && texts.target === "" && texts.other === "" && staged && /reactivation-failed/.test(reply) && refusedLogged;
       criterion("1g", left ? "pass" : "fail", `left Notepad suspended for ${BUSY_TARGET_MS} ms just before Enter, another Notepad activated ${BUSY_LEAVE_AT_MS} ms after Enter (${moved.Ok ? moved.Method : "activation failed"}); `
-        + `left read ${JSON.stringify(texts.target)}, other read ${JSON.stringify(texts.other)}; clipboard ${normalize(clipboard.text ?? "") === textA ? "holds the chosen item" : JSON.stringify(clipboard.text)}; `
+        + `left read ${JSON.stringify(texts.target)}, other read ${JSON.stringify(texts.other)}; clipboard ${staged ? "changed to the chosen item" : `before ${JSON.stringify(clipboardBefore.text)}, after ${JSON.stringify(clipboard.text)}`}; `
         + `app paste reply ${reply || "none recorded"}; app log: ${leftLog.pending.map((entry) => entry.line).join(", ") || "no pending activation recorded"}`);
     } finally {
       kill(target.Pid);
