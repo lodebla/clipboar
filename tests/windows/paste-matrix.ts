@@ -675,11 +675,13 @@ class BrowserDriver implements MatrixDriver {
     const address = this.server!.address();
     if (!address || typeof address === "string")
       throw new Error("Browser fixture lost TCP port");
-    // "changed": the decoy is another browser process. Between two windows of one browser that
-    // Playwright drives, Playwright Firefox did not route keys to the editor after the switch back,
-    // not even a Ctrl+V sent 1.5 s later (run 48455057884); the same build and the stock Firefox,
-    // not driven by Playwright, did (run 48457192315). The product's switch is the same either way.
-    if (mode === "changed") this.decoyBrowser = await launchBrowser(this.appId);
+    // "changed" in Firefox: the decoy is another browser process. Between two windows of one
+    // browser that Playwright drives, Playwright Firefox did not route keys to the editor after the
+    // switch back, not even a Ctrl+V sent 1.5 s later (run 48455057884); the same build and the
+    // stock Firefox, not driven by Playwright, did (run 48457192315). Chrome and Edge keep the
+    // decoy in the target's own browser, which covers a switch between windows of one process.
+    if (mode === "changed" && this.appId === "firefox")
+      this.decoyBrowser = await launchBrowser(this.appId);
     this.decoyPage = await (this.decoyBrowser ?? this.browser!).newPage();
     await this.decoyPage.goto(`http://127.0.0.1:${address.port}/?decoy`);
     // A title of its own: in "changed" mode the target's window is still titled "Paste matrix editor".
