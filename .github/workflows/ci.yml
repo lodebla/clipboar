@@ -247,7 +247,7 @@ jobs:
       - name: Paste matrix (Notepad, Chrome, Edge, Firefox)
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           npx playwright install firefox
           npx tsx tests/windows/paste-matrix.ts --apps $env:MATRIX_APPS --repetitions 3 --report artifacts/paste-matrix.json

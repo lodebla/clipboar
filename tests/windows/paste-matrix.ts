@@ -537,9 +537,26 @@ document.addEventListener('paste', async event => {
 </script>
 </body></html>`;
 
+/**
+ * A browser that has just started is still finishing its startup when the paste comes: Firefox's UI
+ * thread left the target's activation pending for 0.7-2 s when the overlay hid 2.6-3.5 s after
+ * launch, and was idle from about 4 s on (run 48455057884). Each attempt waits that startup out.
+ */
+const BROWSER_STARTUP_MS = 5_000;
+
+function launchBrowser(appId: string): Promise<Browser> {
+  return appId === "firefox"
+    ? firefox.launch({ headless: false })
+    : chromium.launch({
+        channel: appId === "edge" ? "msedge" : "chrome",
+        headless: false,
+      });
+}
+
 class BrowserDriver implements MatrixDriver {
   private server?: Server;
   private browser?: Browser;
+  private decoyBrowser?: Browser;
   private page?: Page;
   private decoyPage?: Page;
   private observed = "";
@@ -605,17 +622,14 @@ class BrowserDriver implements MatrixDriver {
     const address = this.server.address();
     if (!address || typeof address === "string")
       throw new Error("Browser fixture did not bind TCP port");
-    this.browser = await (this.appId === "firefox"
-      ? firefox.launch({ headless: false })
-      : chromium.launch({
-          channel: this.appId === "edge" ? "msedge" : "chrome",
-          headless: false,
-        }));
+    this.browser = await launchBrowser(this.appId);
+    const launchedAt = Date.now();
     this.page = await this.browser.newPage();
     await this.page.goto(`http://127.0.0.1:${address.port}/?target`);
     await this.page.evaluate((text) => {
       document.querySelector("#editor")!.textContent = text;
     }, test.initialTarget.text);
+    await sleep(Math.max(0, launchedAt + BROWSER_STARTUP_MS - Date.now()));
     await this.activate();
     await this.page.evaluate(({ mode, start, end }) => {
       const editor = document.querySelector("#editor")!;
@@ -661,7 +675,12 @@ class BrowserDriver implements MatrixDriver {
     const address = this.server!.address();
     if (!address || typeof address === "string")
       throw new Error("Browser fixture lost TCP port");
-    this.decoyPage = await this.browser!.newPage();
+    // "changed": the decoy is another browser process. Between two windows of one browser that
+    // Playwright drives, Playwright Firefox did not route keys to the editor after the switch back,
+    // not even a Ctrl+V sent 1.5 s later (run 48455057884); the same build and the stock Firefox,
+    // not driven by Playwright, did (run 48457192315). The product's switch is the same either way.
+    if (mode === "changed") this.decoyBrowser = await launchBrowser(this.appId);
+    this.decoyPage = await (this.decoyBrowser ?? this.browser!).newPage();
     await this.decoyPage.goto(`http://127.0.0.1:${address.port}/?decoy`);
     // A title of its own: in "changed" mode the target's window is still titled "Paste matrix editor".
     await this.decoyPage.evaluate(() => {
@@ -672,6 +691,7 @@ class BrowserDriver implements MatrixDriver {
     await this.decoyPage.locator("#editor").focus();
   }
   async close(): Promise<void> {
+    await this.decoyBrowser?.close();
     await this.browser?.close();
     if (this.server)
       await new Promise<void>((done) => this.server!.close(() => done()));
