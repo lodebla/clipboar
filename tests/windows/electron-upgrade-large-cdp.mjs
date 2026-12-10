@@ -557,7 +557,8 @@ async function seed() {
     if (result?.success === false) throw new Error(`assignQuickSlot ${index + 2} failed: ${JSON.stringify(result)}`);
   }
   step("Quick Slots 2-6 assigned", { ids: slotIds });
-  const tagIds = [pick((item) => item.type === "text", 10), pick((item) => item.type === "image", 5), pick((item) => item.type === "code", 2)];
+  // Electron 0.11.2 accepts snippet tags on text clips only ("Snippet tags require a text clip").
+  const tagIds = [pick((item) => item.type === "text", 10), pick((item) => item.type === "text", 20), pick((item) => item.type === "text", 30)];
   for (const [index, id] of tagIds.entries()) {
     const result = await api("setSnippetTag", id, SNIPPET_TAGS[index]);
     if (result?.success === false) throw new Error(`setSnippetTag ${SNIPPET_TAGS[index]} failed: ${JSON.stringify(result)}`);

@@ -1084,7 +1084,8 @@ function Save-Inventory([string]$Name, $Files) {
 function Format-Changes($Lines) { if (@($Lines).Count) { "$(@($Lines).Count): $((@($Lines) | Select-Object -First 12) -join ', ')$(if (@($Lines).Count -gt 12) { ', …' })" } else { 'none' } }
 
 function Get-DevToolsPages([int]$Port) {
-  try { @(Invoke-RestMethod "http://127.0.0.1:$Port/json/list" -TimeoutSec 10 | Where-Object type -eq 'page' | ForEach-Object url) } catch { @("<DevTools endpoint: $($_.Exception.Message)>") }
+  # Assigned first: Invoke-RestMethod emits a JSON array as one object, a variable enumerates it.
+  try { $list = Invoke-RestMethod "http://127.0.0.1:$Port/json/list" -TimeoutSec 10; @($list | Where-Object type -eq 'page' | ForEach-Object url) } catch { @("<DevTools endpoint: $($_.Exception.Message)>") }
 }
 
 # Fault runs: one byte of a clip object flipped (the largest before the first start, the newest
@@ -1132,7 +1133,7 @@ function Invoke-DpapiAsOtherAccount($State, [string]$In, [string]$OutFile) {
     $random = [byte[]]::new(24)
     [System.Security.Cryptography.RandomNumberGenerator]::Fill($random)
     $secure = ConvertTo-SecureString ([Convert]::ToBase64String($random) + 'aA1!') -AsPlainText -Force
-    $user = New-LocalUser -Name $OtherAccount -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Clipboar CI: the account a copied profile comes from (WIN14)'
+    $user = New-LocalUser -Name $OtherAccount -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Clipboar CI WIN14: copied-profile owner'
     $State.otherAccount = @{ name = $OtherAccount; sid = $user.SID.Value; protectedPassword = (ConvertFrom-SecureString $secure) }
   }
   $password = [System.Net.NetworkCredential]::new('', (ConvertTo-SecureString $State.otherAccount.protectedPassword)).Password
