@@ -19,6 +19,8 @@
                   own API, identically for both (createProfile plain, completeOnboarding postponed).
     timed-starts  5 cold starts (standby list purged before each) and 5 warm ones, no DevTools:
                   process creation to ready, then the process tree sampled $SettleSeconds s after ready.
+                  A start still running without ready after $ReadyTimeoutSeconds s is retried once per
+                  app in the job (here or in history-idle), marked as retried in the summary table.
     seed          A history of 500 text clips and 20 PNG images imported through the app's own
                   importHistory (DevTools open), counted back through queryHistory.
     history-idle  3 starts on that history, no DevTools: ready, then the tree sampled after the same
@@ -393,7 +395,22 @@ function Get-TopFolders {
     programs = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs') -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object Name) }
 }
 
-# One start, ready, the settle time, one tree sample, the kill.
+# Per process of the tree: CPU time and the CPU used over 5 s, to tell a slow start from a stuck one.
+function Get-TreeActivity([int]$RootId) {
+  $tree = @(Get-Tree $RootId)
+  $before = @{}
+  foreach ($node in $tree) { $process = Get-Process -Id $node.ProcessId -ErrorAction SilentlyContinue; if ($process) { $before[[int]$node.ProcessId] = $process.TotalProcessorTime.TotalSeconds } }
+  Start-Sleep -Seconds 5
+  return @(foreach ($node in $tree) {
+      $process = Get-Process -Id $node.ProcessId -ErrorAction SilentlyContinue
+      $cpu = if ($process) { $process.TotalProcessorTime.TotalSeconds } else { $null }
+      [ordered]@{ pid = [int]$node.ProcessId; name = $node.Name; role = (Get-Role $node $RootId $App); alive = [bool]$process
+        cpuSeconds = $(if ($null -ne $cpu) { [math]::Round($cpu, 2) }); cpuSecondsLast5s = $(if ($null -ne $cpu -and $before.ContainsKey([int]$node.ProcessId)) { [math]::Round($cpu - $before[[int]$node.ProcessId], 2) })
+        privateBytes = $(if ($process) { [int64]$process.PrivateMemorySize64 }) }
+    })
+}
+
+# One start, ready, the settle time, one tree sample, the kill. Records a failure, does not fail.
 function Invoke-MeasuredStart($Info, [string]$Name, [string]$Kind, [switch]$Purge) {
   $run = [ordered]@{ name = $Name; kind = $Kind }
   if ($Purge) {
@@ -410,13 +427,39 @@ function Invoke-MeasuredStart($Info, [string]$Name, [string]$Kind, [switch]$Purg
   } catch {
     $run.error = $_.Exception.Message
     Save-Screenshot "$App-$Name-failed"
-    Fail "$App $($Name): $($_.Exception.Message)"
+    # Still running without its ready signal at the timeout.
+    $run.noReady = -not $run.Contains('readyMs') -and -not $launch.process.HasExited
+    if ($run.noReady) {
+      try {
+        $run.treeAtTimeout = @(Get-TreeActivity $launch.pid)
+        Open-Group "$App $Name without a ready signal after $ReadyTimeoutSeconds s: the app tree, CPU used over 5 s"
+        Write-Table ($run.treeAtTimeout | ForEach-Object { [pscustomobject]$_ })
+        Close-Group
+      } catch { Write-Host "app tree of $Name not read: $($_.Exception.Message)" }
+    }
   } finally {
     Stop-AppTree $launch.pid
   }
   $memory = if ($run.Contains('memory')) { $run.memory } else { $null }
   Write-Host "$App $Name ready=$(if ($run.Contains('readyMs')) { "$($run.readyMs) ms" } else { 'n/a' }) processes=$(if ($memory) { $memory.processCount }) privateWS=$(if ($memory) { Format-MiB $memory.privateWorkingSetBytes }) workingSet=$(if ($memory) { Format-MiB $memory.workingSetBytes }) commit=$(if ($memory) { Format-MiB $memory.commitBytes })$(if ($run.Contains('purge') -and $run.purge.standbyBeforeBytes) { " standby $(Format-MiB $run.purge.standbyBeforeBytes) -> $(Format-MiB $run.purge.standbyAfterBytes)" })"
   Start-Sleep -Seconds 2
+  return $run
+}
+
+# A start still running without its ready signal after $ReadyTimeoutSeconds s (slow runner: one
+# Electron cold start once took 63 s) gets one more attempt, once per app in the whole job; the
+# summary table marks the start as retried. Any other failure, a second one or a failed retry
+# fails the job.
+function Invoke-CountedStart($Info, [string]$Name, [string]$Kind, [switch]$Purge) {
+  $run = Invoke-MeasuredStart $Info $Name $Kind -Purge:$Purge
+  if ($run.Contains('error') -and $run.noReady -and -not $Info.Contains('retried')) {
+    $Info.retried = @{ name = $Name; kind = $Kind; error = $run.error }
+    Write-Host "::warning::$App $($Name): $($run.error); one more attempt, the only one for $App in this job"
+    $failed = $run
+    $run = Invoke-MeasuredStart $Info "$Name-retry" $Kind -Purge:$Purge
+    $run.retriedAfter = $failed
+  }
+  if ($run.Contains('error')) { Fail "$App $($Name)$(if ($run.Contains('retriedAfter')) { ' (retried)' }): $($run.error)" }
   return $run
 }
 
@@ -499,6 +542,12 @@ function Invoke-FirstStart($State) {
     $report = Invoke-Driver 'setup' "$App-setup" @('--start-ms', "$($launch.startMs)")
     Assert-OwnsInstance $launch 'After the first run'
     Save-Screenshot "$App-first-start"
+  } catch {
+    # Before the kill: what the app shows when the first run fails.
+    $failure = $_
+    Save-Screenshot "$App-first-start-failed"
+    try { Write-Host "Visible top-level windows of the app tree at the failure: $((@(Get-VisibleWindows @(Get-Tree $launch.pid | ForEach-Object { [int]$_.ProcessId })) -join '; '))" } catch { Write-Host "windows not listed: $($_.Exception.Message)" }
+    throw $failure
   } finally {
     Stop-AppTree $launch.pid
     if ($App -eq 'tauri') { Set-DevToolsPolicy $false }
@@ -514,7 +563,7 @@ function Invoke-TimedStarts($State) {
   $runs = [System.Collections.Generic.List[object]]::new()
   foreach ($kind in @('cold', 'warm')) {
     for ($index = 1; $index -le $RunsPerKind; $index++) {
-      $runs.Add((Invoke-MeasuredStart $info "$kind-$index" $kind -Purge:($kind -eq 'cold')))
+      $runs.Add((Invoke-CountedStart $info "$kind-$index" $kind -Purge:($kind -eq 'cold')))
     }
   }
   $info.timed = @($runs)
@@ -541,7 +590,7 @@ function Invoke-Seed($State) {
 function Invoke-HistoryIdle($State) {
   $info = Get-AppInfo $State
   if (-not $info.seed) { throw "$App has no seeded history" }
-  $info.history = @(for ($index = 1; $index -le $HistoryRuns; $index++) { Invoke-MeasuredStart $info "history-$index" 'history' })
+  $info.history = @(for ($index = 1; $index -le $HistoryRuns; $index++) { Invoke-CountedStart $info "history-$index" 'history' })
 }
 
 function Invoke-Tooltip($State) {
@@ -685,6 +734,10 @@ function Invoke-Summary($State) {
       'Tooltip, first open → keyboard focus' = & $focus @($opens | Select-Object -First 1)
       "Tooltip, later opens → window shown with rows (n=$($TooltipOpens - 1))" = Get-Spread @($opens | Select-Object -Skip 1 | ForEach-Object { $_.ms }) $ms
       "Tooltip, later opens → keyboard focus (n=$($TooltipOpens - 1))" = & $focus @($opens | Select-Object -Skip 1)
+    }
+    if ($info.Contains('retried') -and $info.retried) {
+      $metric = @{ cold = "Cold start → ready (n=$RunsPerKind)"; warm = "Warm start → ready (n=$RunsPerKind)"; history = "History start → ready (n=$HistoryRuns)" }[$info.retried.kind]
+      $cells[$metric].text += " ($($info.retried.name) retried: no ready signal within $ReadyTimeoutSeconds s)"
     }
     foreach ($metric in $cells.Keys) {
       if (-not $rows.Contains($metric)) { $rows[$metric] = [ordered]@{} }

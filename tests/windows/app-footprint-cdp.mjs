@@ -145,25 +145,45 @@ function appPipes() {
 // ------------------------------------------------------------------ window.clipboardDesktop
 
 let apiPages = [];
-async function connectApi() {
+/**
+ * Connects to every page exposing window.clipboardDesktop. With `required`, waits until one of
+ * them also answers that method (called without arguments, so a read-only one) and puts it first:
+ * each window reaches only the commands its capability allows.
+ */
+async function connectApi(required = null, timeoutMs = 60_000) {
   await waitFor("the DevTools endpoint", () => targets(), 60_000);
-  apiPages = await waitFor("a page exposing window.clipboardDesktop", async () => {
+  const what = required ? `a page answering ${required} within ${timeoutMs / 1000} s` : "a page exposing window.clipboardDesktop";
+  apiPages = await waitFor(what, async () => {
     const found = [];
+    const listed = [];
+    let answering = null;
     for (const target of await targets()) {
+      listed.push(target.url);
       if (/first-run|ocr/.test(target.url)) continue;
       let page;
       try {
         page = await Page.open(target);
-        if (await page.evaluate("typeof window.clipboardDesktop?.queryHistory === 'function'", 10_000)) found.push(page);
-        else page.close();
+        if (!(await page.evaluate("typeof window.clipboardDesktop?.queryHistory === 'function'", 10_000))) {
+          page.close();
+          continue;
+        }
+        found.push(page);
+        if (required && !answering) {
+          try {
+            await page.evaluate(`window.clipboardDesktop.${required}()`, 10_000);
+            answering = page;
+          } catch { /* not allowed in this window */ }
+        }
       } catch {
         page?.close();
       }
     }
-    return found.length ? found : null;
-  }, 60_000);
+    if (found.length && (!required || answering)) return required ? [answering, ...found.filter((page) => page !== answering)] : found;
+    for (const page of found) page.close();
+    throw new Error(`pages listed: ${listed.join(", ") || "none"}`);
+  }, timeoutMs);
   report.apiPages = apiPages.map((page) => page.url);
-  step("API pages", { pages: report.apiPages });
+  step("API pages", { pages: report.apiPages, ...(required ? { answering: required } : {}) });
 }
 
 async function api(method, ...args) {
@@ -237,7 +257,9 @@ async function setup() {
   const pipe = await waitFor("the app pipe", () => appPipes()[0], 60_000, 50);
   report.pipeAtMs = Date.now();
   step("ready: app pipe listed", { pipe });
-  await connectApi();
+  // The Tauri app opens its Settings window (the onboarding) after its runtime has started, so
+  // after the pipe: the Armory and Tooltip pages listed before it may not read the onboarding.
+  await connectApi("getOnboardingState", 30_000);
   const crypto = await api("getCryptoStatus");
   const before = await api("getOnboardingState");
   if (crypto?.mode !== "plain" || crypto?.locked !== false || before?.active !== true) {
