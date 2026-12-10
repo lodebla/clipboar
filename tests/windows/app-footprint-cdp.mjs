@@ -17,7 +17,8 @@
  *   tooltip  Opens the Tooltip --opens times with the real global shortcut (Ctrl+Shift+V through
  *            SendInput, app-roundtrip/win32-agent.ps1) over a Notepad window. Per open: ms from
  *            the key press to the first poll that sees a newly visible top-level window of --pid
- *            and Tooltip rows (.clipboard-item) in the Tooltip page.
+ *            and Tooltip rows (.clipboard-item) in the Tooltip page. --shortcut replaces the
+ *            default chord (agent syntax, e.g. ctrl+alt+t) for a profile with another shortcut.
  *   tag      Which renderer process holds which page (window): for each page in turn 128 MiB are
  *            filled in the page; the process of --pids whose private working set grew by at
  *            least 96 MiB is that page's renderer.
@@ -35,7 +36,7 @@ const { positionals, values } = parseArgs({
   options: {
     port: { type: "string" }, out: { type: "string" }, name: { type: "string" }, "start-ms": { type: "string" },
     texts: { type: "string" }, images: { type: "string" }, opens: { type: "string" }, pid: { type: "string" },
-    pids: { type: "string" }, agent: { type: "string" },
+    pids: { type: "string" }, agent: { type: "string" }, shortcut: { type: "string" },
   },
 });
 const command = positionals[0];
@@ -48,7 +49,7 @@ const started = performance.now();
 const report = { command, name: values.name, steps: [], error: null };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const elapsed = () => Math.round(performance.now() - started);
-const TOOLTIP_SHORTCUT = "ctrl+shift+v";
+const TOOLTIP_SHORTCUT = values.shortcut ?? "ctrl+shift+v";
 const TAG_BYTES = 128 * 1024 * 1024;
 
 function step(name, detail = {}) {

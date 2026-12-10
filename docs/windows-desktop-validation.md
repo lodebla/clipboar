@@ -116,6 +116,54 @@ Record each gate as **pass**, **fail**, or **not run**, with the command, date, 
 
 The `windows-electron-upgrade` job (`tests/windows/electron-upgrade.ps1`, driver `tests/windows/electron-upgrade-cdp.mjs`) runs on a disposable `windows-latest` runner as a 2×2 matrix: profile `plain` or `encrypted` × Electron `closed` or `running` while the Tauri installer runs. `windows-electron-installer` builds the Electron 0.11.2 installer unsigned from `main` at the 0.11.2 commit (no release asset exists) and caches it by commit. The job installs Electron, creates six clipboard items (one longer than the 512-unit list preview), a pin, Quick Slot 1, a snippet tag and changed settings through the app's own `window.clipboardDesktop` API (DevTools on port 9223), installs Tauri, reads everything back through Tauri (WebView2 DevTools policy, port 9222), records Run keys, the Startup folder, shortcuts and browser-host registrations after every step, then tests both uninstall orders. Every item's content must come from `getPayload`, in both apps and after both uninstalls; the list preview never stands in for it. The Electron data folder is hashed before any Tauri start: the refused Tauri start (Electron running) and Electron's refused start (Tauri running, which must also print Chromium's process-singleton lock error) must change no app-data file, and every change the Tauri first start makes must be on the named allow-list `$TauriFirstStartWrites` (empty today). The single logon entry must be HKCU Run starting the installed `clipboar.exe`, and the Tauri uninstall must remove its folder, executable and uninstall entry before the reinstall. Every phase refuses to run outside a GitHub-hosted runner. The step summary lists the findings (data loss, two managers running, two at logon) first, then one verdict per criterion: `pass`, `fail` (gates the job), or `report` (matches the code but differs from the ideal upgrade). Snapshots, driver reports and screenshots are in the `windows-electron-upgrade-<profile>-<electron-at-install>` artifact.
 
+**Large-profile variant (WIN14), manual.** `windows-electron-upgrade-large` runs the same script with `UPGRADE_PROFILE_SIZE=large` (driver `tests/windows/electron-upgrade-large-cdp.mjs`) only on `workflow_dispatch` or a push to `ci/upgrade*`. The plain leg seeds 3000 texts and 100 PNG images through Electron 0.11.2's `importHistory`; the encrypted leg seeds 1000 texts and 50 images. The images go up to 3840×2160 and 38 have alpha; six texts are 120–400 kB and the rest are short. Seeding is slow because 0.11.2 commits one generation per clip and rewrites its whole full-text search index in each. The time per clip grows with the history: 0.3, 0.7, 1.1, 1.5 and 1.8 s across the five plain import documents. Encrypted, Electron imported 1340 clips in 34 min and then needed over 30 min for the next 651 (run 48509136398), so the full size does not fit that leg in 150 min. Matrix `plain`/`encrypted`; Electron is closed while Tauri installs. Phases:
+
+- `large-seed`: sets non-default shared settings, pins, Quick Slots 2–6 and three snippet tags, then writes a reference digest: every payload's SHA-256 through `getPayload`, catalog fields, order, Quick Slots, settings. Electron restarts and is compared.
+- `electron-passphrase` (encrypted): runs on a copy of the profile, put back byte for byte afterwards.
+- `tauri-install`.
+- `large-first-start`: time to the pipe, to a full hashed read and to a rendered Tooltip; files Tauri changes.
+- `large-round-trip`: Tauri adds a text and an image through the clipboard, deletes one item, pins one and changes `themeName`. Electron 0.11.2, then Tauri, compare against the Tauri digest.
+- `tauri-passphrase` (encrypted).
+
+`UPGRADE_LARGE_TEXTS` and `UPGRADE_LARGE_IMAGES` lower the sizes. `UPGRADE_FAULT` takes `corrupt-object@first-start`, `corrupt-object@round-trip`, `dpapi-usable`, `wrong-is-right`, `change-after-reference` or `skip-write`.
+
+**Result (run 48526470836, sha fee691c).** All criteria pass in both legs, with no item lost, altered or unreadable. The encrypted leg's `P-*-unlock` is the known limitation below.
+
+| Measure | Plain, 3000 texts + 100 images | Encrypted, 1000 texts + 50 images |
+| --- | --- | --- |
+| Electron import (clips, time) | 3100 in 3177 s | 1050 in 828 s |
+| Reference: items, pinned | 3106, 28 (history store 6348 files, 144 MiB) | 1056, 14 |
+| Electron restart → pipe; full read | 3754 ms; 3374 ms | 11525 ms |
+| Tauri first start → pipe; every item read and hashed | 5314 ms; 12853 ms | 5167 ms; 7720 ms |
+| Files the Tauri first start changed | none | none |
+| Tooltip shown with rows (3 opens) | 53, 8, 7 ms | 20, 7, 8 ms |
+| After the Tauri writes: Electron → pipe, items equal | 3758 ms, 3107/3107 | 9776 ms, 1057/1057 |
+| Tauri again → pipe, items equal | 1905 ms, 3107/3107 | 2660 ms, 1057/1057 |
+| Job phases | seed 3227 s, first start 26 s, round trip 54 s | seed 878 s, first start 17 s, round trip 43 s, passphrase 253 + 170 s |
+
+An earlier full-size run (48509136398) passed `L0` and `L1-*` on the same 3106 items. Its round trip stopped in the driver: the full fixture has 28 pinned clips, which come first in the list, so the driver did not find the new capture in the first 20 rows. The driver now reads 100 rows.
+
+How the DPAPI key is made unusable: `Local State` holds the 32-byte OSCrypt key (`os_crypt.encrypted_key`), which wraps the profile's `windows-dpapi` slot and the mailbox key. The script decrypts it as the runner user and re-protects it with CurrentUser DPAPI as a second local account (`win14other`, Windows PowerShell 5.1 started with `CreateProcessWithLogonW`). Only that base64 string changes, and the script checks that the runner user's DPAPI now refuses it. A profile folder copied from another Windows account, or from before a reinstall, looks like this.
+
+**Known product limitation, both apps (debug size, run 48509130877, job `encrypted, none`): with this account's DPAPI unable to open the key, the right passphrase unlocks the profile but leaves the history unreadable. Nothing is damaged.** The job reports it as a `report` verdict on `P-*-unlock` with its own findings line, and says UNREADABLE.
+
+- **Tauri.** It starts locked, shows the prompt and refuses a wrong passphrase with no file changed. After the right passphrase `getCryptoStatus` answers `locked: false`, and `getDesktopSettings` (the clear `settings\desktop.json`) answers. `getSharedSettings`, `getQuickSlots`, `queryHistory` and `getPayload` all answer `WINDOWS_KEY_STORE_UNAVAILABLE` for 60 s. No list preview or count is readable. The Tooltip shows "Sbloccato", "Errore di sincronizzazione" and "Il profilo non è disponibile. Riprova o apri le impostazioni complete.". The session changed no app-data file. With the original `Local State` put back, Tauri unlocks through Windows and reads all 327 items equal (`P-tauri-restored`).
+- **Electron 0.11.2.** It starts locked, shows the prompt and refuses a wrong passphrase with no file changed. Its locked start rewrites `Local State`: Chromium replaces the OSCrypt key it cannot decrypt. After the right passphrase its main-process log shows `ProfileCryptoError: CORRUPT_WRAPPING_SLOT` at `requireMailboxKey ← decodeMailbox ← readOperation ← loadGeneration`. The main process then dies on a Node assertion (`CipherJob<AESCipherTraits>::ToResult … Assertion failed: errors->Empty()`), and no window is left. The job copies the profile aside before this test and puts it back afterwards, so the Tauri phases see Electron's original files (`P-restore`).
+- **Why, in the code.** Both apps wrap the mailbox key with the Windows key store only, never with the passphrase: Tauri `crypto/src/profile.rs:122-201`, Electron 0.11.2 `src-electron/crypto/profile-crypto.ts:250-276`. Every history load reads each operation of the catalog's operation log through that key: Tauri `store/src/recovery.rs:262-264` → `repository.rs:645-649` → `profile.rs:620-660`; Electron `desktop-history-repository.ts:2556-2639`, `3251-3258` → `profile-crypto.ts:923-950`. So the passphrase prompt leads to readable data only while this account's DPAPI still opens the key: after a manual lock (Tauri `services/src/crypto.rs:431`, Electron `profile-crypto.ts:438`), or when only the `windows-dpapi` slot fails. On another Windows account, after a reinstall, or with a profile restored on a new PC, the passphrase opens nothing in either app.
+
+**Fault runs (debug size, run 48509130877).** Each fault turned its own check red and named the item or file:
+
+| Fault | Check turned red | Evidence |
+| --- | --- | --- |
+| `corrupt-object@first-start` | `L1-data` | contentMismatch on the 2.7 M-character image `c-9aVx531b2qz26y64u2FWUA`; byte 1356832 of `profile\objects\clips\c-9a%56x531b2qz26y64u2%46%57%55%41\generation-20.envelope` XOR 0x55 |
+| `corrupt-object@round-trip` | `R-electron`, `R-tauri` | contentMismatch on the image Tauri captured, `c-uKfhUeSCF80ZrW_dT7nR0A`; byte 38187 of its `generation-342.envelope` |
+| `change-after-reference` | `L0`, `L1-data` | `isPinned` of `c-4C9MDM88RODBvXe1G7U8Ow`, `themeName` nord→phosphor, order, Quick Slot 2 |
+| `wrong-is-right` | `P-electron-wrong`, `P-tauri-wrong` | the "wrong" passphrase unlocked the profile |
+| `dpapi-usable` | `P-electron-locked`, `P-tauri-locked` | this account's DPAPI still opens the key; both apps start unlocked, no prompt |
+| `skip-write` | `R-writes` | settingsMismatch `themeName` want cyberpunk, got nord |
+
+The `R-electron` file list of the `corrupt-object@round-trip` run counts the injected byte as a change Electron made: the injection happens after the Tauri snapshot.
+
 ### CI footprint: Electron 0.11.2 vs Tauri
 
 **The first start after install is slower in the Tauri app than in Electron 0.11.2, and the cause is not known.** From launch to the first-run page loaded, Tauri was 1.9–5.4 s slower in all six legs measured (runs 48375028296, 48380371195 and 48385537893, two legs each). On every other row of the table below the Tauri app is lighter or faster.

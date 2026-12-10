@@ -32,12 +32,30 @@
   screenshots go to $env:RUNNER_TEMP\electron-upgrade for the artifact.
 
   Matrix: UPGRADE_PROFILE_MODE=plain|encrypted, UPGRADE_ELECTRON_AT_INSTALL=closed|running.
+
+  Large profile (WIN14, UPGRADE_PROFILE_SIZE=large; driver electron-upgrade-large-cdp.mjs), after
+  environment, electron-install, electron-data and before/after tauri-install:
+    large-seed           Electron: non-default settings, 3000 texts and 100 images imported, pins,
+                         Quick Slots, snippet tags; every item hashed through getPayload (the
+                         reference); Electron restarted and compared with it.
+    electron-passphrase  Encrypted only: the Local State key re-protected for another Windows
+                         account (a profile copied from another account); Electron starts locked,
+                         refuses a wrong passphrase in its Tooltip form with no file changed, unlocks
+                         with the right one and shows every item. The profile is then put back.
+    large-first-start    Tauri first start: every item, order, pins, slots and settings against the
+                         reference; time to ready, to a full read and to a rendered Tooltip.
+    large-round-trip     Tauri adds, deletes, pins and changes a setting; Electron 0.11.2 started on
+                         that profile must show exactly that; Tauri started again must too.
+    tauri-passphrase     Encrypted only: as electron-passphrase, with the Tauri app.
+  UPGRADE_FAULT (fault runs): corrupt-object@first-start, corrupt-object@round-trip, dpapi-usable,
+  wrong-is-right, change-after-reference, skip-write.
   Phases that change machine state refuse to run outside a GitHub-hosted runner.
 #>
 param(
   [Parameter(Mandatory)]
   [ValidateSet('environment', 'electron-install', 'electron-data', 'tauri-install', 'tauri-first-start', 'autostart',
-    'uninstall-tauri', 'uninstall-electron', 'summary')]
+    'uninstall-tauri', 'uninstall-electron', 'large-seed', 'electron-passphrase', 'large-first-start', 'large-round-trip',
+    'tauri-passphrase', 'summary')]
   [string]$Phase
 )
 
@@ -79,6 +97,18 @@ $CoexistSeconds = 20
 # run 48341636421 the Tauri first start changed no file in any of the four variants.
 $TauriFirstStartWrites = [ordered]@{}
 $Driver = Join-Path $PSScriptRoot 'electron-upgrade-cdp.mjs'
+$Size = if ($env:UPGRADE_PROFILE_SIZE) { $env:UPGRADE_PROFILE_SIZE } else { 'standard' }
+$Fault = "$env:UPGRADE_FAULT"
+$LargeDriver = Join-Path $PSScriptRoot 'electron-upgrade-large-cdp.mjs'
+$FootprintDriver = Join-Path $PSScriptRoot 'app-footprint-cdp.mjs'
+$AgentScript = Join-Path $PSScriptRoot 'app-roundtrip\win32-agent.ps1'
+$LargeTexts = if ($env:UPGRADE_LARGE_TEXTS) { [int]$env:UPGRADE_LARGE_TEXTS } else { 3000 }
+$LargeImages = if ($env:UPGRADE_LARGE_IMAGES) { [int]$env:UPGRADE_LARGE_IMAGES } else { 100 }
+# The Tooltip shortcut electron-data sets (CommandOrControl+Alt+T), in the Win32 agent's syntax.
+$TooltipChord = 'ctrl+alt+t'
+$WrongPassphrase = if ($Fault -eq 'wrong-is-right') { $Passphrase } else { 'WIN14-not-the-passphrase' }
+# The second Windows account whose DPAPI protects the Local State key in the passphrase phases.
+$OtherAccount = 'win14other'
 $HostName = 'com.lorenzo.clipboard_manager'
 $HostKeys = [ordered]@{
   chrome = "Software\Google\Chrome\NativeMessagingHosts\$HostName"
@@ -452,7 +482,7 @@ function Stop-App($State, [string]$App) {
   Write-Host "Stopped $App ($($victims.Count) processes: $(($victims | ForEach-Object { "$($_.Name)#$($_.ProcessId)" }) -join ', ')); pipes left: $(@(Get-AppPipes).Count)"
 }
 
-function Invoke-Driver([string]$Command, [string]$Name, [string[]]$Arguments) {
+function Invoke-Driver([string]$Command, [string]$Name, [string[]]$Arguments, [string]$Script = $Driver) {
   # pwsh drops empty native arguments, which would shift the driver's options: leave such options out.
   $kept = [System.Collections.Generic.List[string]]::new()
   for ($i = 0; $i -lt @($Arguments).Count; $i++) {
@@ -462,7 +492,7 @@ function Invoke-Driver([string]$Command, [string]$Name, [string[]]$Arguments) {
     if ($arg -like '--*' -and $i + 1 -lt @($Arguments).Count -and [string]::IsNullOrEmpty([string]$next)) { Write-Host "driver option $arg has no value: left out"; $i++; continue }
     $kept.Add($arg)
   }
-  $all = @($Driver, $Command, '--out', $Out, '--name', $Name) + @($kept)
+  $all = @($Script, $Command, '--out', $Out, '--name', $Name) + @($kept)
   Remove-Item -LiteralPath (Join-Path $Out "cdp-$Name.json") -ErrorAction SilentlyContinue
   $ErrorActionPreference = 'Continue'
   node @all 2>&1 | Out-Host
@@ -575,6 +605,7 @@ function Invoke-Environment($State) {
   }
   $State.mode = $Mode
   $State.electronAtInstall = $ElectronAtInstall
+  $State.size = $Size
   $State.marker = "run-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$Mode-$ElectronAtInstall"
   $State.environment = [ordered]@{ os = "$($os.Caption) $($os.Version) build $($os.BuildNumber)"; user = "$env:USERDOMAIN\$env:USERNAME"
     sessionId = (Get-Process -Id $PID).SessionId; webView2 = @($webView) -join ', '; appData = $env:APPDATA; localAppData = $env:LOCALAPPDATA }
@@ -1018,7 +1049,430 @@ function Invoke-UninstallElectron($State) {
   Add-Summary @("- **Uninstall Electron, Tauri running**: exit $($run.exitCode); Tauri kept running (same pid): **$tauriAlive**; Tauri data afterwards: **$(Format-Comparison $tauriReadAfter.comparison)**; Tauri autostart entries right after: **$($tauriAutostartAfter.Count)/$($tauriAutostartBefore.Count)**, browser-host registrations: **$($tauriHostsAfter.Count)/$($tauriHostsBefore.Count)**; after the next Tauri start: $($tauriAutostartRestart.Count) and $($tauriHostsRestart.Count)/$($tauriHostsBefore.Count). Shortcut changes: $(if ($State.uninstallElectron.shortcutChanges.Count) { ($State.uninstallElectron.shortcutChanges | ForEach-Object { Format-Code $_ }) -join ' ' } else { 'none' }).", '')
 }
 
+# ---------------------------------------------------------------- large profile (WIN14)
+
+$LargeAfterWrites = Join-Path $Out 'large-after-writes.json'
+$DpapiDir = Join-Path $env:SystemDrive 'win14-dpapi'
+$WindowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$LocalStateBackup = Join-Path $env:RUNNER_TEMP 'local-state-before-dpapi.bin'
+
+# A shortened driver comparison (lists as { total, first }) in one line.
+function Format-LargeComparison($Comparison) {
+  if (-not $Comparison) { return 'not compared' }
+  if ($Comparison.ok) { return "all $($Comparison.gotCount) items equal to the reference (SHA-256 of the full content through getPayload, catalog fields, order), Quick Slots and settings equal" }
+  $parts = @("$($Comparison.gotCount) items for $($Comparison.wantCount) in the reference")
+  foreach ($key in @('missing', 'extra', 'payloadFailed', 'contentMismatch', 'metaMismatch', 'settingsMismatch')) {
+    $list = $Comparison[$key]
+    if ($list -and $list['total']) { $parts += "$key $($list['total']): $((@($list['first']) | Select-Object -First 3 | ForEach-Object { $_ | ConvertTo-Json -Compress -Depth 6 }) -join ' ')" }
+  }
+  if (-not $Comparison.orderEqual) { $parts += "order differs: $($Comparison.firstOrderDifference | ConvertTo-Json -Compress)" }
+  if ($Comparison.slotMismatch) { $parts += "Quick Slots differ: $($Comparison.slotMismatch | ConvertTo-Json -Compress -Depth 6)" }
+  return $parts -join '; '
+}
+
+# App-data files by category of a user-data inventory (the full list is in the snapshots).
+function Get-InventoryTotals($Files) {
+  @($Files | Group-Object { Get-DataCategory $_.path } | ForEach-Object {
+      $bytes = [int64]0; foreach ($f in $_.Group) { $bytes += [int64]$f.size }
+      "$($_.Name): $($_.Count) files, $([math]::Round($bytes / 1MB, 1)) MiB"
+    }) -join '; '
+}
+
+function Save-Inventory([string]$Name, $Files) {
+  @($Files) | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $Snapshots "files-$Name.json") -Encoding utf8
+}
+
+function Format-Changes($Lines) { if (@($Lines).Count) { "$(@($Lines).Count): $((@($Lines) | Select-Object -First 12) -join ', ')$(if (@($Lines).Count -gt 12) { ', …' })" } else { 'none' } }
+
+function Get-DevToolsPages([int]$Port) {
+  # Assigned first: Invoke-RestMethod emits a JSON array as one object, a variable enumerates it.
+  try { $list = Invoke-RestMethod "http://127.0.0.1:$Port/json/list" -TimeoutSec 10; @($list | Where-Object type -eq 'page' | ForEach-Object url) } catch { @("<DevTools endpoint: $($_.Exception.Message)>") }
+}
+
+# Fault runs: one byte of a clip object flipped (the largest before the first start, the newest
+# after the Tauri writes), so the hash comparison that follows must fail.
+function Invoke-ObjectFault($State, [string]$When) {
+  if ($Fault -ne "corrupt-object@$When") { return }
+  $files = @(Get-ChildItem -LiteralPath (Join-Path $UserData 'profile\objects\clips') -Recurse -File -Force)
+  $file = if ($When -eq 'round-trip') { $files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 } else { $files | Sort-Object Length -Descending | Select-Object -First 1 }
+  $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+  $at = [int][math]::Floor($bytes.Length / 2)
+  $bytes[$at] = $bytes[$at] -bxor 0x55
+  [System.IO.File]::WriteAllBytes($file.FullName, $bytes)
+  $State.faultInjected = "corrupt-object@$When`: byte $at of $($file.FullName.Substring($UserData.Length + 1)) ($($bytes.Length) bytes) XOR 0x55"
+  Write-Host "::warning::FAULT $($State.faultInjected)"
+}
+
+# DPAPI (CurrentUser scope, no entropy: what Chromium's OSCrypt uses) through Windows PowerShell
+# 5.1's System.Security, as whoever runs the script file.
+function Initialize-DpapiDir {
+  New-Item -ItemType Directory -Force -Path $DpapiDir | Out-Null
+  @(
+    'param([string]$Operation, [string]$In, [string]$Out)'
+    'Add-Type -AssemblyName System.Security'
+    '$ErrorActionPreference = ''Stop''  # a refused Unprotect must end the script with exit code 1'
+    '$scope = [Security.Cryptography.DataProtectionScope]::CurrentUser'
+    '$bytes = [IO.File]::ReadAllBytes($In)'
+    '$result = if ($Operation -eq ''protect'') { [Security.Cryptography.ProtectedData]::Protect($bytes, $null, $scope) } else { [Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, $scope) }'
+    '[IO.File]::WriteAllBytes($Out, $result)'
+    '"$Operation $($bytes.Length) -> $($result.Length) bytes as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"'
+  ) | Set-Content -LiteralPath (Join-Path $DpapiDir 'dpapi.ps1') -Encoding utf8
+}
+
+function Invoke-Dpapi([string]$Operation, [string]$In, [string]$OutFile) {
+  $ErrorActionPreference = 'Continue'
+  $output = & $WindowsPowerShell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $DpapiDir 'dpapi.ps1') -Operation $Operation -In $In -Out $OutFile 2>&1 | Out-String
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  return @{ exitCode = $code; output = $output.Trim() }
+}
+
+# Protects $In for another local account (created once, password kept DPAPI-protected in the state)
+# by running the same script as that account with its own profile loaded (CreateProcessWithLogonW,
+# first-start-native.cs).
+function Invoke-DpapiAsOtherAccount($State, [string]$In, [string]$OutFile) {
+  if (-not $State.otherAccount) {
+    $random = [byte[]]::new(24)
+    [System.Security.Cryptography.RandomNumberGenerator]::Fill($random)
+    $secure = ConvertTo-SecureString ([Convert]::ToBase64String($random) + 'aA1!') -AsPlainText -Force
+    $user = New-LocalUser -Name $OtherAccount -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Clipboar CI WIN14: copied-profile owner'
+    $State.otherAccount = @{ name = $OtherAccount; sid = $user.SID.Value; protectedPassword = (ConvertFrom-SecureString $secure) }
+  }
+  $password = [System.Net.NetworkCredential]::new('', (ConvertTo-SecureString $State.otherAccount.protectedPassword)).Password
+  if (-not ('FirstStartNative' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'first-start-native.cs') }
+  icacls $DpapiDir /grant "$($OtherAccount):(OI)(CI)M" /T /Q | Out-Host
+  $stdout = Join-Path $Logs 'dpapi-other-account.stdout.txt'
+  $stderr = Join-Path $Logs 'dpapi-other-account.stderr.txt'
+  $commandLine = "`"$WindowsPowerShell`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$(Join-Path $DpapiDir 'dpapi.ps1')`" -Operation protect -In `"$In`" -Out `"$OutFile`""
+  $process = [FirstStartNative]::StartAs($OtherAccount, $env:COMPUTERNAME, $password, $WindowsPowerShell, $commandLine, $DpapiDir, $stdout, $stderr)
+  if (-not $process.WaitForExit(180000)) { throw "DPAPI protect as $OtherAccount did not finish in 180 s" }
+  $output = "$(Get-Content -Raw $stdout -ErrorAction SilentlyContinue) $(Get-Content -Raw $stderr -ErrorAction SilentlyContinue)".Trim()
+  if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $OutFile)) { throw "DPAPI protect as $OtherAccount failed (exit $($process.ExitCode)): $output" }
+  return $output
+}
+
+# Makes the profile's DPAPI-wrapped key unusable the way a profile copied from another Windows
+# account is: the OSCrypt key in Local State (which wraps the profile's windows-dpapi slot) is the
+# same AES key, but protected by the other account's DPAPI, which this account cannot open. Only
+# the encrypted_key string of Local State changes.
+function Disable-LocalStateDpapi($State) {
+  $path = Join-Path $UserData 'Local State'
+  $text = [System.IO.File]::ReadAllText($path)
+  $encoded = ($text | ConvertFrom-Json -AsHashtable).os_crypt.encrypted_key
+  $blob = [Convert]::FromBase64String($encoded)
+  if ([System.Text.Encoding]::ASCII.GetString($blob, 0, 5) -ne 'DPAPI') { throw 'The Local State key has no DPAPI prefix' }
+  Initialize-DpapiDir
+  $wrapped = Join-Path $DpapiDir 'current.bin'
+  $key = Join-Path $DpapiDir 'key.bin'
+  $other = Join-Path $DpapiDir 'other.bin'
+  $check = Join-Path $DpapiDir 'check.bin'
+  Remove-Item -LiteralPath $other, $check -ErrorAction SilentlyContinue
+  [System.IO.File]::WriteAllBytes($wrapped, [byte[]]$blob[5..($blob.Length - 1)])
+  try {
+    $mine = Invoke-Dpapi 'unprotect' $wrapped $key
+    if ($mine.exitCode -ne 0) { throw "This account could not unprotect its own Local State key: $($mine.output)" }
+    $keyLength = (Get-Item -LiteralPath $key).Length
+    $otherOutput = Invoke-DpapiAsOtherAccount $State $key $other
+  } finally {
+    Remove-Item -LiteralPath $key -Force -ErrorAction SilentlyContinue
+  }
+  $refused = Invoke-Dpapi 'unprotect' $other $check
+  $otherBytes = [System.IO.File]::ReadAllBytes($other)
+  $replacement = [Convert]::ToBase64String([byte[]](@([System.Text.Encoding]::ASCII.GetBytes('DPAPI')) + @($otherBytes)))
+  $updated = $text.Replace("`"$encoded`"", "`"$replacement`"")
+  if ($updated -eq $text) { throw 'The encrypted_key string was not found verbatim in Local State' }
+  # Kept byte for byte, outside the artifact, so that the original key can be put back.
+  Copy-Item -LiteralPath $path -Destination $LocalStateBackup -Force
+  [System.IO.File]::WriteAllText($path, $updated, [System.Text.UTF8Encoding]::new($false))
+  $result = @{ how = "Local State os_crypt.encrypted_key: the same $keyLength-byte key re-protected with CurrentUser DPAPI by local account $OtherAccount ($otherOutput)"
+    thisAccountRefuses = ($refused.exitCode -ne 0); refusal = ($refused.output -split "`n" | Select-Object -First 2) -join ' ' }
+  Write-Host "DPAPI made unusable: $($result | ConvertTo-Json -Compress)"
+  if (-not $result.thisAccountRefuses) { throw "This account can still unprotect the re-protected key: $($refused.output)" }
+  return $result
+}
+
+function Invoke-LargeSeed($State) {
+  $State.large = @{ reference = (Join-Path $Out 'large-reference.json') }
+  $launch = Start-AppProcess $State 'electron' 'electron-large-seed' -DevTools
+  $null = Wait-Pipe $launch
+  $faultArg = if ($Fault -eq 'change-after-reference') { $Fault } else { '' }
+  $seed = Invoke-Driver 'seed' 'electron-large-seed' @('--port', "$ElectronPort", '--exe', $State.electronExe, '--texts', "$LargeTexts", '--images', "$LargeImages",
+    '--write', $State.large.reference, '--fault', $faultArg) -Script $LargeDriver
+  if ($seed.exitCode -ne 0) { Save-Screenshot 'electron-large-seed-failed'; Show-Log $launch.stderr | Out-Null; throw "Seeding the large profile through Electron failed: $($seed.error)" }
+  # Electron's own background work (thumbnails, search index) after the import.
+  Start-Sleep -Seconds 15
+  Stop-App $State 'electron'
+  Show-Log $launch.stderr | Out-Null
+  $files = @(Get-FileInventory $UserData)
+  Save-Inventory 'after-large-seed' $files
+  $restart = Start-AppProcess $State 'electron' 'electron-large-restart' -DevTools
+  $readyMs = $null
+  try { $readyMs = Wait-Pipe $restart } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $read = Invoke-Driver 'digest' 'electron-large-restart' @('--port', "$ElectronPort", '--exe', $State.electronExe, '--reference', $State.large.reference) -Script $LargeDriver
+  Stop-App $State 'electron'
+  Show-Log $restart.stderr | Out-Null
+  $State.large.latest = $State.large.reference
+  $State.electronClosedFiles = @(Get-FileInventory $UserData)
+  $fidelity = $seed.fixtureFidelity
+  $State.large.seed = @{ fixture = $seed.fixture; importMs = $seed.importMs; documents = @($seed.imports).Count; fidelity = $fidelity; reference = $seed.digest
+    files = (Get-InventoryTotals $files); restartReadyMs = $readyMs; restartRead = $read.digest; restartComparison = $read.comparison; fault = $seed.fault }
+  $f = $seed.fixture
+  $ok = $read.exitCode -eq 0 -and $read.comparison -and $read.comparison.ok
+  $verdict = if (-not $ok) { 'fail' } elseif ($fidelity.exact -ne $fidelity.of) { 'report' } else { 'pass' }
+  Set-Criterion $State 'L0' $verdict "Electron imported $($f.texts) texts ($($f.over100k) over 100 kB, largest $($f.largestText) chars) and $($f.images) PNG images ($($f.alphaImages) with alpha, largest $($f.largestImageChars) chars) in $(@($seed.imports).Count) importHistory documents, $([math]::Round($seed.importMs / 1000)) s; fixture clips read back byte for byte: $($fidelity.exact)/$($fidelity.of); reference: $($seed.digest.items) items ($($seed.digest.byType | ConvertTo-Json -Compress)), $($seed.digest.pinned) pinned, Quick Slots $(@($seed.digest.quickSlots).Count), read in $($seed.digest.timings.totalMs) ms. Electron restarted (pipe after $readyMs ms): $(Format-LargeComparison $read.comparison). Files: $($State.large.seed.files)$(if ($seed.fault) { "; FAULT change-after-reference: $($seed.fault | ConvertTo-Json -Compress)" })"
+  Add-Summary @("- **Large profile through Electron 0.11.2**: $($seed.digest.items) items ($($seed.digest.byType | ConvertTo-Json -Compress)), $([math]::Round($f.chars / 1MB, 1)) M characters, imported in $([math]::Round($seed.importMs / 1000)) s; reference read in $([math]::Round($seed.digest.timings.totalMs / 1000, 1)) s; Electron restart: pipe after $readyMs ms, $(Format-LargeComparison $read.comparison).", '')
+}
+
+# The passphrase path of one app on the current profile (criterion 2); returns its observations.
+function Invoke-PassphrasePath($State, [string]$App) {
+  $port = if ($App -eq 'electron') { $ElectronPort } else { $TauriPort }
+  $result = [ordered]@{ app = $App }
+  if ($Fault -eq 'dpapi-usable') { Write-Host '::warning::FAULT dpapi-usable: the Local State key is left usable'; $result.dpapi = @{ how = 'FAULT dpapi-usable: left as it was'; thisAccountRefuses = $false } }
+  else { $result.dpapi = Disable-LocalStateDpapi $State }
+  $filesStart = @(Get-FileInventory $UserData)
+  $launch = Start-AppProcess $State $App "$App-passphrase" -DevTools
+  $result.readyMs = $null
+  try { $result.readyMs = Wait-Pipe $launch } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  Start-Sleep -Seconds 5
+  $result.alive = -not $launch.process.HasExited
+  $result.pages = @(Get-DevToolsPages $port)
+  Save-Screenshot "$App-passphrase-start"
+  $filesBefore = @(Get-FileInventory $UserData)
+  $result.startChanges = @(Get-InventoryChanges $filesStart $filesBefore)
+  $prompt = Invoke-Driver 'prompt' "$App-prompt" @('--port', "$port", '--wrong', $WrongPassphrase, '--shortcut', $TooltipChord, '--agent', $AgentScript) -Script $LargeDriver
+  Start-Sleep -Seconds 2
+  $filesAfterWrong = @(Get-FileInventory $UserData)
+  $result.wrongChanges = @(Get-InventoryChanges $filesBefore $filesAfterWrong)
+  $result.wrongOtherChanges = @(Get-InventoryChanges $filesBefore $filesAfterWrong -AllCategories | Where-Object { $_ -notin $result.wrongChanges })
+  $unlock = Invoke-Driver 'unlock' "$App-unlock" @('--port', "$port", '--passphrase', $Passphrase, '--reference', $State.large.latest) -Script $LargeDriver
+  Save-Screenshot "$App-after-unlock"
+  $result.aliveAfterUnlock = -not $launch.process.HasExited
+  $result.windowsAfterUnlock = @(Get-WindowTexts @(@($launch.pid) + @(Get-MainPids $State $App) | Select-Object -Unique) | ForEach-Object { "[$($_.class)] '$($_.title)': $($_.texts)" })
+  $read = Invoke-Driver 'digest' "$App-after-passphrase" @('--port', "$port", '--exe', $State["$($App)Exe"], '--reference', $State.large.latest) -Script $LargeDriver
+  Stop-App $State $App
+  $result.stderr = Show-Log $launch.stderr
+  # The main process's own account of the unlocked session (the DevTools pages may be gone).
+  $result.stderrKey = @("$($result.stderr)" -split "`r?`n" | Where-Object { $_ -match 'CORRUPT_WRAPPING_SLOT|WINDOWS_KEY_STORE_UNAVAILABLE|requireMailboxKey|decodeMailbox|Assertion failed|Failed to decrypt' } |
+      ForEach-Object { $_.Trim() } | Select-Object -Unique | Select-Object -First 8)
+  $result.endChanges = @(Get-InventoryChanges $filesAfterWrong @(Get-FileInventory $UserData))
+  $result.cryptoAtStart = $prompt.crypto
+  $result.prompt = $prompt.promptShown
+  $result.wrongAnswer = $prompt.wrongAnswer
+  $result.cryptoAfterWrong = $prompt.cryptoAfterWrong
+  $result.unlock = @{ unlocked = $unlock.unlocked; ms = $unlock.unlockMs; crypto = $unlock.cryptoAfterUnlock; history = $unlock.history; probes = $unlock.probes; error = $unlock.error }
+  $result.comparison = $read.comparison
+  $result.driverErrors = @(@($prompt.error, $unlock.error, $read.error) | Where-Object { $_ })
+  $readable = $unlock.unlocked -and $read.comparison -and $read.comparison.ok
+  # Known product limitation (WIN14): the mailbox key that every history load needs is wrapped by DPAPI
+  # only, so the passphrase unlocks the master key but not the history. Reported, not gated, only when
+  # the app itself names that cause; any other failure fails.
+  $knownCause = "$(@($unlock.history.errors) -join ' ') $($result.stderrKey -join ' ')" -match 'WINDOWS_KEY_STORE_UNAVAILABLE|CORRUPT_WRAPPING_SLOT'
+  $result.limitation = $unlock.unlocked -and -not $readable -and $knownCause
+  $locked = $prompt.crypto -and $prompt.crypto.mode -eq 'encrypted' -and $prompt.crypto.locked -eq $true
+  $shown = $prompt.promptShown -and $prompt.promptShown.form -and $prompt.promptShown.visibility -eq 'visible'
+  Set-Criterion $State "P-$App-locked" $(if ($result.dpapi.thisAccountRefuses -and $locked -and $shown) { 'pass' } else { 'fail' }) "$($result.dpapi.how); this account's DPAPI refuses it: $($result.dpapi.thisAccountRefuses) ($($result.dpapi.refusal)). $App started (pipe after $($result.readyMs) ms, alive $($result.alive), pages $($result.pages -join ', ')): crypto $($prompt.crypto | ConvertTo-Json -Compress); unlock form after the Tooltip shortcut: $($prompt.promptShown | ConvertTo-Json -Compress -Depth 4); app-data files the locked start changed: $(Format-Changes $result.startChanges); driver: $(if ($prompt.error) { $prompt.error } else { 'ok' })"
+  Set-Criterion $State "P-$App-wrong" $(if ($prompt.refused -and $result.wrongChanges.Count -eq 0) { 'pass' } else { 'fail' }) "wrong passphrase submitted in the form: answer $($prompt.wrongAnswer | ConvertTo-Json -Compress -Depth 4); crypto afterwards $($prompt.cryptoAfterWrong | ConvertTo-Json -Compress); app-data files changed by it (hashes before/after): $(Format-Changes $result.wrongChanges); Chromium/lock files: $(Format-Changes $result.wrongOtherChanges)"
+  Set-Criterion $State "P-$App-unlock" $(if ($readable) { 'pass' } elseif ($result.limitation) { 'report' } else { 'fail' }) "$(if ($result.limitation) { 'KNOWN PRODUCT LIMITATION, history UNREADABLE after the right passphrase (mailbox key wrapped by DPAPI only): ' })right passphrase in the form: unlocked $($unlock.unlocked) after $($unlock.unlockMs) ms ($($unlock.cryptoAfterUnlock | ConvertTo-Json -Compress)); history readable (queryHistory polled 60 s): $($unlock.history | ConvertTo-Json -Compress -Depth 4); what the session reads: $($unlock.probes | ConvertTo-Json -Compress -Depth 4); $App alive after the unlock: $($result.aliveAfterUnlock); windows: $(if ($result.windowsAfterUnlock.Count) { $result.windowsAfterUnlock -join ' || ' } else { 'none' }); main-process log: $(if ($result.stderrKey.Count) { $result.stderrKey -join ' | ' } else { 'nothing on the mailbox key' }); then $(Format-LargeComparison $read.comparison); app-data files changed after the wrong attempt until $App stopped: $(Format-Changes $result.endChanges)$(if ($result.driverErrors.Count) { "; driver errors: $($result.driverErrors -join ' | ')" })"
+  return $result
+}
+
+function Invoke-ElectronPassphrase($State) {
+  if ($Mode -ne 'encrypted') { Write-Host 'Plain profile: there is no passphrase path.'; return }
+  # The Tauri first start must see the profile as Electron left it: the scenario runs on a copy kept
+  # aside and the profile is put back byte for byte afterwards.
+  $backup = Join-Path $env:RUNNER_TEMP 'electron-upgrade-userdata-backup'
+  $before = @(Get-FileInventory $UserData)
+  robocopy $UserData $backup /MIR /R:1 /W:1 /NP /NFL /NDL /NJH | Out-Host
+  if ($LASTEXITCODE -ge 8) { throw "robocopy of the profile to $backup failed ($LASTEXITCODE)" }
+  try {
+    $State.electronPassphrase = Invoke-PassphrasePath $State 'electron'
+  } finally {
+    Stop-App $State 'electron'
+    robocopy $backup $UserData /MIR /IS /IT /R:1 /W:1 /NP /NFL /NDL /NJH | Out-Host
+    if ($LASTEXITCODE -ge 8) { throw "robocopy of $backup back to the profile failed ($LASTEXITCODE)" }
+  }
+  $after = @(Get-FileInventory $UserData)
+  $restored = @(Get-InventoryChanges $before $after)
+  $cache = @(Get-InventoryChanges $before $after -AllCategories | Where-Object { $_ -notin $restored })
+  Set-Criterion $State 'P-restore' $(if ($restored.Count -eq 0) { 'pass' } else { 'fail' }) "profile copied aside before the Electron passphrase test and put back: app-data files differing from before the test: $(Format-Changes $restored); Chromium runtime/lock files: $(Format-Changes $cache)"
+  Add-Summary @("- **Electron 0.11.2, DPAPI key unusable**: locked at start: $($State.criteria['P-electron-locked'].verdict); wrong passphrase refused, no file changed: $($State.criteria['P-electron-wrong'].verdict); right passphrase: $($State.criteria['P-electron-unlock'].verdict) ($(Format-LargeComparison $State.electronPassphrase.comparison)).", '')
+}
+
+function Invoke-LargeFirstStart($State) {
+  if (-not $State.tauriExe) { throw 'The Tauri app is not installed' }
+  Invoke-ObjectFault $State 'first-start'
+  if ((Get-AppPipes).Count) { throw "An app pipe is listed before the Tauri first start: $((Get-AppPipes) -join ', ')" }
+  $filesBefore = @(Get-FileInventory $UserData)
+  $launch = Start-AppProcess $State 'tauri' 'tauri-large-first'
+  $readyMs = $null
+  try { $readyMs = Wait-Pipe $launch } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $pages = @(Get-DevToolsPages $TauriPort)
+  $read = Invoke-Driver 'digest' 'tauri-large-first' @('--port', "$TauriPort", '--exe', $State.tauriExe, '--reference', $State.large.reference, '--unlock', '--passphrase', $Passphrase) -Script $LargeDriver
+  $readEndMs = (Get-NowMs) - $launch.startMs
+  $tooltip = Invoke-Driver 'tooltip' 'tauri-large-tooltip' @('--port', "$TauriPort", '--pid', "$($launch.pid)", '--opens', '3', '--agent', $AgentScript, '--shortcut', $TooltipChord) -Script $FootprintDriver
+  Stop-App $State 'tauri'
+  $stderr = Show-Log $launch.stderr
+  $filesAfter = @(Get-FileInventory $UserData)
+  Save-Inventory 'after-large-first-start' $filesAfter
+  $changes = @(Get-InventoryChanges $filesBefore $filesAfter)
+  $opens = @($tooltip.opens | Where-Object { $_ })
+  $State.large.firstStart = @{ readyMs = $readyMs; readEndMs = $readEndMs; read = $read.digest; comparison = $read.comparison; unlock = $read.unlock; crypto = $read.crypto
+    tooltip = @($opens | ForEach-Object { @{ ms = $_.ms; focusedMs = $_.focusedMs; rows = $_.rows; error = $_.error } }); changes = $changes; pages = $pages; stderr = $stderr }
+  $autoUnlocked = $Mode -ne 'encrypted' -or ($read.crypto -and $read.crypto.locked -eq $false -and -not $read.unlock)
+  $firstRun = @($pages | Where-Object { $_ -match 'first-run|onboarding' }).Count -gt 0
+  Set-Criterion $State 'L1-open' $(if ($readyMs -and $autoUnlocked -and -not $firstRun -and $read.exitCode -eq 0) { 'pass' } else { 'fail' }) "pipe after $readyMs ms; pages $($pages -join ', '); crypto $($read.crypto | ConvertTo-Json -Compress)$(if ($read.unlock) { "; unlocked only with the passphrase: $($read.unlock | ConvertTo-Json -Compress)" }); full read (every payload hashed) done $readEndMs ms after launch (list $($read.digest.timings.listMs) ms, payloads $($read.digest.timings.payloadMs) ms, hashed in the $($read.digest.hashedIn)); driver error: $(if ($read.error) { $read.error } else { 'none' }); stderr: $(if ($stderr) { $stderr -replace '\s+', ' ' } else { 'empty' })"
+  Set-Criterion $State 'L1-data' $(if ($read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "$(Format-LargeComparison $read.comparison)$(if ($State.faultInjected) { "; $($State.faultInjected)" })"
+  Set-Criterion $State 'L1-files' $(if ($changes.Count) { 'report' } else { 'pass' }) "app-data files the Tauri first start changed (hashes before/after): $(Format-Changes $changes)"
+  $measured = $opens.Count -eq 3 -and -not @($opens | Where-Object { $_.error }).Count -and -not $tooltip.error
+  Set-Criterion $State 'L1-tooltip' $(if ($measured) { 'pass' } else { 'fail' }) "Tooltip opened with $TooltipChord over Notepad, $($opens.Count) opens: shown with rows after $((@($opens | ForEach-Object { if ($_.error) { 'not shown' } else { "$($_.ms) ms ($($_.rows) rows)" } })) -join ', '); keyboard focus after $((@($opens | ForEach-Object { if ($null -eq $_.focusedMs) { 'never' } else { "$($_.focusedMs) ms" } })) -join ', ')$(if ($tooltip.error) { "; driver error: $($tooltip.error)" })"
+  Add-Summary @("- **Tauri first start on the large profile**: pipe after **$readyMs ms**, every item read and hashed **$readEndMs ms** after launch; $(Format-LargeComparison $read.comparison); Tooltip shown with rows after $((@($opens | ForEach-Object { $_.ms })) -join ', ') ms; Electron files changed: $(Format-Changes $changes).", '')
+}
+
+function Invoke-LargeRoundTrip($State) {
+  $filesStart = @(Get-FileInventory $UserData)
+  $launch = Start-AppProcess $State 'tauri' 'tauri-writes'
+  try { $null = Wait-Pipe $launch } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $faultArg = if ($Fault -eq 'skip-write') { $Fault } else { '' }
+  $writes = Invoke-Driver 'writes' 'tauri-writes' @('--port', "$TauriPort", '--exe', $State.tauriExe, '--reference', $State.large.latest, '--write', $LargeAfterWrites,
+    '--agent', $AgentScript, '--unlock', '--passphrase', $Passphrase, '--fault', $faultArg) -Script $LargeDriver
+  Start-Sleep -Seconds 3
+  Stop-App $State 'tauri'
+  $tauriStderr = Show-Log $launch.stderr
+  $filesTauri = @(Get-FileInventory $UserData)
+  Save-Inventory 'after-tauri-writes' $filesTauri
+  $tauriWrote = @(Get-InventoryChanges $filesStart $filesTauri)
+  if (-not (Test-Path -LiteralPath $LargeAfterWrites)) { throw "The Tauri writes produced no digest: $($writes.error)" }
+  $State.large.latest = $LargeAfterWrites
+  Invoke-ObjectFault $State 'round-trip'
+  # Electron 0.11.2 on the profile the Tauri app has written.
+  $electron = Start-AppProcess $State 'electron' 'electron-after-tauri-writes' -DevTools
+  $electronReady = $null; $electronError = $null
+  try { $electronReady = Wait-Pipe $electron } catch { $electronError = $_.Exception.Message; Write-Host "::warning::$electronError" }
+  Start-Sleep -Seconds 3
+  $electronAlive = -not $electron.process.HasExited
+  Save-Screenshot 'electron-after-tauri-writes'
+  $electronWindows = @(Get-WindowTexts @(@($electron.pid) + @(Get-MainPids $State 'electron') | Select-Object -Unique) | ForEach-Object { "[$($_.class)] '$($_.title)': $($_.texts)" })
+  $electronRead = if ($electronAlive) {
+    Invoke-Driver 'digest' 'electron-after-tauri-writes' @('--port', "$ElectronPort", '--exe', $State.electronExe, '--reference', $LargeAfterWrites, '--unlock', '--passphrase', $Passphrase) -Script $LargeDriver
+  } else { @{ error = "Electron exited with code $($electron.process.ExitCode)"; exitCode = 1 } }
+  Stop-App $State 'electron'
+  $electronStderr = Show-Log $electron.stderr
+  $filesElectron = @(Get-FileInventory $UserData)
+  $electronWrote = @(Get-InventoryChanges $filesTauri $filesElectron)
+  # The Tauri app again, on what Electron left.
+  $again = Start-AppProcess $State 'tauri' 'tauri-after-electron'
+  $againReady = $null
+  try { $againReady = Wait-Pipe $again } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $tauriRead = Invoke-Driver 'digest' 'tauri-after-electron' @('--port', "$TauriPort", '--exe', $State.tauriExe, '--reference', $LargeAfterWrites, '--unlock', '--passphrase', $Passphrase) -Script $LargeDriver
+  Stop-App $State 'tauri'
+  $againStderr = Show-Log $again.stderr
+  $State.large.roundTrip = @{ plan = $writes.plan; writes = $writes.writes; tauriWrote = $tauriWrote; tauriStderr = $tauriStderr
+    electronReadyMs = $electronReady; electronAlive = $electronAlive; electronError = $electronError; electronWindows = $electronWindows; electronComparison = $electronRead.comparison
+    electronCrypto = $electronRead.crypto; electronWrote = $electronWrote; electronStderr = $electronStderr; tauriReadyMs = $againReady; tauriComparison = $tauriRead.comparison; tauriStderr2 = $againStderr }
+  Set-Criterion $State 'R-writes' $(if ($writes.writes -and $writes.writes.ok) { 'pass' } else { 'fail' }) "plan $($writes.plan | ConvertTo-Json -Compress -Depth 4); as the Tauri app shows it: added $($writes.writes.added), deleted gone $($writes.writes.deletedGone), pinned $($writes.writes.pinned), setting $($writes.writes.setting); every other item unchanged: $(Format-LargeComparison $writes.writes.comparison); app-data files Tauri wrote: $(Format-Changes $tauriWrote)$(if ($writes.error) { "; driver error: $($writes.error)" })"
+  Set-Criterion $State 'R-electron' $(if ($electronAlive -and $electronReady -and $electronRead.comparison -and $electronRead.comparison.ok) { 'pass' } else { 'fail' }) "Electron 0.11.2 started on the profile Tauri wrote: pipe after $electronReady ms, alive $electronAlive$(if ($electronError) { " ($electronError)" }); windows: $(if ($electronWindows.Count) { $electronWindows -join ' || ' } else { 'none' }); crypto $($electronRead.crypto | ConvertTo-Json -Compress); against the Tauri digest after the writes: $(Format-LargeComparison $electronRead.comparison)$(if ($State.faultInjected) { "; $($State.faultInjected)" }); app-data files Electron changed: $(Format-Changes $electronWrote); driver error: $(if ($electronRead.error) { $electronRead.error } else { 'none' }); stderr: $(if ($electronStderr) { ($electronStderr -replace '\s+', ' ').Substring(0, [math]::Min(1500, ($electronStderr -replace '\s+', ' ').Length)) } else { 'empty' })"
+  Set-Criterion $State 'R-tauri' $(if ($againReady -and $tauriRead.comparison -and $tauriRead.comparison.ok) { 'pass' } else { 'fail' }) "Tauri started again after Electron: pipe after $againReady ms; $(Format-LargeComparison $tauriRead.comparison); driver error: $(if ($tauriRead.error) { $tauriRead.error } else { 'none' })"
+  Add-Summary @("- **Round trip**: Tauri wrote (added $($writes.writes.added), deleted gone $($writes.writes.deletedGone), pinned $($writes.writes.pinned), setting $($writes.writes.setting)); **Electron 0.11.2 afterwards**: $(if ($electronAlive) { Format-LargeComparison $electronRead.comparison } else { "**did not run**: $electronError" }); **Tauri again**: $(Format-LargeComparison $tauriRead.comparison).", '')
+}
+
+function Invoke-TauriPassphrase($State) {
+  if ($Mode -ne 'encrypted') { Write-Host 'Plain profile: there is no passphrase path.'; return }
+  $State.tauriPassphrase = Invoke-PassphrasePath $State 'tauri'
+  # Did the failed session damage anything? Put the original Local State back (the key this account's
+  # DPAPI opens) and read every item again.
+  if (-not (Test-Path -LiteralPath $LocalStateBackup)) { throw 'No copy of the original Local State to put back' }
+  Copy-Item -LiteralPath $LocalStateBackup -Destination (Join-Path $UserData 'Local State') -Force
+  $launch = Start-AppProcess $State 'tauri' 'tauri-dpapi-restored'
+  $readyMs = $null
+  try { $readyMs = Wait-Pipe $launch } catch { Write-Host "::warning::$($_.Exception.Message)" }
+  $read = Invoke-Driver 'digest' 'tauri-dpapi-restored' @('--port', "$TauriPort", '--exe', $State.tauriExe, '--reference', $State.large.latest) -Script $LargeDriver
+  Stop-App $State 'tauri'
+  $null = Show-Log $launch.stderr
+  $State.tauriRestored = @{ readyMs = $readyMs; crypto = $read.crypto; comparison = $read.comparison }
+  Set-Criterion $State 'P-tauri-restored' $(if ($read.crypto -and $read.crypto.locked -eq $false -and $read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "original Local State put back after the passphrase session: Tauri started (pipe after $readyMs ms), crypto at start $($read.crypto | ConvertTo-Json -Compress) (unlocked by Windows, no passphrase); $(Format-LargeComparison $read.comparison)$(if ($read.error) { "; driver error: $($read.error)" })"
+  Add-Summary @("- **Tauri, DPAPI key unusable**: locked at start: $($State.criteria['P-tauri-locked'].verdict); wrong passphrase refused, no file changed: $($State.criteria['P-tauri-wrong'].verdict); right passphrase: $($State.criteria['P-tauri-unlock'].verdict) ($(Format-LargeComparison $State.tauriPassphrase.comparison)); original key put back: $($State.criteria['P-tauri-restored'].verdict) ($(Format-LargeComparison $read.comparison)).", '')
+}
+
+function Invoke-LargeSummary($State) {
+  $criteria = $State.criteria
+  $titles = [ordered]@{
+    'E1' = 'Electron 0.11.2 installer installs silently, per user'
+    'E2' = 'Electron first run and the WIN7 probes, pin, Quick Slot 1, tag, settings'
+    'L0' = '1. Large profile created by Electron 0.11.2, read back by Electron after a restart'
+    'P-electron-locked' = '2. Electron, DPAPI key unusable: starts locked, unlock prompt shown'
+    'P-electron-wrong' = '2. Electron: wrong passphrase refused, no file changed'
+    'P-electron-unlock' = '2. Electron: right passphrase unlocks, every item read'
+    'P-restore' = '2. Profile put back byte for byte after the Electron passphrase test'
+    'T1' = 'Tauri installer beside Electron'
+    'L1-open' = '1. Tauri first start opens the large profile (time to ready, to a full read)'
+    'L1-data' = '1. Every item (hash through getPayload), order, pins, slots, settings equal'
+    'L1-files' = '1. Electron files after the Tauri first start'
+    'L1-tooltip' = '1. Time to a rendered Tooltip'
+    'R-writes' = '3. Tauri adds, deletes, pins, changes a setting'
+    'R-electron' = '3. Electron 0.11.2 after the Tauri writes: starts, shows exactly them'
+    'R-tauri' = '3. Tauri again after Electron: reads everything'
+    'P-tauri-locked' = '2. Tauri, DPAPI key unusable: starts locked, unlock prompt shown'
+    'P-tauri-wrong' = '2. Tauri: wrong passphrase refused, no file changed'
+    'P-tauri-unlock' = '2. Tauri: right passphrase unlocks, every item read'
+    'P-tauri-restored' = '2. Original key put back after the Tauri passphrase session: every item read'
+  }
+  $required = @('E1', 'E2', 'L0', 'T1', 'L1-open', 'L1-data', 'L1-tooltip', 'R-writes', 'R-electron', 'R-tauri')
+  if ($State.mode -eq 'encrypted') { $required += @('P-electron-locked', 'P-electron-wrong', 'P-electron-unlock', 'P-restore', 'P-tauri-locked', 'P-tauri-wrong', 'P-tauri-unlock', 'P-tauri-restored') }
+  # Findings first: an item lost, altered or unreadable, or a refusal to open, in either direction.
+  $loss = [System.Collections.Generic.List[string]]::new()
+  $large = if ($State.large) { $State.large } else { @{} }
+  $checks = @(
+    @('Electron restart on its own large profile', $(if ($large.seed) { $large.seed.restartComparison })),
+    @('Electron with the DPAPI key unusable, after the passphrase', $(if ($State.electronPassphrase) { $State.electronPassphrase.comparison }), $State.electronPassphrase),
+    @('Tauri first start', $(if ($large.firstStart) { $large.firstStart.comparison })),
+    @('Electron after the Tauri writes', $(if ($large.roundTrip) { $large.roundTrip.electronComparison })),
+    @('Tauri after Electron', $(if ($large.roundTrip) { $large.roundTrip.tauriComparison })),
+    @('Tauri with the DPAPI key unusable, after the passphrase', $(if ($State.tauriPassphrase) { $State.tauriPassphrase.comparison }), $State.tauriPassphrase),
+    @('Tauri with the original key put back after the passphrase session', $(if ($State.tauriRestored) { $State.tauriRestored.comparison })))
+  $limitations = [System.Collections.Generic.List[string]]::new()
+  foreach ($check in $checks) {
+    if ($check[0] -like '*DPAPI*' -and $State.mode -ne 'encrypted') { continue }
+    if ($check[0] -like '*original key*' -and $State.mode -ne 'encrypted') { continue }
+    $passphrase = if ($check.Count -gt 2) { $check[2] } else { $null }
+    if ($passphrase -and $passphrase.unlock -and $passphrase.unlock.unlocked -and -not ($check[1] -and $check[1].ok)) {
+      $why = "$(@($passphrase.unlock.history.errors) | Select-Object -First 1)".Substring(0, [math]::Min(300, "$(@($passphrase.unlock.history.errors) | Select-Object -First 1)".Length))
+      $text = "$($check[0]): UNREADABLE (unlocked, history not read; alive after the unlock: $($passphrase.aliveAfterUnlock); history error: $why; main-process log: $(@($passphrase.stderrKey) -join ' | '))"
+      $loss.Add($text)
+      if ($passphrase.limitation) { $limitations.Add($check[0]) }
+    }
+    elseif ($check[1] -and -not $check[1].ok) { $loss.Add("$($check[0]): $(Format-LargeComparison $check[1])") }
+    elseif (-not $check[1]) { $loss.Add("$($check[0]): not observed") }
+  }
+  if ($large.roundTrip -and -not $large.roundTrip.electronAlive) { $loss.Add("Electron 0.11.2 refused the profile the Tauri app wrote: $($large.roundTrip.electronError)") }
+  $lines = @('#### Findings (large profile)', '')
+  $lines += "- **Data lost, altered, unreadable or refused**: $(if ($loss.Count) { Format-Cell ($loss -join ' · ') } else { 'none: every item read in full and equal at every step, in both directions' })"
+  if ($limitations.Count) { $lines += "- **Known product limitation (reported, not gated)**: with this account's DPAPI unable to open the key, the right passphrase unlocks the profile but the history stays unreadable, because the mailbox key every history load needs is wrapped by DPAPI only: $($limitations -join '; ')." }
+  if ($State.faultInjected) { $lines += "- **Fault injected**: $($State.faultInjected)" }
+  if ($Fault) { $lines += "- **Fault run** ``UPGRADE_FAULT=$Fault``" }
+  $seed = $large.seed; $first = $large.firstStart; $trip = $large.roundTrip
+  $lines += @('', '| Timing | Value |', '| --- | --- |')
+  if ($seed) { $lines += "| Electron importHistory, $($seed.fixture.items) clips in $($seed.documents) documents | $([math]::Round($seed.importMs / 1000, 1)) s |"; $lines += "| Electron restart on the large profile → pipe | $($seed.restartReadyMs) ms |"; $lines += "| Electron full read (list + every payload hashed) | $($seed.restartRead.timings.totalMs) ms |" }
+  if ($first) { $lines += "| Tauri first start → pipe (ready) | $($first.readyMs) ms |"; $lines += "| Tauri first start → every item read and hashed | $($first.readEndMs) ms (list $($first.read.timings.listMs) ms, payloads $($first.read.timings.payloadMs) ms) |"; $lines += "| Tauri Tooltip → shown with rows (3 opens) | $((@($first.tooltip | ForEach-Object { $_.ms })) -join ', ') ms |" }
+  if ($trip) { $lines += "| Electron after the Tauri writes → pipe | $($trip.electronReadyMs) ms |"; $lines += "| Tauri again → pipe | $($trip.tauriReadyMs) ms |" }
+  if ($State.phaseSeconds) { $lines += "| Phases (s) | $(Format-Cell ((@($State.phaseSeconds.Keys) | Sort-Object | ForEach-Object { "$_ $($State.phaseSeconds[$_])" }) -join ', ')) |" }
+  $lines += @('', '#### Criteria (large profile)', '', '| Criterion | Verdict | Observed |', '| --- | --- | --- |')
+  foreach ($id in $titles.Keys) {
+    if ($id -notin $required -and -not $criteria[$id]) { continue }
+    $criterion = $criteria[$id]
+    $verdict = if ($criterion) { $criterion.verdict } else { 'not run' }
+    $observed = if ($criterion) { $criterion.observed } else { 'phase did not reach this check' }
+    $lines += "| $id $($titles[$id]) | **$verdict** | $(Format-Cell $observed) |"
+  }
+  Add-Summary ($lines + @(''))
+  foreach ($id in $required) {
+    $criterion = $criteria[$id]
+    if (-not $criterion) { Fail "Criterion $id was not evaluated" }
+    elseif ($criterion.verdict -eq 'fail') { Fail "Criterion $id failed: $($criterion.observed)" }
+  }
+}
+
 function Invoke-Summary($State) {
+  if ($State.size -eq 'large') { Invoke-LargeSummary $State; return }
   $criteria = $State.criteria
   $titles = [ordered]@{
     'E1' = '1. Electron 0.11.2 installer (built from main) installs silently, per user'
@@ -1079,6 +1533,7 @@ function Invoke-Summary($State) {
 # ---------------------------------------------------------------- main
 
 $state = Read-State
+$phaseTimer = [System.Diagnostics.Stopwatch]::StartNew()
 try {
   switch ($Phase) {
     'environment' { Invoke-Environment $state }
@@ -1089,6 +1544,11 @@ try {
     'autostart' { Invoke-Autostart $state }
     'uninstall-tauri' { Invoke-UninstallTauri $state }
     'uninstall-electron' { Invoke-UninstallElectron $state }
+    'large-seed' { Invoke-LargeSeed $state }
+    'electron-passphrase' { Invoke-ElectronPassphrase $state }
+    'large-first-start' { Invoke-LargeFirstStart $state }
+    'large-round-trip' { Invoke-LargeRoundTrip $state }
+    'tauri-passphrase' { Invoke-TauriPassphrase $state }
     'summary' { Invoke-Summary $state }
   }
 } catch {
@@ -1096,6 +1556,10 @@ try {
   Write-Host $_.ScriptStackTrace
   Save-Screenshot "$Phase-error"
 } finally {
+  if ($Phase -ne 'summary') {
+    if (-not $state.phaseSeconds) { $state.phaseSeconds = @{} }
+    $state.phaseSeconds[$Phase] = [math]::Round($phaseTimer.Elapsed.TotalSeconds)
+  }
   Write-State $state
 }
 if ($script:Failures.Count) {
