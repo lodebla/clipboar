@@ -1109,6 +1109,7 @@ function Initialize-DpapiDir {
   @(
     'param([string]$Operation, [string]$In, [string]$Out)'
     'Add-Type -AssemblyName System.Security'
+    '$ErrorActionPreference = ''Stop''  # a refused Unprotect must end the script with exit code 1'
     '$scope = [Security.Cryptography.DataProtectionScope]::CurrentUser'
     '$bytes = [IO.File]::ReadAllBytes($In)'
     '$result = if ($Operation -eq ''protect'') { [Security.Cryptography.ProtectedData]::Protect($bytes, $null, $scope) } else { [Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, $scope) }'
