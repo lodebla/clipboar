@@ -37,7 +37,6 @@ $Handlers = @{
   children     = { param($a) , @([ClipboarWin4.Native]::Children((Get-Hwnd $a))) }
   activate     = { param($a) [ClipboarWin4.Native]::Activate((Get-Hwnd $a)) }
   suspend      = { param($a) @{ suspendedMs = [ClipboarWin4.Native]::SuspendFor([int]$a.pid, [int]$a.ms) } }
-  resume       = { param($a) @{ status = [ClipboarWin4.Native]::Resume([int]$a.pid) } }
   keys         = { param($a) @{ sent = [ClipboarWin4.Native]::SendKeys([string]$a.chord) } }
   move         = { param($a) @{ sent = [ClipboarWin4.Native]::MoveTo([int]$a.x, [int]$a.y) } }
   button       = { param($a) @{ sent = [ClipboarWin4.Native]::Button([string]$a.button, [bool]$a.up) } }

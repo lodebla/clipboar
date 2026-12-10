@@ -136,8 +136,7 @@ namespace ClipboarWin4
             return ms;
         }
 
-        /// Resumes a process stopped by SuspendFor; a process that runs already is left as it is.
-        public static int Resume(int pid) { return WithProcess(pid, NtResumeProcess); }
+        static int Resume(int pid) { return WithProcess(pid, NtResumeProcess); }
 
         static int WithProcess(int pid, Func<IntPtr, int> action)
         {

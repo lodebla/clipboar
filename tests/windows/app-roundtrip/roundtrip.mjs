@@ -180,6 +180,7 @@ class Agent {
     child.stderr.on("data", (chunk) => { this.stderr += chunk; });
     child.on("exit", (code) => {
       const error = new Error(`win32 agent exited (${code}): ${this.stderr.trim()}`);
+      this.exited = error;
       reject(error);
       for (const waiter of this.pending.values()) waiter.reject(error);
       this.pending.clear();
@@ -208,6 +209,7 @@ class Agent {
   }
 
   call(cmd, args = {}) {
+    if (this.exited) return Promise.reject(this.exited);
     const id = ++this.nextId;
     const { promise, resolve: done, reject } = Promise.withResolvers();
     this.pending.set(id, { resolve: done, reject, cmd });
@@ -223,7 +225,6 @@ class Agent {
   activate(hwnd) { return this.call("activate", { hwnd }); }
   /** Stops every thread of `pid` for `ms`; the agent resumes it after `ms` on its own. */
   suspend(pid, ms) { return this.call("suspend", { pid, ms }); }
-  resume(pid) { return this.call("resume", { pid }); }
   keys(chord) { return this.call("keys", { chord }); }
   type(text) { return this.call("type", { textB64: b64(text) }); }
   click(x, y, button = "left") { return this.call("click", { x, y, button }); }
@@ -889,43 +890,90 @@ async function paste(agent) {
 }
 
 const BUSY_TARGET_MS = 1_000;
+/** How long the foreground must have stayed null: well past the old 300 ms cutoff, within 1 s. */
+const BUSY_NULL_MIN_MS = 600;
+/** When the user "moves on" in 1g, counted from Enter: after the cutoff, before the target resumes. */
+const BUSY_LEAVE_AT_MS = 600;
+// `<ms>`: the longest time the app saw a null foreground while it waited.
 const ACTIVATION_PENDING = /^PASTE_TARGET_ACTIVATION_PENDING:(activated|refused):(\d+)\r?$/gm;
+
+function appLogSince(appLog, start) {
+  const log = existsSync(appLog) ? readFileSync(appLog).subarray(start).toString("utf8") : "";
+  return { log, pending: [...log.matchAll(ACTIVATION_PENDING)].map((match) => ({ line: match[0].trim(), outcome: match[1], ms: Number(match[2]) })) };
+}
 
 /**
  * 1f: the target stops running just before Enter, as a busy app whose UI thread cannot take its
  * activation yet. The app must wait for that queued activation and paste into the target, not
- * refuse; its stderr line `PASTE_TARGET_ACTIVATION_PENDING` proves the wait happened.
+ * refuse; its stderr line `PASTE_TARGET_ACTIVATION_PENDING` proves the foreground stayed null
+ * well past the old 300 ms cutoff. 1g: the same busy target, but another window takes the
+ * foreground while the app waits, as a user who moved on: the app must refuse, paste nowhere and
+ * leave the clip on the clipboard. Both Notepads are killed from here, whatever the agent does.
  */
 async function busy(agent) {
   assertAppAlive();
   const { textA, marker } = state.texts ?? {};
   if (!textA) throw new Error("The copy phase did not run: no texts in state");
   const appLog = join(LOGS, "app.stderr.txt");
-  const logStart = existsSync(appLog) ? statSync(appLog).size : 0;
   const tooltipPage = await Page.find(APP_DEVTOOLS, "tooltip.html");
-  let result;
+  const suspend = async (window) => {
+    step("target suspended just before Enter", { pid: window.Pid, ms: BUSY_TARGET_MS, reply: await agent.suspend(window.Pid, BUSY_TARGET_MS) });
+  };
+  let waited;
+  let left;
   try {
+    let logStart = existsSync(appLog) ? statSync(appLog).size : 0;
     const notepad = await startNotepad(agent, `busy-${marker}`, "");
+    let result;
     try {
-      result = await pasteInto(agent, tooltipPage, notepad, "busy Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, `DECOY-${marker} for busy Notepad`, async () => {
-        step("target suspended just before Enter", { pid: notepad.Pid, ms: BUSY_TARGET_MS, reply: await agent.suspend(notepad.Pid, BUSY_TARGET_MS) });
-      });
+      result = await pasteInto(agent, tooltipPage, notepad, "busy Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, `DECOY-${marker} for busy Notepad`, () => suspend(notepad));
     } finally {
-      step("target resumed", { reply: await agent.resume(notepad.Pid).catch((error) => error.message) });
       kill(notepad.Pid);
+    }
+    const busyLog = appLogSince(appLog, logStart);
+    step("app log during 1f", busyLog);
+    const pendingLong = busyLog.pending.some((entry) => entry.outcome === "activated" && entry.ms > BUSY_NULL_MIN_MS);
+    waited = result.ok && pendingLong;
+    criterion("1f", waited ? "pass" : "fail", `Notepad suspended for ${BUSY_TARGET_MS} ms just before Enter; `
+      + `${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V then read ${JSON.stringify(result.manual)}`}; `
+      + `app log (null foreground over ${BUSY_NULL_MIN_MS} ms required): ${busyLog.pending.length ? busyLog.pending.map((entry) => entry.line).join(", ") : "no pending activation recorded"}`);
+
+    logStart = existsSync(appLog) ? statSync(appLog).size : 0;
+    const target = await startNotepad(agent, `busy-left-${marker}`, "");
+    const other = await startNotepad(agent, `busy-other-${marker}`, "");
+    try {
+      await tooltipPage.watchNetwork();
+      const decoyText = `DECOY-${marker} for the left Notepad`;
+      await putDecoyText(agent, tooltipPage, decoyText);
+      await openTooltip(agent, tooltipPage, target, "the left Notepad");
+      tooltipPage.capture.length = 0;
+      const firstLine = textA.split("\n")[0];
+      await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`, () => suspend(target));
+      const enterAt = Date.now();
+      await sleep(BUSY_LEAVE_AT_MS);
+      const moved = await agent.activate(other.Hwnd);
+      step("the user moves to another window", { afterEnterMs: Date.now() - enterAt, result: moved });
+      await sleep(2_500);
+      const texts = { target: (await agent.text(target.Hwnd)).text, other: (await agent.text(other.Hwnd)).text };
+      const clipboard = await agent.clipboard();
+      const ipc = await tooltipPage.network();
+      const reply = ipc.filter((entry) => /paste|confirm/i.test(`${entry.url} ${entry.body}`)).map((entry) => `${decodeURIComponent(entry.url.split("/").pop())} → ${entry.reply}`).join(" ");
+      const leftLog = appLogSince(appLog, logStart);
+      step("app log during 1g", leftLog);
+      await agent.screenshot("busy-left");
+      const refusedLogged = leftLog.pending.some((entry) => entry.outcome === "refused");
+      left = moved.Ok && texts.target === "" && texts.other === "" && normalize(clipboard.text ?? "") === textA && /reactivation-failed/.test(reply) && refusedLogged;
+      criterion("1g", left ? "pass" : "fail", `left Notepad suspended for ${BUSY_TARGET_MS} ms just before Enter, another Notepad activated ${BUSY_LEAVE_AT_MS} ms after Enter (${moved.Ok ? moved.Method : "activation failed"}); `
+        + `left read ${JSON.stringify(texts.target)}, other read ${JSON.stringify(texts.other)}; clipboard ${normalize(clipboard.text ?? "") === textA ? "holds the chosen item" : JSON.stringify(clipboard.text)}; `
+        + `app paste reply ${reply || "none recorded"}; app log: ${leftLog.pending.map((entry) => entry.line).join(", ") || "no pending activation recorded"}`);
+    } finally {
+      kill(target.Pid);
+      kill(other.Pid);
     }
   } finally {
     tooltipPage.close();
   }
-  const log = existsSync(appLog) ? readFileSync(appLog).subarray(logStart).toString("utf8") : "";
-  const pending = [...log.matchAll(ACTIVATION_PENDING)].map((match) => ({ line: match[0].trim(), outcome: match[1], ms: Number(match[2]) }));
-  step("app log during the step", { pending, log });
-  const waited = pending.some((entry) => entry.outcome === "activated" && entry.ms > 300);
-  const ok = result.ok && waited;
-  criterion("1f", ok ? "pass" : "fail", `Notepad suspended for ${BUSY_TARGET_MS} ms just before Enter; `
-    + `${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V then read ${JSON.stringify(result.manual)}`}; `
-    + `app log: ${pending.length ? pending.map((entry) => entry.line).join(", ") : "no pending activation recorded"}`);
-  if (!ok) throw new Error(result.ok ? "The paste landed without a recorded pending activation over 300 ms" : "The busy target did not receive the paste");
+  if (!waited || !left) throw new Error(`${waited ? "" : "1f failed. "}${left ? "" : "1g failed."}`.trim());
 }
 
 async function shortcutTray(agent) {
@@ -1404,6 +1452,7 @@ function report() {
     ["1d-tray", "Tray icon present, its menu opens the Tooltip"],
     ["1e", "Paste into a target closed before Enter: clip on the clipboard, nothing sent, Windows toast"],
     ["1f", "Paste into a target busy for 1 s from just before Enter: the app waits for it, pasted read back identical"],
+    ["1g", "Paste into a busy target the user leaves for another window while the app waits: refused, nothing typed anywhere, clip on the clipboard"],
   ];
   const lines = ["#### Criteria (installed app)", "", "| Criterion | Check | Verdict | Evidence |", "| --- | --- | --- | --- |"];
   let failed = 0;
