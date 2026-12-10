@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::mem::size_of;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, IsWindow,
     SetForegroundWindow, GUITHREADINFO,
 };
-use crate::activation::{self, Foreground};
+use crate::activation::{ActivationWait, Foreground, Outcome};
 use crate::protocol::{format_window_id, CaptureTarget, DesktopRect, PasteOperation, PasteRequest, PasteResponse};
 use crate::win32;
 
@@ -100,22 +101,20 @@ pub fn reactivate(handle: u64, expected_process_id: u32) -> bool {
     target_process_id(window) == Some(expected_process_id) && set_target_foreground(window)
 }
 
-/// Polls until `activation::settled` ends the wait for `window` to become the foreground. Sets
-/// `pending` once the foreground was seen null.
-fn foreground_becomes(window: HWND, reactivation: Instant, pending: &mut bool) -> bool {
+/// Polls `GetForegroundWindow` until `wait` ends the wait for `window` to become the foreground.
+fn foreground_becomes(window: HWND, reactivation: Instant, wait: &mut ActivationWait) -> Outcome {
     let requested = Instant::now();
     loop {
         let foreground = unsafe { GetForegroundWindow() };
         let state = if foreground == window {
             Foreground::Target
         } else if foreground.0.is_null() {
-            *pending = true;
             Foreground::Pending
         } else {
             Foreground::Other
         };
-        if let Some(activated) = activation::settled(state, requested.elapsed(), reactivation.elapsed()) {
-            return activated;
+        if let Some(outcome) = wait.sample(state, requested.elapsed(), reactivation.elapsed()) {
+            return outcome;
         }
         thread::sleep(Duration::from_millis(10));
     }
@@ -124,21 +123,28 @@ fn foreground_becomes(window: HWND, reactivation: Instant, pending: &mut bool) -
 fn set_target_foreground(window: HWND) -> bool {
     if unsafe { GetForegroundWindow() } == window { return true; }
     let reactivation = Instant::now();
-    let mut pending = false;
-    let activated = activate_target(window, reactivation, &mut pending);
-    // The foreground is null for about 10 ms in every switch. A target that kept it null past the
-    // settle time was too busy to take its activation: rare, slow, worth a line in the app's log.
-    let elapsed = reactivation.elapsed();
-    if pending && elapsed >= activation::SETTLE {
+    let mut first = ActivationWait::default();
+    let mut fallback = ActivationWait::default();
+    let _ = unsafe { SetForegroundWindow(window) };
+    let activated = match foreground_becomes(window, reactivation, &mut first) {
+        Outcome::Activated => true,
+        Outcome::Refused => false,
+        Outcome::Fallback => fallback_activation(window, reactivation, &mut fallback),
+    };
+    // A target that kept the foreground null past the settle time was too busy to take its
+    // activation: rare, slow, worth a line in the app's log. Best effort: a closed stderr must not
+    // panic the target worker.
+    if first.extended() || fallback.extended() {
         let outcome = if activated { "activated" } else { "refused" };
-        eprintln!("PASTE_TARGET_ACTIVATION_PENDING:{outcome}:{}", elapsed.as_millis());
+        let null_for = first.null_for().max(fallback.null_for()).as_millis();
+        let _ = writeln!(std::io::stderr(), "PASTE_TARGET_ACTIVATION_PENDING:{outcome}:{null_for}");
     }
     activated
 }
 
-fn activate_target(window: HWND, reactivation: Instant, pending: &mut bool) -> bool {
-    let _ = unsafe { SetForegroundWindow(window) };
-    if foreground_becomes(window, reactivation, pending) { return true; }
+/// Another window kept the foreground through the settle time: activate `window` once more with
+/// this thread's input attached to that window's thread.
+fn fallback_activation(window: HWND, reactivation: Instant, wait: &mut ActivationWait) -> bool {
     let foreground = unsafe { GetForegroundWindow() };
     if foreground.0.is_null() { return false; }
     let foreground_thread = unsafe { GetWindowThreadProcessId(foreground, None) };
@@ -153,7 +159,7 @@ fn activate_target(window: HWND, reactivation: Instant, pending: &mut bool) -> b
     let _ = unsafe { BringWindowToTop(window) };
     let _ = unsafe { SetForegroundWindow(window) };
     drop(attachment);
-    foreground_becomes(window, reactivation, pending)
+    foreground_becomes(window, reactivation, wait) == Outcome::Activated
 }
 
 fn modifiers_released() -> bool {
