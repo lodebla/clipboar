@@ -1250,14 +1250,14 @@ function Invoke-PassphrasePath($State, [string]$App) {
   $result.prompt = $prompt.promptShown
   $result.wrongAnswer = $prompt.wrongAnswer
   $result.cryptoAfterWrong = $prompt.cryptoAfterWrong
-  $result.unlock = @{ unlocked = $unlock.unlocked; ms = $unlock.unlockMs; crypto = $unlock.cryptoAfterUnlock; error = $unlock.error }
+  $result.unlock = @{ unlocked = $unlock.unlocked; ms = $unlock.unlockMs; crypto = $unlock.cryptoAfterUnlock; history = $unlock.history; error = $unlock.error }
   $result.comparison = $read.comparison
   $result.driverErrors = @(@($prompt.error, $unlock.error, $read.error) | Where-Object { $_ })
   $locked = $prompt.crypto -and $prompt.crypto.mode -eq 'encrypted' -and $prompt.crypto.locked -eq $true
   $shown = $prompt.promptShown -and $prompt.promptShown.form -and $prompt.promptShown.visibility -eq 'visible'
   Set-Criterion $State "P-$App-locked" $(if ($result.dpapi.thisAccountRefuses -and $locked -and $shown) { 'pass' } else { 'fail' }) "$($result.dpapi.how); this account's DPAPI refuses it: $($result.dpapi.thisAccountRefuses) ($($result.dpapi.refusal)). $App started (pipe after $($result.readyMs) ms, alive $($result.alive), pages $($result.pages -join ', ')): crypto $($prompt.crypto | ConvertTo-Json -Compress); unlock form after the Tooltip shortcut: $($prompt.promptShown | ConvertTo-Json -Compress -Depth 4); app-data files the locked start changed: $(Format-Changes $result.startChanges); driver: $(if ($prompt.error) { $prompt.error } else { 'ok' })"
   Set-Criterion $State "P-$App-wrong" $(if ($prompt.refused -and $result.wrongChanges.Count -eq 0) { 'pass' } else { 'fail' }) "wrong passphrase submitted in the form: answer $($prompt.wrongAnswer | ConvertTo-Json -Compress -Depth 4); crypto afterwards $($prompt.cryptoAfterWrong | ConvertTo-Json -Compress); app-data files changed by it (hashes before/after): $(Format-Changes $result.wrongChanges); Chromium/lock files: $(Format-Changes $result.wrongOtherChanges)"
-  Set-Criterion $State "P-$App-unlock" $(if ($unlock.unlocked -and $read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "right passphrase in the form: unlocked $($unlock.unlocked) after $($unlock.unlockMs) ms ($($unlock.cryptoAfterUnlock | ConvertTo-Json -Compress)); then $(Format-LargeComparison $read.comparison); app-data files changed after the wrong attempt until $App stopped: $(Format-Changes $result.endChanges)$(if ($result.driverErrors.Count) { "; driver errors: $($result.driverErrors -join ' | ')" })"
+  Set-Criterion $State "P-$App-unlock" $(if ($unlock.unlocked -and $read.comparison -and $read.comparison.ok) { 'pass' } else { 'fail' }) "right passphrase in the form: unlocked $($unlock.unlocked) after $($unlock.unlockMs) ms ($($unlock.cryptoAfterUnlock | ConvertTo-Json -Compress)); history readable (queryHistory polled 60 s): $($unlock.history | ConvertTo-Json -Compress -Depth 4); then $(Format-LargeComparison $read.comparison); app-data files changed after the wrong attempt until $App stopped: $(Format-Changes $result.endChanges)$(if ($result.driverErrors.Count) { "; driver errors: $($result.driverErrors -join ' | ')" })"
   return $result
 }
 
@@ -1273,11 +1273,13 @@ function Invoke-ElectronPassphrase($State) {
     $State.electronPassphrase = Invoke-PassphrasePath $State 'electron'
   } finally {
     Stop-App $State 'electron'
-    robocopy $backup $UserData /MIR /R:1 /W:1 /NP /NFL /NDL /NJH | Out-Host
+    robocopy $backup $UserData /MIR /IS /IT /R:1 /W:1 /NP /NFL /NDL /NJH | Out-Host
     if ($LASTEXITCODE -ge 8) { throw "robocopy of $backup back to the profile failed ($LASTEXITCODE)" }
   }
-  $restored = @(Get-InventoryChanges $before @(Get-FileInventory $UserData) -AllCategories)
-  Set-Criterion $State 'P-restore' $(if ($restored.Count -eq 0) { 'pass' } else { 'fail' }) "profile copied aside before the Electron passphrase test and put back: files differing from before the test: $(Format-Changes $restored)"
+  $after = @(Get-FileInventory $UserData)
+  $restored = @(Get-InventoryChanges $before $after)
+  $cache = @(Get-InventoryChanges $before $after -AllCategories | Where-Object { $_ -notin $restored })
+  Set-Criterion $State 'P-restore' $(if ($restored.Count -eq 0) { 'pass' } else { 'fail' }) "profile copied aside before the Electron passphrase test and put back: app-data files differing from before the test: $(Format-Changes $restored); Chromium runtime/lock files: $(Format-Changes $cache)"
   Add-Summary @("- **Electron 0.11.2, DPAPI key unusable**: locked at start: $($State.criteria['P-electron-locked'].verdict); wrong passphrase refused, no file changed: $($State.criteria['P-electron-wrong'].verdict); right passphrase: $($State.criteria['P-electron-unlock'].verdict) ($(Format-LargeComparison $State.electronPassphrase.comparison)).", '')
 }
 

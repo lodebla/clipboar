@@ -845,6 +845,28 @@ async function unlock() {
   } finally {
     page.close();
   }
+  if (!report.unlocked) return;
+  // Unlocked is not readable: poll queryHistory for 60 s on fresh page connections (Electron reloads
+  // its windows after an unlock) and keep every distinct error seen.
+  const t1 = performance.now();
+  const errors = [];
+  report.history = await waitFor("the history to be readable after the unlock", async () => {
+    try {
+      for (const stale of apiPages) stale.close();
+      apiPages = await findApiPages();
+      queryToken += 1;
+      const result = await api("queryHistory", { clientId: "electron-upgrade-large", token: queryToken, query: "", category: "all", filters: FILTERS, offset: 0, limit: 1 });
+      if (!result?.success) throw new Error(`queryHistory: ${result?.error ?? JSON.stringify(result)}`);
+      return { readableMs: Math.round(performance.now() - t1), total: result.total ?? null };
+    } catch (error) {
+      const message = String(error instanceof Error ? error.message : error).slice(0, 600);
+      if (!errors.includes(message)) errors.push(message);
+      return null;
+    }
+  }, 60_000, 2_000).catch((error) => ({ readableMs: null, error: error.message }));
+  report.history.errors = errors;
+  report.readable = report.history.readableMs !== null;
+  step("history after the unlock", report.history);
 }
 
 try {

@@ -431,7 +431,10 @@ jobs:
   # =large): 3000 texts and 100 images created by Electron 0.11.2, every item hashed through
   # getPayload in Electron and compared in the Tauri app; Tauri writes, Electron 0.11.2 and Tauri
   # read them back; encrypted: the passphrase path with the DPAPI key unusable, in both apps.
+  # Manual (workflow_dispatch, or a push to ci/upgrade*): seeding 3000 clips through Electron
+  # 0.11.2 alone takes most of an hour.
   windows-electron-upgrade-large:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/upgrade') }}
     needs: [windows-installer, windows-electron-installer]
     runs-on: windows-latest
     timeout-minutes: 150
