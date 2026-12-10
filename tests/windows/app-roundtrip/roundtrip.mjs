@@ -936,7 +936,7 @@ async function shortcutTray(agent) {
   if (!shortcutsOk || !trayOk) throw new Error("Global shortcut or tray check failed");
 }
 
-/** The image the "other program" copies: 48x32, opaque, every pixel distinct. */
+/** The pixels Edge must receive: 48x32, opaque, every pixel distinct (the copy makes (0, 0) transparent). */
 const IMAGE = { width: 48, height: 32, pixel: (x, y) => [(x * 5) % 256, (y * 7) % 256, (x * 3 + y * 11) % 256, 255] };
 
 function expectedImageSha() {
@@ -1000,20 +1000,28 @@ Write-Output "$($image.Width) $($image.Height) $($pixel.R) $($pixel.G) $($pixel.
 async function image(agent) {
   assertAppAlive();
   const expected = expectedImageSha();
-  // Another program (a separate PowerShell process) puts the image on the clipboard with
-  // System.Windows.Forms.Clipboard.SetImage, as Paint or a browser's "Copy image" would.
+  // Another program (a separate PowerShell process) puts the image on the clipboard as the
+  // registered "PNG" format only, with an alpha channel: pixel (0, 0) is transparent black. With
+  // a bitmap format present the app reads that (no alpha), so an opaque CF_BITMAP copy never
+  // staged an RGBA item: images with alpha failed to stage before 1ffc14c (clipboard.stage-failed).
+  // CF_BITMAP carries no alpha, so the pasted pixels are the opaque IMAGE.
   const script = `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $bitmap = [Drawing.Bitmap]::new(${IMAGE.width}, ${IMAGE.height}, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
 for ($y = 0; $y -lt ${IMAGE.height}; $y++) { for ($x = 0; $x -lt ${IMAGE.width}; $x++) {
-  $bitmap.SetPixel($x, $y, [Drawing.Color]::FromArgb(255, ($x * 5) % 256, ($y * 7) % 256, ($x * 3 + $y * 11) % 256)) } }
+  $alpha = if ($x -eq 0 -and $y -eq 0) { 0 } else { 255 }
+  $bitmap.SetPixel($x, $y, [Drawing.Color]::FromArgb($alpha, ($x * 5) % 256, ($y * 7) % 256, ($x * 3 + $y * 11) % 256)) } }
 $bitmap.Save('${join(OUT, "source-image.png").replace(/'/g, "''")}', [Drawing.Imaging.ImageFormat]::Png)
-[Windows.Forms.Clipboard]::SetImage($bitmap)
+$png = [IO.MemoryStream]::new()
+$bitmap.Save($png, [Drawing.Imaging.ImageFormat]::Png)
+$data = [Windows.Forms.DataObject]::new()
+$data.SetData('PNG', $false, $png)
+[Windows.Forms.Clipboard]::SetDataObject($data, $true)
 Write-Output "copied by pid $PID"`;
-  // Read back with the agent: bitmap formats (CF_BITMAP 2, CF_DIB 8, CF_DIBV5 17) on a newer
-  // clipboard sequence than before the copier ran.
+  // Read back with the agent: a newer clipboard sequence holding formats, none of them a bitmap
+  // (CF_BITMAP 2, CF_DIB 8, CF_DIBV5 17), so the app can only read the PNG with its alpha.
   const before = (await readClipboardUntil(agent, () => true)).value;
   const copied = await writeClipboardVerified(agent, () => spawnResult(spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-STA", "-Command", script], { encoding: "utf8", timeout: 60_000 })),
-    (value) => value.sequence !== before?.sequence && ["2", "8", "17"].some((format) => value.formats?.includes(format)));
+    (value) => value.sequence !== before?.sequence && (value.formats?.length ?? 0) > 0 && !["2", "8", "17"].some((format) => value.formats.includes(format)));
   const copier = copied.attempts.at(-1).writer;
   step("image copied by another process", { exit: copier.exit, output: copier.stdout, error: copier.stderr, clipboard: copied.value, attempts: copied.attempts, expectedSha256: expected.sha256 });
   if (!copied.value || copier.exit !== 0) throw new Error(`The image copier failed or its image is not on the clipboard after ${copied.attempts.length} writes: ${JSON.stringify(copied.attempts)}`);
