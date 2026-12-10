@@ -111,12 +111,40 @@ namespace ClipboarWin4
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern bool GetUserObjectInformation(IntPtr handle, int index, StringBuilder info, int length, out int needed);
         [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr process);
+        [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr process);
 
         static string Hex(IntPtr value) { return "0x" + value.ToInt64().ToString("X"); }
         public static IntPtr Parse(string hwnd)
         {
             string value = hwnd.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? hwnd.Substring(2) : hwnd;
             return new IntPtr(long.Parse(value, System.Globalization.NumberStyles.HexNumber));
+        }
+
+        /// Stops every thread of the process, as a busy app whose UI thread cannot take its
+        /// activation yet, and resumes it from a background thread after `ms` whatever the caller does.
+        public static int SuspendFor(int pid, int ms)
+        {
+            int status = WithProcess(pid, NtSuspendProcess);
+            if (status != 0) throw new InvalidOperationException("NtSuspendProcess(" + pid + ") = 0x" + status.ToString("X8"));
+            // A process that has exited meanwhile has nothing to resume.
+            var resume = new Thread(() => { Thread.Sleep(ms); try { Resume(pid); } catch (Win32Exception) { } });
+            resume.IsBackground = true;
+            resume.Start();
+            return ms;
+        }
+
+        /// Resumes a process stopped by SuspendFor; a process that runs already is left as it is.
+        public static int Resume(int pid) { return WithProcess(pid, NtResumeProcess); }
+
+        static int WithProcess(int pid, Func<IntPtr, int> action)
+        {
+            const uint PROCESS_SUSPEND_RESUME = 0x0800;
+            IntPtr process = OpenProcess(PROCESS_SUSPEND_RESUME, false, pid);
+            if (process == IntPtr.Zero) throw new Win32Exception();
+            try { return action(process); } finally { CloseHandle(process); }
         }
 
         public static WindowInfo Describe(IntPtr hwnd)

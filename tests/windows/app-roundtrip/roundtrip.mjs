@@ -31,13 +31,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const phase = process.argv[2];
-const PHASES = ["probe", "install", "start", "copy", "paste", "shortcut-tray", "image", "refusal", "stop", "summary"];
+const PHASES = ["probe", "install", "start", "copy", "paste", "busy", "shortcut-tray", "image", "refusal", "stop", "summary"];
 if (!PHASES.includes(phase)) throw new Error(`Usage: roundtrip.mjs <${PHASES.join("|")}>`);
 if (!["summary"].includes(phase) && (process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNER_ENVIRONMENT !== "github-hosted")) {
   console.log(`::error::Refusing to run phase '${phase}' outside a GitHub-hosted runner: it installs the app, sets machine-wide policies and sends input to the desktop.`);
@@ -221,6 +221,9 @@ class Agent {
   foreground() { return this.call("foreground"); }
   async windows(pid) { return [].concat(await this.call("windows", { pid }) ?? []); }
   activate(hwnd) { return this.call("activate", { hwnd }); }
+  /** Stops every thread of `pid` for `ms`; the agent resumes it after `ms` on its own. */
+  suspend(pid, ms) { return this.call("suspend", { pid, ms }); }
+  resume(pid) { return this.call("resume", { pid }); }
   keys(chord) { return this.call("keys", { chord }); }
   type(text) { return this.call("type", { textB64: b64(text) }); }
   click(x, y, button = "left") { return this.call("click", { x, y, button }); }
@@ -523,7 +526,7 @@ async function openTooltip(agent, page, target, label) {
 }
 
 /** Moves the Tooltip selection with real arrow keys to the first row matching `wanted`, then presses Enter. */
-async function chooseAndConfirm(agent, page, wanted, description) {
+async function chooseAndConfirm(agent, page, wanted, description, beforeEnter) {
   const view = await tooltipView(page);
   const index = view.rows.findIndex(wanted);
   if (index < 0) throw new Error(`No Tooltip row is ${description}: ${JSON.stringify(view.rows.map((row) => row.text.slice(0, 80)))}`);
@@ -544,6 +547,7 @@ async function chooseAndConfirm(agent, page, wanted, description) {
   // The selected row itself, re-read just before Enter, must be the intended item (not the decoy).
   if (!wanted(selected.identity)) throw new Error(`The selected row is not ${description}: ${JSON.stringify(selected.identity)}`);
   await agent.screenshot(`selected-${index}`);
+  await beforeEnter?.();
   await agent.keys("enter");
   return { index, selected };
 }
@@ -807,13 +811,13 @@ async function putDecoyText(agent, tooltipPage, decoy) {
   return { decoy, verified: true, newestRow: row };
 }
 
-async function pasteInto(agent, tooltipPage, target, label, text, read, decoyText) {
+async function pasteInto(agent, tooltipPage, target, label, text, read, decoyText, beforeEnter) {
   await tooltipPage.watchNetwork();
   const decoy = await putDecoyText(agent, tooltipPage, decoyText);
   const opened = await openTooltip(agent, tooltipPage, target, label);
   tooltipPage.capture.length = 0;
   const firstLine = text.split("\n")[0];
-  const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`);
+  const chosen = await chooseAndConfirm(agent, tooltipPage, (row) => row.text.includes(firstLine) && !row.text.includes(decoyText), `the row of ${JSON.stringify(firstLine)}`, beforeEnter);
   const hidden = await waitOverlayHidden(agent);
   let observed = "";
   try {
@@ -882,6 +886,46 @@ async function paste(agent) {
     `${result.label} (decoy ${JSON.stringify(result.decoyText)} verified on the clipboard before choosing; target label ${JSON.stringify(result.targetLabel)}, row ${result.chosenIndex} chosen with ↓×${result.chosenIndex + 1} + Enter): ${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V into the same field then read ${JSON.stringify(result.manual)}`}`).join("; ")
     + `; text ${JSON.stringify(textA)}`);
   if (!ok) throw new Error("A pasted text was not read back identical");
+}
+
+const BUSY_TARGET_MS = 1_000;
+const ACTIVATION_PENDING = /^PASTE_TARGET_ACTIVATION_PENDING:(activated|refused):(\d+)\r?$/gm;
+
+/**
+ * 1f: the target stops running just before Enter, as a busy app whose UI thread cannot take its
+ * activation yet. The app must wait for that queued activation and paste into the target, not
+ * refuse; its stderr line `PASTE_TARGET_ACTIVATION_PENDING` proves the wait happened.
+ */
+async function busy(agent) {
+  assertAppAlive();
+  const { textA, marker } = state.texts ?? {};
+  if (!textA) throw new Error("The copy phase did not run: no texts in state");
+  const appLog = join(LOGS, "app.stderr.txt");
+  const logStart = existsSync(appLog) ? statSync(appLog).size : 0;
+  const tooltipPage = await Page.find(APP_DEVTOOLS, "tooltip.html");
+  let result;
+  try {
+    const notepad = await startNotepad(agent, `busy-${marker}`, "");
+    try {
+      result = await pasteInto(agent, tooltipPage, notepad, "busy Notepad", textA, async () => (await agent.text(notepad.Hwnd)).text, `DECOY-${marker} for busy Notepad`, async () => {
+        step("target suspended just before Enter", { pid: notepad.Pid, ms: BUSY_TARGET_MS, reply: await agent.suspend(notepad.Pid, BUSY_TARGET_MS) });
+      });
+    } finally {
+      step("target resumed", { reply: await agent.resume(notepad.Pid).catch((error) => error.message) });
+      kill(notepad.Pid);
+    }
+  } finally {
+    tooltipPage.close();
+  }
+  const log = existsSync(appLog) ? readFileSync(appLog).subarray(logStart).toString("utf8") : "";
+  const pending = [...log.matchAll(ACTIVATION_PENDING)].map((match) => ({ line: match[0].trim(), outcome: match[1], ms: Number(match[2]) }));
+  step("app log during the step", { pending, log });
+  const waited = pending.some((entry) => entry.outcome === "activated" && entry.ms > 300);
+  const ok = result.ok && waited;
+  criterion("1f", ok ? "pass" : "fail", `Notepad suspended for ${BUSY_TARGET_MS} ms just before Enter; `
+    + `${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V then read ${JSON.stringify(result.manual)}`}; `
+    + `app log: ${pending.length ? pending.map((entry) => entry.line).join(", ") : "no pending activation recorded"}`);
+  if (!ok) throw new Error(result.ok ? "The paste landed without a recorded pending activation over 300 ms" : "The busy target did not receive the paste");
 }
 
 async function shortcutTray(agent) {
@@ -1359,6 +1403,7 @@ function report() {
     ["1d-shortcut", "Global shortcuts as real key input"],
     ["1d-tray", "Tray icon present, its menu opens the Tooltip"],
     ["1e", "Paste into a target closed before Enter: clip on the clipboard, nothing sent, Windows toast"],
+    ["1f", "Paste into a target busy for 1 s from just before Enter: the app waits for it, pasted read back identical"],
   ];
   const lines = ["#### Criteria (installed app)", "", "| Criterion | Check | Verdict | Evidence |", "| --- | --- | --- | --- |"];
   let failed = 0;
@@ -1375,13 +1420,14 @@ function report() {
 
 let agent;
 try {
-  if (["probe", "start", "copy", "paste", "shortcut-tray", "image", "refusal"].includes(phase)) agent = await Agent.start();
+  if (["probe", "start", "copy", "paste", "busy", "shortcut-tray", "image", "refusal"].includes(phase)) agent = await Agent.start();
   switch (phase) {
     case "probe": await probe(agent); break;
     case "install": install(); break;
     case "start": await start(agent); break;
     case "copy": await copy(agent); break;
     case "paste": await paste(agent); break;
+    case "busy": await busy(agent); break;
     case "shortcut-tray": await shortcutTray(agent); break;
     case "image": await image(agent); break;
     case "refusal": await refusal(agent); break;

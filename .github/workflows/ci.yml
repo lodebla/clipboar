@@ -121,8 +121,9 @@ jobs:
 
   # The installed app does its job (tests/windows/app-roundtrip/roundtrip.mjs): text copied in
   # Notepad reaches its history; an item chosen in the Tooltip is pasted into Notepad, Edge and
-  # Firefox and read back; image round trip; global shortcuts and tray; a paste into a closed target
-  # leaves the clip on the clipboard and raises a Windows toast. All user input is real (SendInput).
+  # Firefox and read back; the same paste into a Notepad that stops running for 1 s just before Enter;
+  # image round trip; global shortcuts and tray; a paste into a closed target leaves the clip on the
+  # clipboard and raises a Windows toast. All user input is real (SendInput).
   windows-app-roundtrip:
     needs: windows-installer
     runs-on: windows-latest
@@ -152,6 +153,9 @@ jobs:
       - name: 1b Chosen item pasted into Notepad, Edge and Firefox
         if: ${{ !cancelled() }}
         run: node tests/windows/app-roundtrip/roundtrip.mjs paste
+      - name: 1f Chosen item pasted into a Notepad busy for 1 s
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs busy
       - name: 1d Global shortcuts and tray icon
         if: ${{ !cancelled() }}
         run: node tests/windows/app-roundtrip/roundtrip.mjs shortcut-tray
