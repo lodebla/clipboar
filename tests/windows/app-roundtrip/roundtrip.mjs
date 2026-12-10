@@ -14,8 +14,9 @@
  *   install        silent install of the unsigned installer
  *   start          first start with DevTools opened by the WebView2 policy; first run completed
  *   copy           1a: text copied in Notepad is the newest history item
- *   paste          1b: an older item chosen in the Tooltip is pasted into Notepad and into an
- *                  Edge textarea; the text read back is identical (non-ASCII, emoji, line break)
+ *   paste          1b: an older item chosen in the Tooltip is pasted into Notepad, into an Edge
+ *                  textarea and into a Firefox textarea; the text read back is identical
+ *                  (non-ASCII, emoji, line break)
  *   shortcut-tray  1d: global shortcuts as real key input; tray icon present, its menu works
  *   image          1c: an image copied by another program is pasted into an Edge field and
  *                  read back pixel for pixel
@@ -28,6 +29,7 @@
  * WebView2 and Edge policies, and drives the interactive desktop.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -58,6 +60,7 @@ const EDGE_DEVTOOLS = 9333;
 const WEBVIEW_POLICY = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments";
 const EDGE_POLICY = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge";
 const EDGE_EXE = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"].find(existsSync);
+const FIREFOX_EXE = ["C:\\Program Files\\Mozilla Firefox\\firefox.exe", "C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe"].find(existsSync);
 const TOOLTIP_SHORTCUT = "ctrl+shift+v";
 const ARMORY_SHORTCUT = "ctrl+shift+k";
 
@@ -726,6 +729,64 @@ document.querySelector('#image').addEventListener('paste', async (event) => {
   return { window, page };
 }
 
+/** A fresh Firefox profile that opens the given page without first-run, default-browser or update prompts. */
+const FIREFOX_PREFS = {
+  "browser.aboutwelcome.enabled": false,
+  "browser.shell.checkDefaultBrowser": false,
+  "browser.startup.homepage_override.mstone": "ignore",
+  "startup.homepage_welcome_url": "",
+  "startup.homepage_welcome_url.additional": "",
+  "browser.startup.firstrunSkipsHomepage": true,
+  "datareporting.policy.dataSubmissionPolicyBypassNotification": true,
+  "toolkit.telemetry.reportingpolicy.firstRun": false,
+  "datareporting.policy.firstRunURL": "",
+  "browser.startup.page": 0,
+  "app.update.auto": false,
+  "browser.sessionstore.resume_from_crash": false,
+};
+
+/**
+ * The runner image's Firefox release (the browser users run, not Playwright's build). Firefox has
+ * no DevTools protocol to read the page, so the textarea posts its value to a local server on
+ * every input event; `read()` returns the last value posted.
+ */
+async function startFirefoxTarget(agent) {
+  if (!FIREFOX_EXE) throw new Error("Firefox is not installed on this runner");
+  let value = "";
+  const server = createServer((request, response) => {
+    if (request.method === "POST") {
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk) => { body += chunk; });
+      request.on("end", () => { value = body; response.writeHead(204).end(); });
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>WIN13 Firefox paste target</title></head>
+<body><textarea id="text" rows="6" cols="60" autofocus></textarea>
+<script>
+const text = document.querySelector('#text');
+text.addEventListener('input', () => fetch('/value', { method: 'POST', body: text.value }));
+</script></body></html>`);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const profile = join(OUT, "..", "app-roundtrip-firefox-profile");
+  mkdirSync(profile, { recursive: true });
+  writeFileSync(join(profile, "user.js"), Object.entries(FIREFOX_PREFS).map(([name, pref]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(pref)});`).join("\n"), "utf8");
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  // The launcher process may hand over to the browser process and exit: the window's pid is the one to kill.
+  spawn(FIREFOX_EXE, ["-no-remote", "-profile", profile, "-new-window", url], { detached: true, stdio: "ignore" }).unref();
+  try {
+    const window = await windowByTitle(agent, "WIN13 Firefox paste target", 60_000);
+    state.firefox = { pid: window.Pid };
+    saveState();
+    step("Firefox target window", { exe: FIREFOX_EXE, window, url });
+    return { window, read: () => value, close: () => { kill(window.Pid); server.close(); } };
+  } catch (error) {
+    server.close();
+    throw error;
+  }
+}
+
 /**
  * Puts a decoy text on the clipboard from another process and waits until it is there and in the
  * history: at Enter the clipboard must not already hold the payload, so a paste that reads back
@@ -807,10 +868,16 @@ async function paste(agent) {
     } finally {
       edge.page.close();
     }
+    const firefox = await startFirefoxTarget(agent);
+    try {
+      results.push(await pasteInto(agent, tooltipPage, firefox.window, "Firefox textarea", textA, firefox.read, `DECOY-${marker} for Firefox`));
+    } finally {
+      firefox.close();
+    }
   } finally {
     tooltipPage.close();
   }
-  const ok = results.length === 2 && results.every((result) => result.ok);
+  const ok = results.length === 3 && results.every((result) => result.ok);
   criterion("1b", ok ? "pass" : "fail", results.map((result) =>
     `${result.label} (decoy ${JSON.stringify(result.decoyText)} verified on the clipboard before choosing; target label ${JSON.stringify(result.targetLabel)}, row ${result.chosenIndex} chosen with ↓×${result.chosenIndex + 1} + Enter): ${result.ok ? "read back identical, no decoy" : `${result.decoyPasted ? "**the decoy was pasted**; " : ""}read back ${JSON.stringify(result.observed)}; app paste reply ${result.pasteReply || "none recorded"}; our own Ctrl+V into the same field then read ${JSON.stringify(result.manual)}`}`).join("; ")
     + `; text ${JSON.stringify(textA)}`);
@@ -1273,6 +1340,7 @@ async function refusal(agent) {
 
 async function stop() {
   if (state.edge?.pid) kill(state.edge.pid);
+  if (state.firefox?.pid) kill(state.firefox.pid);
   const pid = state.app?.pid;
   const alive = pid ? processAlive(pid) : false;
   if (pid) kill(pid);
@@ -1286,7 +1354,7 @@ async function stop() {
 function report() {
   const rows = [
     ["1a", "Text copied in Notepad is the newest history item"],
-    ["1b", "Chosen item pasted into Notepad and an Edge textarea, read back identical"],
+    ["1b", "Chosen item pasted into Notepad, an Edge textarea and a Firefox textarea, read back identical"],
     ["1c", "Image copied by another program, chosen, pasted into Edge, pixels identical"],
     ["1d-shortcut", "Global shortcuts as real key input"],
     ["1d-tray", "Tray icon present, its menu opens the Tooltip"],
