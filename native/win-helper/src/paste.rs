@@ -17,6 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, IsWindow,
     SetForegroundWindow, GUITHREADINFO,
 };
+use crate::activation::{self, Foreground};
 use crate::protocol::{format_window_id, CaptureTarget, DesktopRect, PasteOperation, PasteRequest, PasteResponse};
 use crate::win32;
 
@@ -99,24 +100,30 @@ pub fn reactivate(handle: u64, expected_process_id: u32) -> bool {
     target_process_id(window) == Some(expected_process_id) && set_target_foreground(window)
 }
 
-/// How long a granted SetForegroundWindow may take to show in GetForegroundWindow. Activating
-/// another thread's window completes when that thread handles it, so the foreground can still be
-/// null (the overlay just hid) right after the call returns, and settle a few milliseconds later.
-const FOREGROUND_SETTLE: Duration = Duration::from_millis(300);
-
-fn foreground_becomes(window: HWND) -> bool {
-    let started = Instant::now();
+/// Polls until `activation::settled` ends the wait for `window` to become the foreground.
+fn foreground_becomes(window: HWND, reactivation: Instant) -> bool {
+    let requested = Instant::now();
     loop {
-        if unsafe { GetForegroundWindow() } == window { return true; }
-        if started.elapsed() >= FOREGROUND_SETTLE { return false; }
+        let foreground = unsafe { GetForegroundWindow() };
+        let state = if foreground == window {
+            Foreground::Target
+        } else if foreground.0.is_null() {
+            Foreground::Pending
+        } else {
+            Foreground::Other
+        };
+        if let Some(activated) = activation::settled(state, requested.elapsed(), reactivation.elapsed()) {
+            return activated;
+        }
         thread::sleep(Duration::from_millis(10));
     }
 }
 
 fn set_target_foreground(window: HWND) -> bool {
     if unsafe { GetForegroundWindow() } == window { return true; }
+    let reactivation = Instant::now();
     let _ = unsafe { SetForegroundWindow(window) };
-    if foreground_becomes(window) { return true; }
+    if foreground_becomes(window, reactivation) { return true; }
     let foreground = unsafe { GetForegroundWindow() };
     if foreground.0.is_null() { return false; }
     let foreground_thread = unsafe { GetWindowThreadProcessId(foreground, None) };
@@ -131,7 +138,7 @@ fn set_target_foreground(window: HWND) -> bool {
     let _ = unsafe { BringWindowToTop(window) };
     let _ = unsafe { SetForegroundWindow(window) };
     drop(attachment);
-    foreground_becomes(window)
+    foreground_becomes(window, reactivation)
 }
 
 fn modifiers_released() -> bool {

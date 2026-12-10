@@ -1,6 +1,7 @@
 //! Windows clipboard and foreground operations, with portable protocol/encoding
 //! modules so callers can link the same implementation without a subprocess.
 
+pub mod activation;
 pub mod dpapi_io;
 pub mod mode;
 pub mod protocol;
