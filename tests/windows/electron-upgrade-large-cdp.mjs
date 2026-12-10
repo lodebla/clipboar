@@ -654,7 +654,8 @@ async function captureNew(agent, label, setClipboard, known, matches) {
   await setClipboard();
   return waitFor(`capture of ${label}`, async () => {
     queryToken += 1;
-    const page = await api("queryHistory", { clientId: "electron-upgrade-large", token: queryToken, query: "", category: "all", filters: FILTERS, offset: 0, limit: 20 });
+    // Pinned clips come first in the list (28 in the full fixture): look well past them.
+    const page = await api("queryHistory", { clientId: "electron-upgrade-large", token: queryToken, query: "", category: "all", filters: FILTERS, offset: 0, limit: 100 });
     for (const item of page.items ?? []) {
       if (known.has(item.id)) continue;
       known.add(item.id);
