@@ -431,8 +431,10 @@ jobs:
   # =large): 3000 texts and 100 images created by Electron 0.11.2, every item hashed through
   # getPayload in Electron and compared in the Tauri app; Tauri writes, Electron 0.11.2 and Tauri
   # read them back; encrypted: the passphrase path with the DPAPI key unusable, in both apps.
-  # Manual (workflow_dispatch, or a push to ci/upgrade*): seeding 3000 clips through Electron
-  # 0.11.2 alone takes most of an hour.
+  # Manual (workflow_dispatch, or a push to ci/upgrade*): seeding 3000 texts and 100 images through
+  # Electron 0.11.2 takes 55 min on a plain profile (run 48509136398). Encrypted, Electron imported
+  # 1340 clips in 34 min and then needed over 30 min for the next 651, so that leg seeds 1000 texts
+  # and 50 images to fit in the timeout.
   windows-electron-upgrade-large:
     if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/upgrade') }}
     needs: [windows-installer, windows-electron-installer]
@@ -441,13 +443,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [plain, encrypted]
+        include:
+          - { profile: plain, texts: '3000', images: '100' }
+          - { profile: encrypted, texts: '1000', images: '50' }
     env:
       UPGRADE_PROFILE_MODE: ${{ matrix.profile }}
       UPGRADE_PROFILE_SIZE: large
       UPGRADE_ELECTRON_AT_INSTALL: closed
       UPGRADE_TAURI_INSTALLER_DIR: tauri-installer
       UPGRADE_ELECTRON_INSTALLER_DIR: electron-installer
+      UPGRADE_LARGE_TEXTS: ${{ matrix.texts }}
+      UPGRADE_LARGE_IMAGES: ${{ matrix.images }}
     defaults:
       run:
         shell: pwsh
