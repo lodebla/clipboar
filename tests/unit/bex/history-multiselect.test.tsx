@@ -16,7 +16,7 @@ function Harness({ rows = items, onDelete = async () => true }: {
 }
 afterEach(() => { render(null, root); copy.mockClear(); paste.mockClear(); });
 it('copies and pastes in insertion order and reselecting appends', async () => {
-  await act(() => render(h(Harness, {}), root));
+  await act(() => render(h(Harness, { rows: items }), root));
   await act(() => { state.toggleItem('c'); state.toggleItem('a'); state.toggleItem('b'); });
   state.copySelected(); state.pasteSelected();
   expect(copy.mock.calls[0]![0].map((item: TooltipItem) => item.id)).toEqual(['c','a','b']);
@@ -25,7 +25,7 @@ it('copies and pastes in insertion order and reselecting appends', async () => {
   expect([...state.selectedIds]).toEqual(['c','b','a']);
 });
 it('select all uses shown order and deletion resets mode', async () => {
-  await act(() => render(h(Harness, {}), root));
+  await act(() => render(h(Harness, { rows: items }), root));
   await act(() => state.toggleSelectMode()); await act(() => state.selectAll());
   expect([...state.selectedIds]).toEqual(['a','b','c']);
   await act(() => state.deleteSelected()); expect(state.selectedIds.size).toBe(0); expect(state.isSelectMode).toBe(false);
