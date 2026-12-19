@@ -446,12 +446,26 @@
   }
 }
 
-.desktop-drawer__row .cb-select,
-.desktop-drawer__row .cb-segmented {
+.desktop-drawer__row .cb-select {
   flex: 0 1 184px;
   width: 184px;
   min-width: 128px;
   max-width: 184px;
+}
+
+.desktop-drawer__row:has(> .cb-segmented) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: var(--cb-space-1);
+}
+
+.desktop-drawer__row .cb-segmented {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.desktop-drawer__row .cb-segmented__option {
+  padding-inline: var(--cb-space-1);
 }
 
 .desktop-drawer__row input[type="number"] {

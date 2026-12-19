@@ -32,6 +32,13 @@ describe("first run", () => {
     await click(query(container, '[data-testid="first-run-create"]'));
     await settle();
     expect(text(query(container, '[data-testid="first-run-error"]'))).toContain("non corrisponde");
+    await click(query(container, ".setup-secondary"));
+    expect(document.activeElement).toBe(query(container, "h1"));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    await click(query(container, '[data-testid="first-run-continue"]'));
+    await settle();
+    expect(query<HTMLInputElement>(container, "#recovery-confirm").value).toBe("");
+    expect(query<HTMLButtonElement>(container, '[data-testid="first-run-create"]').disabled).toBe(true);
   });
 
   it("creates a plain profile and describes later encryption", async () => {

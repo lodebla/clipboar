@@ -74,6 +74,7 @@ export interface QuickArmoryAppProps {
   size: ArmorySize;
   dateDisplay: HistoryDateDisplay;
   colorCategory?: boolean;
+  suggestedIds?: readonly string[];
   confirmActionLabel?: "Incolla" | "Copia";
   getThumbnail?(id: string): Promise<string | null>;
   getLinkPreview?: LinkPreviewLoader;
@@ -90,6 +91,7 @@ export function QuickArmoryApp({
   size,
   dateDisplay,
   colorCategory = false,
+  suggestedIds,
   confirmActionLabel = "Incolla",
   getThumbnail,
   getLinkPreview,
@@ -323,6 +325,8 @@ export function QuickArmoryApp({
   }, [activeLaneIndex, changeLane, handleNavigate, lanes.length]);
 
   const activeSelectedEntryId = activeEntry?.id;
+  const isSuggested = activeLaneIndex === 0 && activeEntry && !activeEntry.isPinned &&
+    suggestedIds?.includes(activeEntry.id);
   const hasLanes = lanes.length > 1;
 
   // Many custom categories overflow the rail: keep the active tab visible.
@@ -441,6 +445,7 @@ export function QuickArmoryApp({
           <>
             <span className="quick-armory-footer__position">
               {activeSelectedEntryId ? `${activeSelectedIndex + 1} di ${activeLane.entries.length}` : `0 di ${activeLane.entries.length}`}
+              {isSuggested && <span title="Suggerita per questa finestra"> · Suggerita</span>}
             </span>
             <div className="quick-armory-footer__hints" aria-label="Scorciatoie">
               <span><kbd>←</kbd><kbd>→</kbd> Scorri</span>
@@ -457,7 +462,7 @@ export function QuickArmoryApp({
               activeEntry.type === "image"
                 ? "immagine"
                 : activeEntry.preview.replace(/\s+/g, " ").trim().slice(0, 80)
-            }`
+            }${isSuggested ? ", suggerita per questa finestra" : ""}`
           : ""}
       </p>
     </section>

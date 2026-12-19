@@ -330,13 +330,11 @@ export function DesktopArmoryShell({
     [themeName],
   );
   const targetState = target ? "connected" : pasteWarmup ?? "copy-only";
-  const suggested = session?.mode === "chronological" && selectedId &&
-    !session.entries[selectedIndex].isPinned && target?.suggestedIds?.includes(selectedId);
-  const targetLabel = target ? `${target.label}${suggested ? " · Suggerita" : ""}`
+  const targetLabel = target ? target.label
     : targetState === "starting" ? "Avvio incolla diretto…"
     : targetState === "ready-next-open" ? "Incolla diretto pronto"
     : "Solo copia: nessuna destinazione catturata";
-  const targetExplanation = target ? `Incolla in ${target.label}${suggested ? " · Suggerita per questa finestra" : ""}`
+  const targetExplanation = target ? `Incolla in ${target.label}`
     : targetState === "starting" ? "Incolla diretto in avvio: per ora Invio copia la clip negli appunti, poi incolla tu con Ctrl+V."
     : targetState === "ready-next-open" ? "Pronto dalla prossima apertura: questa volta Invio copia negli appunti."
     : "Nessuna destinazione catturata";
@@ -375,6 +373,7 @@ export function DesktopArmoryShell({
           getThumbnail={client.getThumbnail}
           getAppIcon={client.getAppIcon}
           getFileAvailability={client.getFileAvailability}
+          suggestedIds={session.mode === "chronological" ? target?.suggestedIds : undefined}
           confirmActionLabel={target ? "Incolla" : "Copia"}
           getLinkPreview={client.getLinkPreview}
           size={hudSize}

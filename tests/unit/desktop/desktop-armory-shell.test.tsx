@@ -207,6 +207,22 @@ describe("desktop Quick Armory shell", () => {
     expect(container.querySelector('[data-position="center"]')?.getAttribute("data-entry-id")).toBe("new");
   });
 
+  it("labels the current suggestion only while browsing Recenti", async () => {
+    const client = fakeClient({
+      ...session([entry("a"), entry("b")], "a"),
+      lanes: [{ key: "image", label: "Immagini", entries: [{ ...entry("photo"), type: "image" }] }],
+    });
+    await mount(client);
+    await act(async () => client.suggest("b"));
+    expect(container.textContent).toContain("Suggerita");
+    await press("ArrowDown");
+    expect(container.textContent).not.toContain("Suggerita");
+    await press("ArrowUp");
+    expect(container.textContent).toContain("Suggerita");
+    await press("ArrowRight");
+    expect(container.textContent).not.toContain("Suggerita");
+  });
+
   it.each(["mixed", "assigned"] as const)("ignores suggestions in %s mode", async (mode) => {
     const client = fakeClient({ ...session([entry("a", 1), entry("b", 2)], "a"), mode });
     await mount(client);

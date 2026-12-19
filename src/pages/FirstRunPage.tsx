@@ -50,7 +50,7 @@ export default function FirstRunPage() {
   useDesktopTheme();
 
   useLayoutEffect(() => {
-    if (step === "recovery") headingRef.current?.focus();
+    headingRef.current?.focus();
   }, [step]);
 
   const choiceReady =
@@ -136,8 +136,7 @@ export default function FirstRunPage() {
   return (
     <main className="first-run setup-flow">
       <header>
-        <span className="eyebrow">BENVENUTO IN CLIPBOARD MANAGER</span>
-        <h1 ref={headingRef} tabIndex={step === "recovery" ? -1 : undefined}>
+        <h1 ref={headingRef} tabIndex={-1}>
           {step === "choice"
             ? "I tuoi appunti, al sicuro."
             : "La tua chiave di recupero."}
@@ -268,7 +267,12 @@ export default function FirstRunPage() {
               variant="ghost"
               className="setup-secondary"
               disabled={busy}
-              onClick={() => setStep("choice")}
+              onClick={() => {
+                setError(null);
+                setRecoveryKey("");
+                setRecoveryConfirmation("");
+                setStep("choice");
+              }}
             >
               Indietro
             </Button>
