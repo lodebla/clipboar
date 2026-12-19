@@ -1,5 +1,5 @@
 import { h } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, Toggle } from "../../src-bex/ui/controls";
 import { navigate } from "../router";
 import DesktopBrowserPairing from "../components/DesktopBrowserPairing";
@@ -23,6 +23,9 @@ export default function DesktopOnboardingPage() {
   const [index, setIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const actionsRef = useRef<HTMLElement>(null);
+  const focusPrimary = useRef(false);
   const [launchAtLogin, setLaunchAtLogin] = useState(true);
   const [paired, setPaired] = useState(false);
   const [postponed, setPostponed] = useState(false);
@@ -33,6 +36,16 @@ export default function DesktopOnboardingPage() {
   const current = STEPS[index];
   // Pairing is a gate: paired, or explicitly postponed.
   const canContinue = current !== "pairing" || paired || postponed;
+
+  useLayoutEffect(() => {
+    headingRef.current?.focus();
+  }, [current, state]);
+
+  useLayoutEffect(() => {
+    if (saving || !focusPrimary.current) return;
+    focusPrimary.current = false;
+    actionsRef.current?.querySelector<HTMLButtonElement>(".setup-primary")?.focus();
+  }, [saving, error, postponed]);
 
   function showNotice(message: string): void {
     setError(null);
@@ -57,6 +70,7 @@ export default function DesktopOnboardingPage() {
       await window.clipboardDesktop.updateDesktopSettings({ launchAtLogin });
       setIndex(index + 1);
     } catch {
+      focusPrimary.current = true;
       showError("Impossibile salvare l'avvio automatico.");
     } finally {
       savingRef.current = false;
@@ -73,6 +87,7 @@ export default function DesktopOnboardingPage() {
       await window.clipboardDesktop.completeOnboarding(paired ? "paired" : "postponed");
       navigate("/desktop-settings", { replace: true });
     } catch {
+      focusPrimary.current = true;
       showError("Impossibile completare la configurazione.");
     } finally {
       savingRef.current = false;
@@ -119,7 +134,7 @@ export default function DesktopOnboardingPage() {
         <div key={current} className="step-content">
           {state && current === "login" ? (
             <section className="setup-card" data-testid="onboarding-login">
-              <h2>Avvio con Windows</h2>
+              <h2 ref={headingRef} tabIndex={-1}>Avvio con Windows</h2>
               <p>
                 Trovi Clipboar nell’area di notifica. Per salvare gli appunti
                 deve restare aperto. Con l’avvio automatico parte all’accesso
@@ -135,7 +150,7 @@ export default function DesktopOnboardingPage() {
             </section>
           ) : current === "pairing" ? (
             <section className="setup-card" data-testid="onboarding-pairing">
-              <h2>Collega il browser</h2>
+              <h2 ref={headingRef} tabIndex={-1}>Collega il browser</h2>
               <p>
                 Associa l'estensione del browser per condividere cronologia, Quick
                 Slot e impostazioni. Nel browser apri l'estensione, scegli "App
@@ -160,7 +175,10 @@ export default function DesktopOnboardingPage() {
                   variant="outline"
                   className="pairing-postpone"
                   data-testid="onboarding-postpone"
-                  onClick={() => setPostponed(true)}
+                  onClick={() => {
+                    focusPrimary.current = true;
+                    setPostponed(true);
+                  }}
                 >
                   Rimanda
                 </Button>
@@ -168,7 +186,7 @@ export default function DesktopOnboardingPage() {
             </section>
           ) : state && current === "shortcuts" ? (
             <section className="setup-card" data-testid="onboarding-shortcuts">
-              <h2>Scorciatoie da tastiera</h2>
+              <h2 ref={headingRef} tabIndex={-1}>Scorciatoie da tastiera</h2>
               <ul>
                 {SHORTCUT_FIELDS.map((field) => (
                   <li key={field.key}>
@@ -193,7 +211,7 @@ export default function DesktopOnboardingPage() {
             </section>
           ) : state && current === "paste" ? (
             <section className="setup-card" data-testid="onboarding-paste">
-              <h2>Incolla diretto</h2>
+              <h2 ref={headingRef} tabIndex={-1}>Incolla diretto</h2>
               {state.directPaste ? (
                 <p data-testid="onboarding-paste-direct">
                   Incolla diretto disponibile: scegliendo una clip dal Tooltip o
@@ -209,7 +227,7 @@ export default function DesktopOnboardingPage() {
             </section>
           ) : state && current === "watcher" ? (
             <section className="setup-card" data-testid="onboarding-watcher">
-              <h2>Mettere in pausa la cattura</h2>
+              <h2 ref={headingRef} tabIndex={-1}>Mettere in pausa la cattura</h2>
               <p>
                 Tutto ciò che copi entra nella cronologia. Prima di copiare
                 password o dati sensibili metti in pausa la cattura con{" "}
@@ -220,7 +238,7 @@ export default function DesktopOnboardingPage() {
             </section>
           ) : null}
         </div>
-        <footer className="setup-actions">
+        <footer ref={actionsRef} className="setup-actions">
           {index < STEPS.length - 1 ? (
             <Button
               type="button"

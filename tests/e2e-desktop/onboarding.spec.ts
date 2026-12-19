@@ -81,10 +81,12 @@ test("first run: encrypted profile with a confirmed recovery key, onboarding wit
   await (await onboarding.testId("onboarding-next")).click();
   const pairing = await onboarding.testId("onboarding-pairing");
   await expect.poll(() => displayed(pairing)).toBe(true);
+  await expect.poll(() => onboarding.execute(() => document.activeElement?.textContent)).toBe("Collega il browser");
   const onboardingNext = await onboarding.testId("onboarding-next");
   await expect.poll(() => onboardingNext.isEnabled()).toBe(false);
   await (await onboarding.testId("onboarding-postpone")).click();
   await expect.poll(async () => displayed(await onboarding.testId("onboarding-postponed"))).toBe(true);
+  await expect.poll(() => onboarding.execute(() => document.activeElement?.getAttribute("data-testid"))).toBe("onboarding-next");
   await onboardingNext.click();
   await expect.poll(async () => displayed(await onboarding.testId("onboarding-shortcuts"))).toBe(true);
   await onboardingNext.click();

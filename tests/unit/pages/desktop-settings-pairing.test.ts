@@ -92,6 +92,25 @@ describe("desktop browser pairing", () => {
     expect(desktop.onPairingChanged.mock.results[0].value).toHaveBeenCalledOnce();
   });
 
+  it("moves keyboard focus to the generated code and back to the pairing action on cancel", async () => {
+    const { container, unmount } = renderComponent(DesktopSettingsPage);
+    try {
+      await settle();
+      const action = () => query<HTMLButtonElement>(container, ".desktop-browser-pairing button");
+      action().focus();
+      desktop.getPairingState.mockResolvedValueOnce(state({ code: { code: "ABCDEFGH", expiresAt: Date.now() + 300000 } }));
+      await clickButton(container, "Associa un browser");
+      expect(document.activeElement).toBe(query(container, '[data-testid="pairing-code"]'));
+      action().focus();
+      desktop.cancelPairing.mockResolvedValue(state());
+      await clickButton(container, "Annulla");
+      expect(document.activeElement).toBe(action());
+      expect(text(action())).toBe("Associa un browser");
+    } finally {
+      unmount();
+    }
+  });
+
   it("does not revoke without confirmation or offer pairing without the Windows key store", async () => {
     desktop.getPairingState.mockResolvedValue(state({ available: false, paired: [paired] }));
     const { container } = renderComponent(DesktopSettingsPage);

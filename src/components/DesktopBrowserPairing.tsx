@@ -1,5 +1,5 @@
 import { h } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src-bex/ui/controls";
 import { confirmAction } from "../desktop-bridge/confirm";
 import type { DesktopPairingState } from "../shared/pairing-contracts";
@@ -24,8 +24,19 @@ export default function DesktopBrowserPairing({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const mounted = useRef(true);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const focusAfterAction = useRef<HTMLElement | null>(null);
   const callbacks = useRef({ onNotice, onError, onChange });
   callbacks.current = { onNotice, onError, onChange };
+
+  useLayoutEffect(() => {
+    const previous = focusAfterAction.current;
+    if (busy || !previous) return;
+    focusAfterAction.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== previous) return;
+    if (previous.isConnected) previous.focus();
+    else containerRef.current?.querySelector<HTMLElement>(".pairing-code, button")?.focus();
+  }, [busy, pairing]);
 
   function show(state: DesktopPairingState): void {
     if (!mounted.current) return;
@@ -50,6 +61,10 @@ export default function DesktopBrowserPairing({
     done?: string,
   ): Promise<void> {
     if (busyRef.current || !mounted.current) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && containerRef.current?.contains(focused)) {
+      focusAfterAction.current = focused;
+    }
     busyRef.current = true;
     setBusy(true);
     try {
@@ -93,7 +108,7 @@ export default function DesktopBrowserPairing({
   }, []);
 
   return (
-    <div class="desktop-browser-pairing">
+    <div ref={containerRef} class="desktop-browser-pairing">
       {pairing && (
         <>
           {!pairing.available ? (
@@ -114,7 +129,7 @@ export default function DesktopBrowserPairing({
               {pairing.code && pairing.code.expiresAt > now ? (
                 <>
                   <p>Inserisci questo codice nel browser:</p>
-                  <strong class="pairing-code" data-testid="pairing-code">
+                  <strong class="pairing-code" tabIndex={-1} data-testid="pairing-code">
                     {pairing.code.code}
                   </strong>
                   <p>
@@ -165,6 +180,7 @@ export default function DesktopBrowserPairing({
                           <Button
                             type="button"
                             variant="outline"
+                            disabled={busy}
                             aria-label={`Approva ${browser.label}`}
                             onClick={() => void act(
                               () => window.clipboardDesktop.approvePairing(browser.pairingId),
@@ -176,6 +192,7 @@ export default function DesktopBrowserPairing({
                           <Button
                             type="button"
                             variant="outline"
+                            disabled={busy}
                             aria-label={`Rifiuta ${browser.label}`}
                             onClick={() => void act(
                               () => window.clipboardDesktop.rejectPairing(browser.pairingId),
@@ -207,6 +224,7 @@ export default function DesktopBrowserPairing({
                           <Button
                             type="button"
                             variant="danger"
+                            disabled={busy}
                             aria-label={`Revoca ${browser.label}`}
                             onClick={() =>
                               void revoke(browser.pairingId, browser.label)

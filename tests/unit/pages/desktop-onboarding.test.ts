@@ -33,6 +33,7 @@ it("keeps pairing as the next step after a delayed login save and allows retry",
     await settle();
     expect(query(container, '[role="alert"]').textContent).toContain("avvio automatico");
     expect(next().disabled).toBe(false);
+    expect(document.activeElement).toBe(next());
 
     await act(async () => {
       next().click();
@@ -43,11 +44,16 @@ it("keeps pairing as the next step after a delayed login save and allows retry",
     saved.resolve();
     await settle();
     expect(query(container, '[data-testid="onboarding-pairing"]')).toBeTruthy();
+    expect(document.activeElement).toBe(query(container, '[data-testid="onboarding-pairing"] h2'));
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(next().disabled).toBe(true);
     await click(query(container, '[data-testid="onboarding-postpone"]'));
+    expect(document.activeElement).toBe(next());
     await click(next());
     expect(query(container, '[data-testid="onboarding-shortcuts"]')).toBeTruthy();
+    expect(document.activeElement).toBe(query(container, '[data-testid="onboarding-shortcuts"] h2'));
+    await click(query(container, ".setup-secondary"));
+    expect(document.activeElement).toBe(query(container, '[data-testid="onboarding-pairing"] h2'));
     unmount();
   } finally {
     vi.unstubAllGlobals();
