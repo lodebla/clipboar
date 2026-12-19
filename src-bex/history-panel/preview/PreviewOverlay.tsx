@@ -30,6 +30,7 @@ export function PreviewOverlay(props: Props) {
   const color = props.colorCategory && item.type === 'text' ? detectColor(item.content) : null;
   const dialog = useRef<HTMLElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
   const [original, setOriginal] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -90,6 +91,9 @@ export function PreviewOverlay(props: Props) {
     return () => layer.remove();
   }, []);
   useLayoutEffect(() => { dialog.current?.focus({ preventScroll: true }); }, [portal]);
+  useLayoutEffect(() => {
+    if (discard) keepEditing.current?.focus();
+  }, [discard]);
   useEffect(() => {
     let active = true;
     setAppIcon(null);
@@ -97,8 +101,16 @@ export function PreviewOverlay(props: Props) {
     void client.setPreviewOpen?.(true);
     return () => { active = false; void client.setPreviewOpen?.(false); };
   }, [client, item.sourceApp?.executable]);
+  const resumeEditing = () => {
+    setDiscard(false);
+    const target = tag !== savedTag && !dirty
+      ? dialog.current?.querySelector<HTMLInputElement>('#clip-preview-tag')
+      : editor.current;
+    (target ?? dialog.current)?.focus();
+  };
   const requestClose = () => {
     if (busyRef.current) return;
+    if (discard) { resumeEditing(); return; }
     if (dirty || tag !== savedTag) setDiscard(true); else props.onClose();
   };
   const save = async () => {
@@ -184,9 +196,13 @@ export function PreviewOverlay(props: Props) {
         </>}
       </>}
     </div>
-    {discard && <div class="clip-preview__discard" role="alert"><strong>Scartare le modifiche non salvate?</strong><button type="button" onClick={props.onClose}>Scarta modifiche</button><button type="button" onClick={() => setDiscard(false)}>Continua a modificare</button></div>}
+    {discard && <div class="clip-preview__discard" role="alert">
+      <strong>Scartare le modifiche non salvate?</strong>
+      <button type="button" onClick={props.onClose}>Scarta modifiche</button>
+      <button type="button" ref={keepEditing} onClick={resumeEditing}>Continua a modificare</button>
+    </div>}
     <footer class="clip-preview__actions">
-      {textLike && <><button type="button" class="is-primary" disabled={!dirty || busy || locked} onClick={() => void save()}><IconDeviceFloppy size={16} stroke={1.75} />Salva</button><button type="button" disabled={!dirty || busy || locked} onClick={() => { setText(original || ''); setDiscard(false); }}>Annulla modifiche</button></>}
+      {textLike && <><button type="button" class="is-primary" disabled={!dirty || busy || locked} onClick={() => void save()}><IconDeviceFloppy size={16} stroke={1.75} />Salva</button><button type="button" disabled={!dirty || busy || locked} onClick={() => { setText(original || ''); resumeEditing(); }}>Annulla modifiche</button></>}
       <button type="button" disabled={clipboardDisabled} onClick={() => props.onCopy(item)}><IconCopy size={16} stroke={1.75} />Copia</button>
       <button type="button" disabled={clipboardDisabled} onClick={() => props.onPaste(item)}><IconCornerDownLeft size={16} stroke={1.75} />Incolla</button>
       <span class="clip-preview__hint">{busy ? 'Salvataggio…' : dirty ? 'Modifiche non salvate' : <><kbd>Spazio</kbd><kbd>Esc</kbd> chiudi{textLike && <> · <kbd>{/Mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'} S</kbd> salva</>}</>}</span>

@@ -608,7 +608,9 @@ describe("HistoryPanel large preview", () => {
     await click(".clip-preview__actions .is-primary"); await settle();
     expect(replacement).toHaveBeenCalledWith("clip-1", "Changed");
     expect(container.textContent).toContain("Modifiche salvate");
+    container.querySelector<HTMLButtonElement>(".tooltip-toast button")!.focus();
     await click(".tooltip-toast button"); await settle();
     expect(restore).toHaveBeenCalledWith("edit-undo");
+    expect(document.activeElement).toBe(container.querySelector(".tooltip-item-viewport"));
   });
 });

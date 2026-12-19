@@ -95,6 +95,18 @@ describe("tooltip TabBar", () => {
     ).toBe(true);
     forward.click();
     expect(scrollBy).toHaveBeenCalledWith({ left: 140, behavior: "smooth" });
+    forward.focus();
+    viewport.scrollLeft = 600;
+    viewport.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(document.activeElement).toBe(viewport.lastElementChild);
+    const back = container.querySelector<HTMLButtonElement>('[aria-label="Scorri schede indietro"]')!;
+    back.focus();
+    viewport.scrollLeft = 0;
+    viewport.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(document.activeElement).toBe(viewport.firstElementChild);
+    expect(viewport.firstElementChild?.getAttribute("aria-selected")).toBe("true");
   });
 
   it("keeps scroll icons decorative inside the controls", async () => {

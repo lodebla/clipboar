@@ -36,6 +36,12 @@ describe('large preview', () => {
     const close = vi.fn(); act(() => render(h(PreviewOverlay, { item, client, onClose: close, onSaved: vi.fn(), onCopy: vi.fn(), onPaste: vi.fn() }), root)); await settle(); await click('MAIUSCOLO');
     await act(async () => { root.querySelector('[role=dialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     expect(close).not.toHaveBeenCalled(); expect(root.textContent).toContain('Scartare le modifiche');
+    expect(document.activeElement?.textContent).toBe('Continua a modificare');
+    await click('Continua a modificare');
+    const editor = root.querySelector('textarea')!;
+    expect(document.activeElement).toBe(editor);
+    expect(editor.value).toBe('CIAO MONDO');
+    await act(async () => { editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await click('Scarta modifiche'); expect(close).toHaveBeenCalledOnce();
   });
   it('validates a tag live and reports conflicts without overwriting it', async () => {

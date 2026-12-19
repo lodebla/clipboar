@@ -249,9 +249,16 @@ function HistoryPanel(props: HistoryPanelProps) {
   const toastExitRef = useRef<number | undefined>(undefined);
   const undoTimerRef = useRef<number | undefined>(undefined);
   const undoExitRef = useRef<number | undefined>(undefined);
+  const undoButtonRef = useRef<HTMLButtonElement>(null);
+  const focusResults = useCallback(() => {
+    const panel = resultContainerRef.current;
+    (panel?.querySelector<HTMLElement>(".tooltip-item-viewport") ??
+      panel?.querySelector<HTMLElement>(".tooltip-search-input"))?.focus();
+  }, []);
   const showToast = useCallback((message: string, kind: "success" | "error" | "info") => {
     if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
     if (toastExitRef.current !== undefined) window.clearTimeout(toastExitRef.current);
+    if (undoButtonRef.current?.matches(":focus")) focusResults();
     setToast({ message, kind });
     const lifetime = kind === "error" ? 5000 : 1600;
     const exit = motionDurationMs("base");
@@ -266,7 +273,7 @@ function HistoryPanel(props: HistoryPanelProps) {
           : null)
         : current);
     }, lifetime);
-  }, [undoState]);
+  }, [undoState, focusResults]);
 
   const payloadCache = useMemo(
     () =>
@@ -401,12 +408,13 @@ function HistoryPanel(props: HistoryPanelProps) {
   );
 
   const clearUndo = useCallback(() => {
+    if (undoButtonRef.current?.matches(":focus")) focusResults();
     if (undoTimerRef.current !== undefined) window.clearTimeout(undoTimerRef.current);
     undoTimerRef.current = undefined;
     setUndoState(null);
     setToast((current) => current?.kind === "undo" ? null : current);
     if (undoExitRef.current !== undefined) window.clearTimeout(undoExitRef.current);
-  }, []);
+  }, [focusResults]);
 
   const showUndo = useCallback(
     (token: string, count: number, message = count === 1 ? "Elemento eliminato" : `${count} elementi eliminati`) => {
@@ -771,9 +779,6 @@ function HistoryPanel(props: HistoryPanelProps) {
     closeLargePreview();
     showToast("Nuova immagine aggiunta", "success");
   }, [historyQuery.refresh, closeLargePreview, showToast]);
-  const focusResults = useCallback(() => {
-    resultContainerRef.current?.querySelector<HTMLElement>(".tooltip-item-viewport")?.focus();
-  }, []);
   const handleKeyboardHighlight = useCallback(() => {
     setPointerPreviewIndex(null);
     setKeyboardPreviewActive(true);
@@ -1466,7 +1471,7 @@ function HistoryPanel(props: HistoryPanelProps) {
             </span>
           )}
           <span>{toast.message}</span>
-          {toast.kind === "undo" && <button type="button" onClick={restoreUndo}>Annulla</button>}
+          {toast.kind === "undo" && <button ref={undoButtonRef} type="button" onClick={restoreUndo}>Annulla</button>}
         </div>
       )}
     </div>
