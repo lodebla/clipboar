@@ -116,6 +116,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 
 
   const handleKeydown = useCallback((e: KeyboardEvent) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (previewRef.current.open) return;
     if (isCustomSelectMenuTarget(e)) return;
     if (isModalOpenRef.current) {
@@ -158,6 +159,10 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
       callbacksRef.current.onFocusResults?.();
       e.preventDefault();
       e.stopPropagation();
+      return;
+    }
+    if (e.repeat && ["Enter", " ", "Delete", "d", "p", "m", "o"].includes(e.key)) {
+      e.preventDefault();
       return;
     }
 
@@ -218,6 +223,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
         break;
       }
       case 'Tab': {
+        if ((e.composedPath()[0] as Element)?.matches?.(".tooltip-item-viewport")) return;
         e.preventDefault();
         e.stopPropagation();
         changeRelativeTab(e.shiftKey ? -1 : 1);

@@ -1,5 +1,5 @@
 import { h, type JSX } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src-bex/ui/controls";
 import PassphraseFields from "../components/PassphraseFields";
 import RecoveryKeyActions from "../components/RecoveryKeyActions";
@@ -46,7 +46,12 @@ export default function FirstRunPage() {
   const busyRef = useRef(false);
   const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   useDesktopTheme();
+
+  useLayoutEffect(() => {
+    if (step === "recovery") headingRef.current?.focus();
+  }, [step]);
 
   const choiceReady =
     mode === "plain" ||
@@ -132,7 +137,7 @@ export default function FirstRunPage() {
     <main className="first-run setup-flow">
       <header>
         <span className="eyebrow">BENVENUTO IN CLIPBOARD MANAGER</span>
-        <h1>
+        <h1 ref={headingRef} tabIndex={step === "recovery" ? -1 : undefined}>
           {step === "choice"
             ? "I tuoi appunti, al sicuro."
             : "La tua chiave di recupero."}

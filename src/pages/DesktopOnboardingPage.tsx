@@ -1,5 +1,5 @@
 import { h } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Button, Toggle } from "../../src-bex/ui/controls";
 import { navigate } from "../router";
 import DesktopBrowserPairing from "../components/DesktopBrowserPairing";
@@ -21,6 +21,8 @@ const SHORTCUT_FIELDS = [
 export default function DesktopOnboardingPage() {
   const [state, setState] = useState<DesktopOnboardingState | null>(null);
   const [index, setIndex] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [launchAtLogin, setLaunchAtLogin] = useState(true);
   const [paired, setPaired] = useState(false);
   const [postponed, setPostponed] = useState(false);
@@ -43,24 +45,38 @@ export default function DesktopOnboardingPage() {
   }
 
   async function next(): Promise<void> {
+    if (!state || !canContinue || savingRef.current) return;
     setError(null);
-    if (current === "login") {
-      try {
-        await window.clipboardDesktop.updateDesktopSettings({ launchAtLogin });
-      } catch {
-        showError("Impossibile salvare l'avvio automatico.");
-        return;
-      }
+    if (current !== "login") {
+      setIndex(index + 1);
+      return;
     }
-    setIndex((value) => value + 1);
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await window.clipboardDesktop.updateDesktopSettings({ launchAtLogin });
+      setIndex(index + 1);
+    } catch {
+      showError("Impossibile salvare l'avvio automatico.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   async function finish(): Promise<void> {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
     try {
       await window.clipboardDesktop.completeOnboarding(paired ? "paired" : "postponed");
       navigate("/desktop-settings", { replace: true });
     } catch {
       showError("Impossibile completare la configurazione.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -112,6 +128,7 @@ export default function DesktopOnboardingPage() {
               </p>
               <Toggle
                 checked={launchAtLogin}
+                disabled={saving}
                 onChange={setLaunchAtLogin}
                 label="Avvia all'accesso a Windows"
                 data-testid="onboarding-launch-at-login"
@@ -210,7 +227,8 @@ export default function DesktopOnboardingPage() {
               type="button"
               variant="primary"
               className="setup-primary"
-              disabled={!canContinue}
+              disabled={!state || !canContinue}
+              loading={saving}
               data-testid="onboarding-next"
               onClick={() => void next()}
             >
@@ -222,6 +240,7 @@ export default function DesktopOnboardingPage() {
               variant="primary"
               className="setup-primary"
               data-testid="onboarding-finish"
+              loading={saving}
               onClick={() => void finish()}
             >
               Fine
@@ -232,7 +251,8 @@ export default function DesktopOnboardingPage() {
               type="button"
               variant="ghost"
               className="setup-secondary"
-              onClick={() => setIndex((value) => value - 1)}
+              disabled={saving}
+              onClick={() => { if (!savingRef.current) setIndex(index - 1); }}
             >
               Indietro
             </Button>

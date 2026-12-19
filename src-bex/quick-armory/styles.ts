@@ -217,9 +217,18 @@ export function generateQuickArmoryCSS(themeName: string): string {
     .quick-armory-card[data-visible="false"] {
       pointer-events: none;
     }
-    .quick-armory-card[data-wrap-jump="true"] {
-      opacity: 0;
-      transition-property: opacity;
+    .quick-armory-card[data-entering] {
+      transition: none;
+    }
+    .quick-armory-card[data-entering][data-visible="true"] {
+      animation: armory-enter var(--cb-motion-slide) var(--cb-ease-out);
+    }
+    @keyframes armory-enter {
+      from {
+        opacity: 0;
+        transform: translateX(calc(var(--enter-from) * var(--step)))
+          translate(-50%, -50%) scale(0.96);
+      }
     }
     .quick-armory-card__header {
       display: flex;
@@ -434,6 +443,7 @@ export function generateQuickArmoryCSS(themeName: string): string {
       .quick-armory-lane-tab {
         transition: none;
       }
+      .quick-armory-card[data-entering][data-visible="true"] { animation: none; }
       .quick-armory-card__skeleton { background: var(--cb-elevated); }
     }
   `;
