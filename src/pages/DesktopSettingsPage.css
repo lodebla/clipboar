@@ -69,6 +69,14 @@
   color: var(--cb-warning);
 }
 
+.desktop-settings > :is(.settings-error, .settings-notice) {
+  flex: none;
+  margin: 0;
+  padding: var(--cb-space-2) var(--cb-space-4);
+  background: var(--cb-surface);
+  border-top: 1px solid var(--cb-border);
+}
+
 .desktop-settings .settings-error {
   color: var(--cb-danger);
 }

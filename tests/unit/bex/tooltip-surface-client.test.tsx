@@ -51,7 +51,7 @@ function createBackend() {
     revision: ++revision,
     reason,
     ids,
-    ...(undoToken ? { undoToken } : {}),
+    ...(undoToken ? { undoToken, expiresAt: Date.now() + 6000 } : {}),
   });
   return {
     queryHistory: vi.fn(

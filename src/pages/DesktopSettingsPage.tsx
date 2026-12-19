@@ -18,6 +18,7 @@ import type {
   SharedSettings,
 } from "../shared/desktop-settings";
 import { formatAbsoluteDate, formatRelativeTime } from "../shared/history-date";
+import { historyUndo, type HistoryUndo } from "../shared/history-repository";
 import type { DesktopPairingState } from "../shared/pairing-contracts";
 import type { QuickSlotView } from "../shared/quick-armory";
 import { QUICK_SLOT_NUMBERS, type QuickSlotNumber } from "../shared/quick-slots";
@@ -80,7 +81,7 @@ interface SettingsState {
   error: string | null;
   notice: string | null;
   saved: boolean;
-  clearUndoToken: string | null;
+  clearUndo: HistoryUndo | null;
 }
 
 const slotTypeLabels: Record<ClipboardType, string> = {
@@ -241,7 +242,7 @@ export default function DesktopSettingsPage() {
     error: null,
     notice: null,
     saved: false,
-    clearUndoToken: null,
+    clearUndo: null,
   });
   // Async bridge callbacks always read the latest state, including changes
   // queued before Preact has rendered the next frame.
@@ -257,6 +258,8 @@ export default function DesktopSettingsPage() {
   });
   const savedTimer = useRef<number | undefined>();
   const importInput = useRef<HTMLInputElement>(null);
+  const dataHeading = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
 
   function update(patch: Partial<SettingsState>): void {
     if (!active.current) return;
@@ -279,7 +282,7 @@ export default function DesktopSettingsPage() {
     error,
     notice,
     saved,
-    clearUndoToken,
+    clearUndo,
   } = state;
   useDesktopTheme(shared);
 
@@ -517,11 +520,11 @@ export default function DesktopSettingsPage() {
   }
 
   function showNotice(message: string): void {
-    update({ error: null, notice: message });
+    update({ error: null, notice: message, clearUndo: null });
   }
 
   function showError(message: string): void {
-    update({ notice: null, error: message });
+    update({ notice: null, error: message, clearUndo: null });
   }
 
   async function run(
@@ -529,7 +532,7 @@ export default function DesktopSettingsPage() {
     success?: string,
     inlineSaved = false,
   ): Promise<void> {
-    update({ error: null, notice: null, saved: false, clearUndoToken: null });
+    update({ error: null, notice: null, saved: false, clearUndo: null });
     try {
       await action();
       // Reloading after an action may itself report a locked-profile state.
@@ -705,6 +708,16 @@ export default function DesktopSettingsPage() {
     if (currentState.current.error === null) update({ notice: summary });
   }
 
+  useEffect(() => {
+    if (!clearUndo) return;
+    const timer = window.setTimeout(() => {
+      if (currentState.current.clearUndo !== clearUndo) return;
+      if (noticeRef.current?.contains(document.activeElement)) dataHeading.current?.focus();
+      update({ clearUndo: null });
+    }, clearUndo.expiresAt - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [clearUndo]);
+
   async function clearHistory(): Promise<void> {
     if (
       !(await confirmAction(
@@ -712,22 +725,25 @@ export default function DesktopSettingsPage() {
       ))
     )
       return;
-    let undoToken: string | null = null;
-    return run(async () => {
+    let undo: HistoryUndo | null = null;
+    await run(async () => {
       const mutation = await window.clipboardDesktop.clearHistory();
-      undoToken = mutation.undoToken ?? null;
       await load();
-    }, "Cronologia svuotata.").then(() => {
-      if (currentState.current.error === null)
-        update({ clearUndoToken: undoToken });
-    });
+      undo = historyUndo(mutation);
+    }, "Cronologia svuotata.");
+    if (!currentState.current.error && undo) update({ clearUndo: undo });
   }
 
   function undoClear(): Promise<void> {
-    const token = currentState.current.clearUndoToken;
-    if (!token) return Promise.resolve();
+    const undo = currentState.current.clearUndo;
+    if (!undo) return Promise.resolve();
+    dataHeading.current?.focus();
+    if (undo.expiresAt <= Date.now()) {
+      update({ clearUndo: null });
+      return Promise.resolve();
+    }
     return run(async () => {
-      await window.clipboardDesktop.restoreDelete(token);
+      await window.clipboardDesktop.restoreDelete(undo.token);
       await load();
     }, "Cronologia ripristinata.");
   }
@@ -814,26 +830,6 @@ export default function DesktopSettingsPage() {
         >
           Rivedi configurazione iniziale
         </Button>
-        {error && (
-          <p class="settings-error" role="alert" data-testid="settings-error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p class="settings-notice" role="status" data-testid="settings-notice">
-            {notice}
-            {clearUndoToken && (
-              <Button
-                type="button"
-                variant="ghost"
-                data-testid="settings-undo-clear"
-                onClick={() => void undoClear()}
-              >
-                Annulla
-              </Button>
-            )}
-          </p>
-        )}
 
         {shared && (
           <section aria-labelledby="settings-appearance">
@@ -1152,7 +1148,7 @@ export default function DesktopSettingsPage() {
             </section>
 
             <section aria-labelledby="settings-data">
-              <h2 id="settings-data">Dati</h2>
+              <h2 id="settings-data" ref={dataHeading} tabIndex={-1}>Dati</h2>
               <div class="settings-data-actions">
                 <Button type="button" variant="outline" onClick={() => void exportHistory()}>
                   Esporta cronologia
@@ -1179,6 +1175,21 @@ export default function DesktopSettingsPage() {
           </>
         ) : !error ? <p>Caricamento…</p> : null}
       </main>
+      {error && (
+        <p class="settings-error" role="alert" data-testid="settings-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p ref={noticeRef} class="settings-notice" role="status" data-testid="settings-notice">
+          {notice}
+          {clearUndo && (
+            <Button type="button" variant="ghost" data-testid="settings-undo-clear" onClick={() => void undoClear()}>
+              Annulla
+            </Button>
+          )}
+        </p>
+      )}
     </div>
   );
 }

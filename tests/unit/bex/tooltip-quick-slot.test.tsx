@@ -234,7 +234,7 @@ describe("HistoryPanel Quick Armory slot picker", () => {
           deletionAttempt++;
           return deletionAttempt === 1
             ? { success: false, error: "offline" }
-            : { success: true, mutation: { ids: ["item-1"], undoToken: "undo-1" } };
+            : { success: true, mutation: { ids: ["item-1"], undoToken: "undo-1", expiresAt: Date.now() + 6000 } };
         }
         if (message.type === CLIPBOARD_MESSAGES.restore)
           return { success: false, error: "offline" };

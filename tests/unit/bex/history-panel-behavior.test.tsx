@@ -108,6 +108,27 @@ afterEach(() => {
 });
 
 describe("HistoryPanel action outcomes", () => {
+  it("expires delayed Undo at the original deadline without redirecting Enter to Paste", async () => {
+    vi.useFakeTimers();
+    try {
+      historyFixture.items = [item("first"), item("second")];
+      renderPanel({ client: {
+        ...client,
+        deleteItems: async ids => ({ revision: 1, reason: "delete", ids, undoToken: "late", expiresAt: Date.now() + 700 }),
+      } });
+      await click('[data-item-id="first"] [aria-label="Elimina"]');
+      container.querySelector<HTMLButtonElement>(".tooltip-toast button")!.focus();
+      await act(async () => { await vi.advanceTimersByTimeAsync(701); });
+      expect(container.querySelector(".tooltip-toast button")).toBeNull();
+      expect(document.activeElement).toBe(container.querySelector(".tooltip-search-input"));
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      expect(client.restoreDelete).not.toHaveBeenCalled();
+      expect(defaultActions.paste).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("announces a completed paste", async () => {
     historyFixture.items = [item("clip-1")];
     const actions = { ...defaultActions, paste: vi.fn(async () => "done" as const) };
@@ -591,6 +612,7 @@ describe("HistoryPanel large preview", () => {
       ids: ["clip-2"],
       replacement: { from: "clip-1", to: "clip-2" },
       undoToken: "edit-undo",
+      expiresAt: Date.now() + 6000,
     }));
     const restore = vi.fn(async (_undoToken: string) => ({
       revision: 2,

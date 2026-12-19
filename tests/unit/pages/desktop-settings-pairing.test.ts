@@ -20,7 +20,7 @@ const desktop = {
   cancelPairing: vi.fn(), approvePairing: vi.fn(), rejectPairing: vi.fn(), revokePairing: vi.fn(),
   onSettingsInvalidated: vi.fn(), onLockStateChanged: vi.fn(), onSyncStatusChanged: vi.fn(),
   onQuickArmoryInvalidated: vi.fn(), onPairingChanged: vi.fn(), getOnboardingState: vi.fn(),
-  clearHistory: vi.fn(), resetSettings: vi.fn(),
+  clearHistory: vi.fn(), restoreDelete: vi.fn(), resetSettings: vi.fn(),
 };
 const onboarding = (overrides = {}) => ({
   active: false, completedAt: 1, browserPairing: "paired", profileMode: "plain", launchAtLogin: true,
@@ -144,12 +144,46 @@ describe("desktop browser pairing", () => {
     expect(desktop.resetSettings).not.toHaveBeenCalled();
 
     confirm.mockResolvedValue(true);
-    desktop.clearHistory.mockResolvedValue({ undoToken: "undo_1" });
+    desktop.clearHistory.mockResolvedValue({ undoToken: "undo_1", expiresAt: Date.now() + 6000 });
     desktop.resetSettings.mockResolvedValue(undefined);
     await clickButton(container, "Svuota cronologia");
     await clickButton(container, "Ripristina impostazioni");
     expect(desktop.clearHistory).toHaveBeenCalledOnce();
     expect(desktop.resetSettings).toHaveBeenCalledOnce();
+  });
+
+  it("removes clear-history Undo at the store deadline and leaves focus on Dati", async () => {
+    vi.stubGlobal("confirm", vi.fn().mockResolvedValue(true));
+    const { container } = renderComponent(DesktopSettingsPage);
+    await settle();
+    desktop.clearHistory.mockImplementation(async () => ({ undoToken: "short", expiresAt: Date.now() + 700 }));
+    await clickButton(container, "Svuota cronologia");
+    const undo = '[data-testid="settings-undo-clear"]';
+    query(container, undo).focus();
+    await vi.advanceTimersByTimeAsync(701);
+    await settle();
+    expect(container.querySelector(undo)).toBeNull();
+    expect(document.activeElement).toBe(query(container, "#settings-data"));
+    expect(text(query(container, '[role="status"][data-testid="settings-notice"]'))).toContain("Cronologia svuotata");
+    expect(desktop.restoreDelete).not.toHaveBeenCalled();
+  });
+
+  it("restores only the latest clear and does not lose keyboard focus", async () => {
+    vi.stubGlobal("confirm", vi.fn().mockResolvedValue(true));
+    const { container } = renderComponent(DesktopSettingsPage);
+    await settle();
+    desktop.clearHistory.mockResolvedValueOnce({ undoToken: "first", expiresAt: Date.now() + 700 });
+    await clickButton(container, "Svuota cronologia");
+    desktop.clearHistory.mockResolvedValueOnce({ undoToken: "second", expiresAt: Date.now() + 6000 });
+    await clickButton(container, "Svuota cronologia");
+    await vi.advanceTimersByTimeAsync(701);
+    const undo = query(container, '[data-testid="settings-undo-clear"]');
+    undo.focus();
+    await click(undo);
+    await settle();
+    expect(desktop.restoreDelete).toHaveBeenCalledExactlyOnceWith("second");
+    expect(document.activeElement).toBe(query(container, "#settings-data"));
+    expect(text(query(container, '[data-testid="settings-notice"]'))).toContain("Cronologia ripristinata");
   });
 
   it("continues first-run onboarding and flags a postponed browser pairing as incomplete", async () => {

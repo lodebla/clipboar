@@ -80,6 +80,18 @@ export interface HistoryMutation {
   replacement?: { from: string; to: string };
 }
 
+export interface HistoryUndo {
+  token: string;
+  expiresAt: number;
+}
+
+/** Transport and refresh time have already spent part of the store's undo window. */
+export function historyUndo({ undoToken, expiresAt }: HistoryMutation): HistoryUndo | null {
+  return undoToken && expiresAt !== undefined && expiresAt > Date.now()
+    ? { token: undoToken, expiresAt }
+    : null;
+}
+
 export interface HistorySearchPayload {
   id: string;
   text: string;

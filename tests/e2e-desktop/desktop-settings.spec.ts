@@ -168,13 +168,14 @@ test("manages Quick Slots, clears history, and exports redacted diagnostics", as
   await expect.poll(() => page.count(".clipboard-item")).toBe(2);
   await settings.activate();
   await settings.clickAndConfirm(await settings.role("button", "Svuota cronologia"));
-  await expect.poll(async () => settings.innerText(await settings.testId("settings-notice"))).toContain("Cronologia svuotata");
+  const notice = () => settings.execute(() => document.querySelector<HTMLElement>('[data-testid="settings-notice"]')?.innerText ?? "");
+  await expect.poll(notice).toContain("Cronologia svuotata");
   await openTooltip(desktop);
   await expect.poll(() => page.count(".clipboard-item")).toBe(0);
 
   await settings.activate();
   await (await settings.testId("settings-undo-clear")).click();
-  await expect.poll(async () => settings.innerText(await settings.testId("settings-notice"))).toContain("Cronologia ripristinata");
+  await expect.poll(notice).toContain("Cronologia ripristinata");
   await openTooltip(desktop);
   await expect.poll(() => page.count(".clipboard-item")).toBe(2);
 });
@@ -241,7 +242,7 @@ test("locks and unlocks the encrypted profile from Settings", async () => {
   const settings = await openSettings(desktop);
   await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toContain("sbloccato");
   await (await settings.role("button", "Blocca ora")).click();
-  await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toContain("bloccato");
+  await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toMatch(/\bbloccato\b/);
   await expect.poll(async () => settings.innerText(await settings.testId("settings-error"))).toContain("Il profilo è bloccato");
 
   await (await settings.label("Passphrase", { exact: true })).setValue("correct horse battery staple");
