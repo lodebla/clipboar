@@ -1,7 +1,7 @@
 import type { HistorySummary } from "../../src/shared/history-query";
 import type { MultiPasteSeparator } from "../../src/shared/types";
 
-export type TooltipItem = HistorySummary & { content: string };
+export type TooltipItem = HistorySummary & { content: string; suggested?: boolean };
 
 export type ActionOutcome = "done" | "copied-only" | "failed" | "handled";
 

@@ -21,7 +21,7 @@
   border-radius: 0;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .desktop-tooltip-header {
@@ -74,7 +74,12 @@
 }
 
 .desktop-tooltip-header .header-actions {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.desktop-tooltip-header .desktop-icon-button {
+  flex: none;
 }
 
 .desktop-status {
@@ -358,6 +363,13 @@
   animation: desktop-drawer-enter var(--cb-motion-base) var(--cb-ease) both;
 }
 
+@media (max-width: 375px) {
+  .desktop-drawer {
+    right: 16px;
+    max-width: calc(100% - 16px);
+  }
+}
+
 .desktop-drawer[data-closing="true"] {
   animation: desktop-drawer-exit var(--cb-motion-base) var(--cb-ease) both;
   pointer-events: none;
@@ -444,7 +456,8 @@
 
 .desktop-drawer__row input[type="number"] {
   min-height: 32px;
-  min-width: 96px;
+  width: 96px;
+  min-width: 0;
   border: 1px solid var(--cb-border);
   border-radius: var(--cb-radius-sm);
   background: var(--cb-surface);
@@ -530,6 +543,7 @@
   flex-direction: column;
   gap: var(--cb-space-2);
   margin: 0;
+  min-width: 0;
 }
 
 .desktop-drawer__group legend {

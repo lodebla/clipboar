@@ -1,6 +1,6 @@
 import { h } from "preact";
 import { IconX } from "@tabler/icons-preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type {
   ArmoryPlacement,
   DesktopSurfaceSettings,
@@ -93,6 +93,12 @@ function clampInteger(value: string, min: number, max: number): number | null {
 }
 
 export function QuickSettingsDrawer(props: QuickSettingsDrawerProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!props.closing) closeRef.current?.focus({ preventScroll: true });
+  }, [props.closing]);
+
   const savedTimer = useRef<number | undefined>(undefined);
   const lastSaved = useRef<Element | null>(null);
   useEffect(() => () => window.clearTimeout(savedTimer.current), []);
@@ -137,14 +143,26 @@ export function QuickSettingsDrawer(props: QuickSettingsDrawerProps) {
       class="desktop-drawer"
       data-closing={props.closing || undefined}
       role="dialog"
-      aria-modal="false"
+      aria-modal={props.closing ? undefined : "true"}
+      aria-hidden={props.closing || undefined}
+      inert={props.closing}
       aria-label="Impostazioni rapide"
+      onKeyDown={(event) => {
+        if (event.key !== "Tab" || event.defaultPrevented) return;
+        const from = event.shiftKey ? closeRef.current : settingsRef.current;
+        const to = event.shiftKey ? settingsRef.current : closeRef.current;
+        if (event.target === from) {
+          event.preventDefault();
+          to?.focus();
+        }
+      }}
     >
       <header class="desktop-drawer__header">
         <strong>Impostazioni rapide</strong>
         <button
           type="button"
           class="desktop-icon-button"
+          ref={closeRef}
           aria-label="Chiudi impostazioni rapide"
           onClick={props.onClose}
         >
@@ -307,6 +325,7 @@ export function QuickSettingsDrawer(props: QuickSettingsDrawerProps) {
 
       <button
         type="button"
+        ref={settingsRef}
         class="desktop-drawer__link"
         onClick={props.onOpenSettings}
       >

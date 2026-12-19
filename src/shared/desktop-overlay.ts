@@ -17,6 +17,7 @@ export interface OverlayTargetSummary {
   label: string;
   adapter: PasteAdapter;
   capturedAt: number;
+  suggestedIds?: string[];
 }
 
 export interface OverlayState {
@@ -46,8 +47,8 @@ export function summarizeLeaseTarget(
 function parseTargetSummary(value: unknown): OverlayTargetSummary | null {
   if (!isRecord(value)) return null;
   const keys = Object.keys(value);
-  if (keys.length !== 3) return null;
-  const { label, adapter, capturedAt } = value;
+  const { label, adapter, capturedAt, suggestedIds } = value;
+  if (keys.length !== (suggestedIds === undefined ? 3 : 4)) return null;
   if (
     typeof label !== "string" ||
     label.trim().length === 0 ||
@@ -58,6 +59,15 @@ function parseTargetSummary(value: unknown): OverlayTargetSummary | null {
     capturedAt < 0
   ) {
     return null;
+  }
+  if (suggestedIds !== undefined) {
+    if (
+      !Array.isArray(suggestedIds) ||
+      suggestedIds.length > 8 ||
+      suggestedIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 256) ||
+      new Set(suggestedIds).size !== suggestedIds.length
+    ) return null;
+    return { label, adapter, capturedAt, suggestedIds };
   }
   return { label, adapter, capturedAt };
 }

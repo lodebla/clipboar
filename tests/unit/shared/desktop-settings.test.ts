@@ -14,6 +14,7 @@ describe('desktop settings contracts', () => {
     const result = normalizeDesktopSettings({});
     expect(result.launchAtLogin).toBe(true);
     expect(result.watcherPaused).toBe(false);
+    expect(result.contextualRanking).toBe(false);
     expect(result.armoryPlacement).toBe('bottom-center');
     expect(result.armoryRetainConfirmedItemInClipboard).toBe(true);
     expect('categoryRules' in result).toBe(false);
@@ -31,6 +32,7 @@ describe('desktop settings contracts', () => {
       launchAtLogin: false,
       watcherPaused: true,
       autoPasteEnabled: false,
+      contextualRanking: true,
       pasteDelayMs: 250,
       armoryRetainConfirmedItemInClipboard: false,
       tooltipPlacement: 'near-caret',
@@ -46,6 +48,7 @@ describe('desktop settings contracts', () => {
     expect(result.launchAtLogin).toBe(false);
     expect(result.watcherPaused).toBe(true);
     expect(result.autoPasteEnabled).toBe(false);
+    expect(result.contextualRanking).toBe(true);
     expect(result.pasteDelayMs).toBe(250);
     expect(result.armoryRetainConfirmedItemInClipboard).toBe(false);
     expect(result.tooltipPlacement).toBe('near-caret');

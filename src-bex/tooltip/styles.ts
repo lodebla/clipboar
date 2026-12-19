@@ -792,7 +792,7 @@ ${themeVariablesRule("#clipboard-manager-tooltip", themeName)}
       bottom: 0;
       display: flex;
       align-items: center;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       flex-shrink: 0;
       gap: 3px;
       padding: 6px var(--cb-space-2);
@@ -802,7 +802,8 @@ ${themeVariablesRule("#clipboard-manager-tooltip", themeName)}
       font-size: var(--cb-font-xs);
       box-shadow: var(--cb-shadow-md);
     }
-    .tooltip-bulk-actions__count { flex: 1; min-width: 0; color: var(--cb-text-muted); white-space: nowrap; }
+    .tooltip-bulk-actions__count { flex: 1 0 auto; color: var(--cb-text-muted); white-space: nowrap; }
+    .tooltip-bulk-actions__note { flex-basis: 100%; color: var(--cb-text-muted); }
     .tooltip-bulk-actions button { font-size: var(--cb-font-xs); min-height: 28px; padding: 4px; flex: none; display: grid; place-items: center; }
     .tooltip-bulk-actions button:disabled { cursor: not-allowed; opacity: 0.4; }
     .tooltip-bulk-actions .tooltip-bulk-actions__secondary {

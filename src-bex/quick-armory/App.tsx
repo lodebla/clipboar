@@ -59,12 +59,17 @@ interface WheelState {
   timer?: number;
 }
 
+export interface ArmoryFeedback {
+  message: string;
+  kind: "error" | "info";
+}
+
 export interface QuickArmoryAppProps {
   session: QuickArmorySession;
   selectedIndex: number;
   onSelectIndex(index: number): void;
   /** Resolves the selected summary only after explicit confirmation. */
-  onConfirm(entry: QuickArmoryEntry): Promise<string | void>;
+  onConfirm(entry: QuickArmoryEntry): Promise<ArmoryFeedback | void>;
   onClose(): void;
   size: ArmorySize;
   dateDisplay: HistoryDateDisplay;
@@ -91,7 +96,7 @@ export function QuickArmoryApp({
   getAppIcon,
   getFileAvailability,
 }: QuickArmoryAppProps) {
-  const [feedback, setFeedback] = useState<{ message: string; kind: "error" | "info" } | null>(null);
+  const [feedback, setFeedback] = useState<ArmoryFeedback | null>(null);
   const [activeLaneKey, setActiveLaneKey] = useState(PRIMARY_LANE_KEY);
   const [laneSelections, setLaneSelections] = useState<Record<string, string>>({});
   const [laneTransition, setLaneTransition] = useState<LaneTransition | null>(null);
@@ -131,7 +136,7 @@ export function QuickArmoryApp({
     return indexes;
   }, [session.entries]);
 
-  const showFeedback = useCallback((message: string, kind: "error" | "info" = "info") => {
+  const showFeedback = useCallback((message: string, kind: ArmoryFeedback["kind"] = "info") => {
     if (feedbackTimer.current !== undefined) window.clearTimeout(feedbackTimer.current);
     setFeedback({ message, kind });
     feedbackTimer.current = window.setTimeout(() => {
@@ -155,9 +160,7 @@ export function QuickArmoryApp({
     if (wheel.current.timer !== undefined) window.clearTimeout(wheel.current.timer);
   }, []);
 
-  // Lane change: the old row leaves and the new one arrives along the same
-  // vertical direction. Web Animations start from the rendered state, so the
-  // freshly mounted outgoing row needs no extra frame to begin moving.
+  // Keep the outgoing row and its loaded images mounted until the slide finishes.
   useLayoutEffect(() => {
     if (!laneTransition) return;
     const duration = motionDurationMs("slide");
@@ -254,8 +257,8 @@ export function QuickArmoryApp({
     confirmationInFlight.current = true;
     void (async () => {
       try {
-        const message = await onConfirm(activeEntry);
-        if (message) showFeedback(message, "error");
+        const result = await onConfirm(activeEntry);
+        if (result) showFeedback(result.message, result.kind);
       } catch {
         showFeedback("Impossibile incollare la clip. Riprova.", "error");
       } finally {
@@ -287,11 +290,20 @@ export function QuickArmoryApp({
   }, [activeLane, activeLaneIndex, rememberMovement, selectLaneIndex]);
 
   const handleWheel = useCallback((event: WheelEvent) => {
-    if (event.deltaX === 0 && event.deltaY === 0) return;
+    if (event.ctrlKey || (!event.deltaX && !event.deltaY)) return;
     event.preventDefault();
     const state = wheel.current;
-    state.x += event.deltaX;
-    state.y += event.deltaY;
+    const horizontal = event.shiftKey || lanes.length === 1;
+    const x = horizontal && !event.deltaX ? event.deltaY : event.deltaX;
+    const y = horizontal ? 0 : event.deltaY;
+    if (event.deltaMode !== 0) {
+      // Line and page deltas are discrete notches, not trackpad pixels.
+      if (Math.abs(x) >= Math.abs(y)) handleNavigate(x > 0 ? "advance" : "retreat");
+      else changeLane(activeLaneIndex + (y > 0 ? 1 : -1));
+      return;
+    }
+    state.x += x;
+    state.y += y;
     if (!state.locked) {
       if (Math.abs(state.x) >= WHEEL_THRESHOLD && Math.abs(state.x) >= Math.abs(state.y)) {
         state.locked = true;
@@ -308,7 +320,7 @@ export function QuickArmoryApp({
       state.locked = false;
       state.timer = undefined;
     }, WHEEL_IDLE_MS);
-  }, [activeLaneIndex, changeLane, handleNavigate]);
+  }, [activeLaneIndex, changeLane, handleNavigate, lanes.length]);
 
   const activeSelectedEntryId = activeEntry?.id;
   const hasLanes = lanes.length > 1;
@@ -350,6 +362,7 @@ export function QuickArmoryApp({
                 role="tab"
                 aria-selected={activeLaneIndex === index}
                 aria-label={`${lane.label}, ${lane.entries.length}`}
+                title={lane.label}
                 // ArrowUp/ArrowDown switch lanes; a focused tab would turn Enter into a lane click.
                 tabIndex={-1}
                 data-lane-key={lane.key}
@@ -364,6 +377,7 @@ export function QuickArmoryApp({
         <div className="quick-armory-stage" data-lane-active={activeLane.key}>
           {laneTransition && (
             <div
+              key={laneTransition.outgoing.key}
               ref={outgoingRow}
               className="quick-armory-stage__row quick-armory-stage__row--outgoing"
               aria-hidden="true"
@@ -386,6 +400,7 @@ export function QuickArmoryApp({
             </div>
           )}
           <div
+            key={activeLane.key}
             ref={activeRow}
             className="quick-armory-stage__row quick-armory-stage__row--active"
             data-lane-key={activeLane.key}
@@ -395,10 +410,7 @@ export function QuickArmoryApp({
                 Nessuna clip negli appunti.
               </p>
             ) : (
-              // One carousel per lane: a clip present in both lanes must not
-              // slide sideways while the lanes swap vertically.
               <QuickArmoryCarousel
-                key={activeLane.key}
                 entries={activeLane.entries}
                 selectedIndex={activeSelectedIndex}
                 size={size}

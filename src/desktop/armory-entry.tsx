@@ -1,7 +1,7 @@
 import { h, render } from "preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IconArrowRight, IconCheck, IconCopy, IconLoader2 } from "@tabler/icons-preact";
-import { QuickArmoryApp } from "../../src-bex/quick-armory/App";
+import { QuickArmoryApp, type ArmoryFeedback } from "../../src-bex/quick-armory/App";
 import { generateQuickArmoryCSS } from "../../src-bex/quick-armory/styles";
 import {
   getSessionDefaultIndex,
@@ -9,6 +9,7 @@ import {
   type QuickArmoryEntry,
   type QuickArmorySession,
 } from "../shared/quick-armory";
+import { prioritizeSuggestions } from "../shared/paste-suggestions";
 import type { SharedSettings } from "../shared/desktop-settings";
 import type { PasteResult } from "../shared/paste-contracts";
 import type { OverlayState, OverlayTargetSummary } from "../shared/desktop-overlay";
@@ -88,11 +89,12 @@ const DESKTOP_ARMORY_CSS = `
 `;
 
 /** Feedback for an Armory confirmation. */
-export function describeArmoryResult(result: PasteResult): string | null {
+export function describeArmoryResult(result: PasteResult): string {
   switch (result.status) {
     case "confirmed":
-    case "injected-unverified":
       return "Inserito";
+    case "injected-unverified":
+      return "Comando di incolla inviato";
     case "copied-only":
       if (result.diagnosticCode === PASTE_DIAGNOSTIC.fileUnavailable) {
         return "File non più disponibile";
@@ -123,8 +125,8 @@ export function DesktopArmoryShell({
   client: DesktopArmoryClient;
   getSettings(): Promise<ArmorySharedSettings>;
 }) {
-  const [session, setSession] = useState<QuickArmorySession | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [catalog, setCatalog] = useState<QuickArmorySession | null>(null);
+  const [selection, setSelection] = useState<{ id: string; index: number } | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [settings, setSettings] = useState<ArmorySharedSettings>(DEFAULT_ARMORY_SETTINGS);
   // The native backend sizes the window from `armorySize` when it shows the
@@ -139,8 +141,19 @@ export function DesktopArmoryShell({
   const [pasteWarmup, setPasteWarmup] = useState<OverlayState["pasteWarmup"]>(null);
   const [sync, setSync] = useState<SurfaceSyncStatus>("live");
   const [shellError, setShellError] = useState<string | null>(null);
-  const sessionRef = useRef<QuickArmorySession | null>(null);
-  const selectedRef = useRef(-1);
+  const session = useMemo(() => {
+    if (catalog?.mode !== "chronological" || !target?.suggestedIds) return catalog;
+    const entries = prioritizeSuggestions(catalog.entries, target.suggestedIds);
+    return entries === catalog.entries ? catalog : { ...catalog, entries, selectedId: entries[0].id };
+  }, [catalog, target?.suggestedIds]);
+  const selectedIndex = !session ? -1 : selection
+    ? resolveRefreshedSelection(session, selection.id, selection.index)
+    : getSessionDefaultIndex(session);
+  const selectedId = session?.entries[selectedIndex]?.id;
+  const currentSelection = useRef(selection);
+  useLayoutEffect(() => {
+    currentSelection.current = selectedId ? { id: selectedId, index: selectedIndex } : null;
+  }, [selectedId, selectedIndex]);
   const requestRef = useRef(0);
   const closeTimerRef = useRef<number | undefined>(undefined);
   const shellErrorTimerRef = useRef<number | undefined>(undefined);
@@ -182,28 +195,15 @@ export function DesktopArmoryShell({
       try {
         const next = await client.getSession();
         if (request !== requestRef.current) return;
-        const previous = sessionRef.current;
-        const index =
-          fresh || !previous
-            ? getSessionDefaultIndex(next)
-            : resolveRefreshedSelection(
-                next,
-                previous.entries[selectedRef.current]?.id,
-                selectedRef.current,
-              );
-        sessionRef.current = next;
-        selectedRef.current = index;
-        setSession(next);
-        setSelectedIndex(index);
+        setCatalog(next);
+        setSelection(fresh ? null : currentSelection.current);
         setUnavailable(false);
       } catch {
         if (request !== requestRef.current) return;
         // Never keep showing (or confirming) clips from a session that can
         // no longer be read, e.g. after the profile was locked.
-        sessionRef.current = null;
-        selectedRef.current = -1;
-        setSession(null);
-        setSelectedIndex(-1);
+        setCatalog(null);
+        setSelection(null);
         setUnavailable(true);
       }
     },
@@ -228,18 +228,22 @@ export function DesktopArmoryShell({
     });
     void loadSettings();
     // The route may mount after the first opening was announced.
+    let overlayEventSeen = false;
     void client.getOverlayState().then((state) => {
+      if (!active || overlayEventSeen) return;
       visibleRef.current = state.visible;
-      setTarget(state.target);
+      setTarget(state.visible ? state.target : null);
       setPasteWarmup(state.pasteWarmup);
-    }, () => showShellError("Impossibile leggere la destinazione: riapri Quick Armory."));
+    }, () => {
+      if (active && !overlayEventSeen) showShellError("Impossibile leggere la destinazione: riapri Quick Armory.");
+    });
     const unsubscribeLock = client.onLockChanged((locked) => {
       if (locked) {
         requestRef.current += 1;
-        sessionRef.current = null;
-        selectedRef.current = -1;
-        setSession(null);
-        setSelectedIndex(-1);
+        overlayEventSeen = true;
+        setTarget(null);
+        setCatalog(null);
+        setSelection(null);
         setUnavailable(true);
       } else {
         void load(visibleRef.current === false);
@@ -250,12 +254,14 @@ export function DesktopArmoryShell({
       void loadSettings();
     });
     const unsubscribeVisibility = client.onOverlayState(({ visible, target: next, pasteWarmup: nextWarmup }) => {
-      setTarget(next);
+      overlayEventSeen = true;
+      setTarget(visible ? next : null);
       setPasteWarmup(nextWarmup);
       if (visible === visibleRef.current) return;
       window.clearTimeout(closeTimerRef.current);
       visibleRef.current = visible;
       if (!visible) {
+        setSelection(null);
         // The next opening is a new session (default selection, fresh HUD);
         // it is prepared while hidden so the first key press is never lost.
         setOpenings((value) => value + 1);
@@ -277,9 +283,9 @@ export function DesktopArmoryShell({
   }, [client, load, loadSettings, showShellError]);
 
   const selectIndex = useCallback((index: number) => {
-    selectedRef.current = index;
-    setSelectedIndex(index);
-  }, []);
+    const entry = session?.entries[index];
+    setSelection(entry ? { id: entry.id, index } : null);
+  }, [session]);
 
   const close = useCallback(() => {
     void client.close().catch(() =>
@@ -298,19 +304,22 @@ export function DesktopArmoryShell({
   }, [close]);
 
   const confirm = useCallback(
-    async (entry: QuickArmoryEntry): Promise<string | void> => {
+    async (entry: QuickArmoryEntry): Promise<ArmoryFeedback> => {
       let result: PasteResult;
       try {
         result = await client.confirm(entry.id);
       } catch {
-        return "Impossibile incollare questa clip.";
+        return { kind: "error", message: "Impossibile incollare questa clip." };
       }
       const feedback = describeArmoryResult(result);
-      if (result.status === "copied-only") {
+      if (result.status === "copied-only" && result.copied) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = window.setTimeout(close, COPY_ONLY_CLOSE_DELAY_MS);
       }
-      return feedback ?? undefined;
+      return {
+        kind: result.injected || (result.status === "copied-only" && result.copied) ? "info" : "error",
+        message: feedback,
+      };
     },
     [client, close],
   );
@@ -321,11 +330,13 @@ export function DesktopArmoryShell({
     [themeName],
   );
   const targetState = target ? "connected" : pasteWarmup ?? "copy-only";
-  const targetLabel = target ? target.label
+  const suggested = session?.mode === "chronological" && selectedId &&
+    !session.entries[selectedIndex].isPinned && target?.suggestedIds?.includes(selectedId);
+  const targetLabel = target ? `${target.label}${suggested ? " · Suggerita" : ""}`
     : targetState === "starting" ? "Avvio incolla diretto…"
     : targetState === "ready-next-open" ? "Incolla diretto pronto"
     : "Solo copia: nessuna destinazione catturata";
-  const targetExplanation = target ? `Incolla in ${target.label}`
+  const targetExplanation = target ? `Incolla in ${target.label}${suggested ? " · Suggerita per questa finestra" : ""}`
     : targetState === "starting" ? "Incolla diretto in avvio: per ora Invio copia la clip negli appunti, poi incolla tu con Ctrl+V."
     : targetState === "ready-next-open" ? "Pronto dalla prossima apertura: questa volta Invio copia negli appunti."
     : "Nessuna destinazione catturata";

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseCryptoActionResponse,
   parseDesktopSettingsPatch,
+  parseDesktopSettingsResponse,
   parseEnableEncryptionRequest,
   parseHistoryQueryRequest,
   parseOverlayStateChangedEvent,
@@ -12,6 +13,7 @@ import {
   parseSharedSettingsPatch,
 } from "../../../src/desktop-bridge/validation";
 import { VALID_QUERY } from "./fixtures";
+import { DEFAULT_DESKTOP_SETTINGS } from "../../../src/shared/desktop-settings";
 
 /**
  * The validators the bridge runs on every request and reply. The native side
@@ -32,6 +34,26 @@ describe("overlay warmup state parser", () => {
       });
     },
   );
+
+  it("only accepts bounded, distinct suggestion IDs without raw target data", () => {
+    const target = { label: "editor", adapter: "window-keystroke", capturedAt: 1 };
+    const state = { surface: "quick-armory", visible: true, pasteWarmup: null };
+    const parse = (suggestedIds: unknown) =>
+      parseOverlayStateResponse({ ...state, target: { ...target, suggestedIds } });
+    expect(parse(["c", "a"])?.target?.suggestedIds).toEqual(["c", "a"]);
+    for (const invalid of ["a", [23], [" "], ["a", "a"], ["x".repeat(257)], [..."abcdefghi"]]) {
+      expect(parse(invalid)).toBeNull();
+    }
+    expect(parseOverlayStateResponse({ ...state, target: { ...target, windowId: 3 } })).toBeNull();
+  });
+
+  it("keeps learning off for existing profiles and rejects non-boolean consent", () => {
+    const { contextualRanking, ...legacy } = DEFAULT_DESKTOP_SETTINGS;
+    expect(parseDesktopSettingsResponse(legacy)?.contextualRanking).toBe(false);
+    expect(parseDesktopSettingsPatch({ contextualRanking: true })).toEqual({ contextualRanking: true });
+    expect(parseDesktopSettingsResponse({ ...legacy, contextualRanking: null })).toBeNull();
+    expect(parseDesktopSettingsPatch({ contextualRanking: "true" })).toBeNull();
+  });
 
   it("rejects missing, extra, and unsupported warmup fields", () => {
     const state = { surface: "tooltip", visible: true, target: null };

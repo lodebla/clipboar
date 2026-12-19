@@ -105,16 +105,17 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   const [crypto, setCrypto] = useState<CryptoStatusSnapshot | null>(null);
   const [sync, setSync] = useState<SurfaceSyncStatus>("offline");
   const [overlay, setOverlay] = useState<OverlayState | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerClosing, setDrawerClosing] = useState(false);
+  const [drawer, setDrawer] = useState<"closed" | "open" | "closing">("closed");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [feedbackLeaving, setFeedbackLeaving] = useState(false);
   const [pinSaved, setPinSaved] = useState(false);
   const [session, setSession] = useState(0);
   const [passphrase, setPassphrase] = useState("");
   const [unlockError, setUnlockError] = useState<string | null>(null);
-  const drawerOpenRef = useRef(drawerOpen);
-  drawerOpenRef.current = drawerOpen;
+  const drawerOpenerRef = useRef<HTMLButtonElement>(null);
+  const restoreDrawerFocus = useRef(false);
+  const drawerAvailable = crypto?.locked === false && shared !== null && surface !== null;
+  const drawerOpen = drawerAvailable && drawer === "open";
   const hideTimerRef = useRef<number | undefined>(undefined);
   const feedbackTimerRef = useRef<number | undefined>(undefined);
   const drawerTimerRef = useRef<number | undefined>(undefined);
@@ -126,6 +127,12 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   const pinSavedTimerRef = useRef<number | undefined>(undefined);
 
   const [loadFailed, setLoadFailed] = useState(false);
+  const dismissDrawer = useCallback(() => {
+    window.clearTimeout(drawerTimerRef.current);
+    restoreDrawerFocus.current = false;
+    setDrawer("closed");
+  }, []);
+
   const loadShared = useCallback(
     () =>
       desktop.getSharedSettings().then(
@@ -147,28 +154,50 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   useEffect(() => {
     void loadShared();
     void loadSurface();
-    void desktop.getCryptoStatus().then(setCrypto, () =>
-      setFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." }),
-    );
+    let lockEvent: boolean | undefined;
+    let cryptoRequest = 0;
+    const refreshCrypto = () => {
+      const request = ++cryptoRequest;
+      lockEvent = undefined;
+      void desktop.getCryptoStatus().then(
+        (status) => {
+          if (request === cryptoRequest) setCrypto(lockEvent === undefined ? status : { ...status, locked: lockEvent });
+        },
+        () => {
+          if (request === cryptoRequest) setFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." });
+        },
+      );
+    };
+    refreshCrypto();
     void desktop.getSyncStatus().then(setSync, () => setSync("error"));
+    let overlayEventSeen = false;
     void desktop.getOverlayState("tooltip").then((state) => {
+      if (overlayEventSeen) return;
       visibleRef.current = state.visible;
       setOverlay(state);
-    }, () => setFeedback({ tone: "error", message: "Impossibile leggere la finestra: riprova." }));
+    }, () => {
+      if (!overlayEventSeen) setFeedback({ tone: "error", message: "Impossibile leggere la finestra: riprova." });
+    });
     const unsubscribers = [
       desktop.onSettingsInvalidated((event) => {
         void (event.namespace === "shared" ? loadShared() : loadSurface());
       }),
       desktop.onLockStateChanged((event) => {
+        lockEvent = event.locked;
         setCrypto((current) =>
           current ? { ...current, locked: event.locked } : current,
         );
         // Shared settings are repository-owned and unreadable while locked.
-        if (!event.locked) void loadShared();
+        if (event.locked) {
+          overlayEventSeen = true;
+          setOverlay(null);
+          dismissDrawer();
+        } else void loadShared();
       }),
       desktop.onSyncStatusChanged((event) => setSync(event.status)),
       desktop.onOverlayStateChanged(({ state }) => {
         if (state.surface !== "tooltip") return;
+        overlayEventSeen = true;
         // A timed copy-only hide belongs to the session that scheduled it.
         if (state.visible !== visibleRef.current) {
           window.clearTimeout(hideTimerRef.current);
@@ -186,21 +215,19 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
           setFeedbackLeaving(false);
           window.clearTimeout(pinSavedTimerRef.current);
           setPinSaved(false);
-          window.clearTimeout(drawerTimerRef.current);
-          setDrawerOpen(false);
-          setDrawerClosing(false);
+          dismissDrawer();
         }
         if (state.visible && !visibleRef.current) {
           // The profile may have been locked while the overlay was hidden.
-          void desktop.getCryptoStatus().then(setCrypto, () =>
-            setFeedback({ tone: "error", message: "Impossibile leggere lo stato del profilo: riprova." }),
-          );
+          refreshCrypto();
         }
         visibleRef.current = state.visible;
         setOverlay(state);
       }),
     ];
     return () => {
+      overlayEventSeen = true;
+      cryptoRequest++;
       for (const unsubscribe of unsubscribers) unsubscribe();
       window.clearTimeout(hideTimerRef.current);
       window.clearTimeout(feedbackTimerRef.current);
@@ -208,7 +235,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
       window.clearTimeout(feedbackExitTimerRef.current);
       window.clearTimeout(pinSavedTimerRef.current);
     };
-  }, [desktop, loadShared, loadSurface]);
+  }, [desktop, dismissDrawer, loadShared, loadSurface]);
 
   const showFeedback = useCallback((next: Feedback | null, duration?: number) => {
     window.clearTimeout(feedbackTimerRef.current);
@@ -241,38 +268,45 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   }, [desktop, showFeedback]);
 
   const closeDrawer = useCallback(() => {
-    setDrawerOpen(false);
+    restoreDrawerFocus.current = true;
     window.clearTimeout(drawerTimerRef.current);
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-      setDrawerClosing(false);
+      setDrawer("closed");
       return;
     }
-    setDrawerClosing(true);
-    drawerTimerRef.current = window.setTimeout(() => setDrawerClosing(false), motionDurationMs("base"));
+    setDrawer("closing");
+    drawerTimerRef.current = window.setTimeout(() => setDrawer("closed"), motionDurationMs("base"));
   }, []);
+
+  useLayoutEffect(() => {
+    if (!drawerOpen && restoreDrawerFocus.current) {
+      restoreDrawerFocus.current = false;
+      if (drawerAvailable) drawerOpenerRef.current?.focus({ preventScroll: true });
+    }
+  }, [drawerAvailable, drawerOpen]);
 
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
-      if (drawerOpenRef.current) closeDrawer();
+      if (drawerOpen) closeDrawer();
       else hide();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hide, closeDrawer]);
+  }, [hide, closeDrawer, drawerOpen]);
 
   const showResult = useCallback(
     (result: PasteResult) => {
       const next = describePasteResult(result);
       showFeedback(
         next ?? (visibleRef.current && surface?.tooltipPinned
-          ? { tone: "success", message: "Inserito" }
+          ? { tone: "success", message: result.status === "confirmed" ? "Inserito" : "Comando di incolla inviato" }
           : null),
         next?.tone === "error" ? ERROR_DELAY_MS : next ? undefined : SUCCESS_DELAY_MS,
       );
       window.clearTimeout(hideTimerRef.current);
-      if (result.status === "copied-only") {
+      if (result.status === "copied-only" && result.copied) {
         hideTimerRef.current = window.setTimeout(hide, COPY_ONLY_HIDE_DELAY_MS);
       }
     },
@@ -439,7 +473,8 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   return (
     <div id="clipboard-manager-tooltip" class="desktop-tooltip" data-theme={themeName}>
       <style>{css}</style>
-      <header class="clipboard-tooltip-header desktop-tooltip-header" data-tauri-drag-region="deep">
+      <header class="clipboard-tooltip-header desktop-tooltip-header" data-tauri-drag-region="deep"
+        inert={drawerOpen} aria-hidden={drawerOpen || undefined}>
         <div class="desktop-tooltip-title">
           <span id="clipboard-manager-tooltip-title">Cronologia appunti</span>
           <span
@@ -502,14 +537,15 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
             type="button"
             class="desktop-icon-button"
             aria-label="Impostazioni rapide"
+            title="Impostazioni rapide"
+            ref={drawerOpenerRef}
+            aria-haspopup="dialog"
             aria-expanded={drawerOpen}
+            disabled={!drawerAvailable}
             onClick={() => {
-              if (drawerOpen) closeDrawer();
-              else {
-                window.clearTimeout(drawerTimerRef.current);
-                setDrawerClosing(false);
-                setDrawerOpen(true);
-              }
+              if (!drawerAvailable) return;
+              window.clearTimeout(drawerTimerRef.current);
+              setDrawer("open");
             }}
           >
             <IconSettings aria-hidden="true" size={16} stroke={1.75} />
@@ -518,6 +554,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
             type="button"
             class="desktop-icon-button close-btn"
             aria-label="Chiudi"
+            title="Chiudi (Esc)"
             onClick={hide}
           >
             <IconX aria-hidden="true" size={16} stroke={1.75} />
@@ -553,7 +590,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
         </div>
       )}
       <div class="clipboard-tooltip-body">
-        <div class="clipboard-tooltip-content">
+        <div class="clipboard-tooltip-content" inert={drawerOpen} aria-hidden={drawerOpen || undefined}>
           {locked ? (
             <form class="desktop-unlock" onSubmit={unlock} aria-label="Sblocca profilo">
               <p>Il profilo cifrato è bloccato. Inserisci la passphrase per vedere la cronologia.</p>
@@ -574,11 +611,13 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
               }}>Ho dimenticato la passphrase</button>
               {unlockError && <p role="alert">{unlockError}</p>}
             </form>
-          ) : shared && surface ? (
+          ) : crypto && shared && surface ? (
             <HistoryPanel
               key={session}
               client={client}
               actions={historyActions}
+              suggestedIds={overlay?.visible && surface.contextualRanking && surface.autoPasteEnabled && !surface.watcherPaused
+                ? target?.suggestedIds : undefined}
               density={shared.tooltipDensity}
               multiPasteSeparator={shared.multiPasteSeparator}
               dateDisplay={dateDisplay}
@@ -599,9 +638,9 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
             <div class="loading">Caricamento…</div>
           )}
         </div>
-        {(drawerOpen || drawerClosing) && shared && surface && (
+        {drawerAvailable && drawer !== "closed" && shared && surface && (
           <QuickSettingsDrawer
-            closing={drawerClosing}
+            closing={drawer === "closing"}
             shared={shared}
             surface={surface}
             onUpdateShared={updateShared}

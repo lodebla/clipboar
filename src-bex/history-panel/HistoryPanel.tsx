@@ -54,6 +54,8 @@ import {
 } from "../tooltip/loadItems";
 import { TooltipPayloadCache } from "../tooltip/payloadCache";
 import { HistoryThumbnailClient } from "../../src/shared/history-thumbnail-client";
+import { HISTORY_QUERY_DEFAULT_LIMIT } from "../../src/shared/history-query";
+import { prioritizeSuggestions } from "../../src/shared/paste-suggestions";
 import { useTooltipHistoryQuery } from "../tooltip/hooks/useTooltipHistoryQuery";
 import {
   createHistoryTabs,
@@ -114,6 +116,7 @@ export interface HistoryPanelProps {
   density: HistoryViewDensity;
   onDensityChange: (density: HistoryViewDensity) => void;
   multiPasteSeparator?: MultiPasteSeparator;
+  suggestedIds?: readonly string[];
   /** Extra controls placed next to the density toggle in the toolbar. */
   headerSlot?: ComponentChildren;
   categoryRules?: readonly CategoryRule[];
@@ -205,11 +208,25 @@ function HistoryPanel(props: HistoryPanelProps) {
     filters: activeFilters,
     requester: historyRequester,
   });
-  const filteredItems = useMemo<TooltipItem[]>(
-    () =>
-      historyQuery.items.map((item) => ({ ...item, content: item.preview })),
-    [historyQuery.items],
-  );
+  const activeFilterCount = [
+    activeDateFilter !== DEFAULT_HISTORY_FILTERS.date,
+    activePinFilter !== DEFAULT_HISTORY_FILTERS.pin,
+    activeSourceFilter !== DEFAULT_HISTORY_FILTERS.source,
+    activeTab === "code" && Boolean(activeLanguage),
+    Boolean(activeApp),
+    activeTab === "file" && Boolean(activeFormat),
+  ].filter(Boolean).length;
+  const suggestions = activeTab === "all" && !searchQuery && !activeFilterCount
+    ? props.suggestedIds
+    : undefined;
+  const filteredItems = useMemo<TooltipItem[]>(() => {
+    const ranked = prioritizeSuggestions(historyQuery.items, suggestions, HISTORY_QUERY_DEFAULT_LIMIT);
+    return ranked.map((item, index) => ({
+      ...item,
+      content: item.preview,
+      suggested: index < HISTORY_QUERY_DEFAULT_LIMIT && !item.isPinned && suggestions?.includes(item.id),
+    }));
+  }, [historyQuery.items, suggestions]);
   const tabCounts = historyQuery.facets.tabCounts;
   const tabs = useMemo(
     () => createHistoryTabs(props.categoryRules || [], { colorCategory: props.colorCategory, counts: tabCounts }),
@@ -704,13 +721,15 @@ function HistoryPanel(props: HistoryPanelProps) {
     onPaste: handleBulkPaste,
   });
 
-  // Auto-exit select mode when the active tab changes (not when entering it).
-  const selectModeTabRef = useRef(activeTab);
+  // Never leave hidden clips selected for a destructive action after a query change.
+  const selectionScope = useRef({ activeTab, searchQuery, activeFilters });
   useEffect(() => {
-    if (selectModeTabRef.current === activeTab) return;
-    selectModeTabRef.current = activeTab;
+    const previous = selectionScope.current;
+    if (previous.activeTab === activeTab && previous.searchQuery === searchQuery &&
+        previous.activeFilters === activeFilters) return;
+    selectionScope.current = { activeTab, searchQuery, activeFilters };
     if (isSelectMode) toggleSelectMode();
-  }, [activeTab, isSelectMode, toggleSelectMode]);
+  }, [activeTab, activeFilters, searchQuery, isSelectMode, toggleSelectMode]);
 
   useEffect(() => {
     if (activeTab !== "code" && activeLanguage) setActiveLanguage("");
@@ -763,15 +782,16 @@ function HistoryPanel(props: HistoryPanelProps) {
     if (!focused) setKeyboardPreviewActive(false);
   }, []);
 
+  const selectRow = (item: TooltipItem) => toggleItem(item.id);
   const { selectedIndex, setSelectedIndex } = useKeyboardNav({
     items: filteredItems,
     gridColumns: props.density === "cards" ? gridColumns : undefined,
-    onPaste: handlePaste,
+    onPaste: isSelectMode ? selectRow : handlePaste,
     onCopy: handleCopy,
     onTogglePin: handleTogglePin,
     onDelete: handleDelete,
     onOpenLink: handleOpenLink,
-    onPreview: openLargePreview,
+    onPreview: isSelectMode ? selectRow : openLargePreview,
     isPreviewOpen: Boolean(largePreview),
     activeTab,
     tabOrder,
@@ -948,14 +968,6 @@ function HistoryPanel(props: HistoryPanelProps) {
     setPointerPreviewIndex(null);
     setKeyboardPreviewActive(false);
   }, []);
-  const activeFilterCount = [
-    activeDateFilter !== DEFAULT_HISTORY_FILTERS.date,
-    activePinFilter !== DEFAULT_HISTORY_FILTERS.pin,
-    activeSourceFilter !== DEFAULT_HISTORY_FILTERS.source,
-    activeTab === "code" && Boolean(activeLanguage),
-    Boolean(activeApp),
-    activeTab === "file" && Boolean(activeFormat),
-  ].filter(Boolean).length;
   const clearFilters = useCallback(() => {
     setActiveDateFilter(DEFAULT_HISTORY_FILTERS.date);
     setActivePinFilter(DEFAULT_HISTORY_FILTERS.pin);
@@ -1423,7 +1435,9 @@ function HistoryPanel(props: HistoryPanelProps) {
         <BulkActions
           selectedCount={selectedIds.size}
           onPasteAll={pasteSelected}
-          hasImages={filteredItems.some(item => item.type === "image" && selectedIds.has(item.id))}
+          transferableCount={filteredItems.reduce((count, item) =>
+            count + Number(item.type !== "image" && selectedIds.has(item.id)), 0)}
+          canSelectAll={selectedIds.size < filteredItems.length}
           onCopyAll={copySelected}
           onDeleteAll={deleteSelected}
           onSelectAll={selectAll}

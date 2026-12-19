@@ -474,7 +474,7 @@ describe("tooltip ItemList windowing", () => {
     expect(container.querySelector(".link-visual--thumb")).not.toBeNull();
   });
 
-  it("forwards Quick Armory assignment with the clicked control from detailed controls and compact overflow", async () => {
+  it("keeps a visible focus destination after assigning from detailed controls or compact overflow", async () => {
     const onAssignQuickSlot = vi.fn();
 
     renderItemList({
@@ -498,8 +498,12 @@ describe("tooltip ItemList windowing", () => {
       '.item-overflow [aria-label="Assegna a Quick Armory"]',
     );
     expect(compactAction).not.toBeNull();
+    const summary = container.querySelector<HTMLElement>(".item-overflow summary")!;
+    await act(async () => summary.click());
     await act(async () => compactAction?.click());
-    expect(onAssignQuickSlot).toHaveBeenLastCalledWith("item-0", compactAction);
+    expect(container.querySelector(".item-overflow[open]")).toBeNull();
+    expect(document.activeElement).toBe(summary);
+    expect(onAssignQuickSlot).toHaveBeenLastCalledWith("item-0", summary);
   });
 
   it("exposes the list as a named listbox whose highlighted row is the selected option", async () => {

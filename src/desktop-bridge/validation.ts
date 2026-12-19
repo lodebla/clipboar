@@ -852,6 +852,7 @@ const DESKTOP_SETTING_FIELDS = [
   "ignoredApps",
   "shortcuts",
 ] as const;
+const OPTIONAL_DESKTOP_SETTING_FIELDS = ["contextualRanking"] as const;
 
 const DESKTOP_SHORTCUT_FIELDS = ["toggleTooltip", "toggleArmory", "pauseWatcher", ...QUICK_PASTE_SHORTCUT_ACTIONS] as const;
 
@@ -860,6 +861,7 @@ function parseDesktopSettingValue(field: string, value: unknown): unknown | null
     case "launchAtLogin":
     case "watcherPaused":
     case "autoPasteEnabled":
+    case "contextualRanking":
     case "armoryRetainConfirmedItemInClipboard":
     case "tooltipPinned":
       return isBoolean(value) ? value : null;
@@ -908,9 +910,6 @@ export function parseDesktopSettingsPatch(
   const patch: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(payload)) {
     if (value === undefined) return null;
-    if (!(DESKTOP_SETTING_FIELDS as readonly string[]).includes(field)) {
-      return null;
-    }
     const normalized = parseDesktopSettingValue(field, value);
     if (normalized === null) return null;
     patch[field] = normalized;
@@ -921,16 +920,12 @@ export function parseDesktopSettingsPatch(
 export function parseDesktopSettingsResponse(
   payload: unknown,
 ): DesktopSurfaceSettings | null {
-  if (!isRecord(payload) || !hasExactKeys(payload, DESKTOP_SETTING_FIELDS)) {
+  if (!isRecord(payload) || !hasExactKeys(payload, DESKTOP_SETTING_FIELDS, OPTIONAL_DESKTOP_SETTING_FIELDS)) {
     return null;
   }
-  const settings: Record<string, unknown> = {};
-  for (const field of DESKTOP_SETTING_FIELDS) {
-    const normalized = parseDesktopSettingValue(field, payload[field]);
-    if (normalized === null) return null;
-    settings[field] = normalized;
-  }
-  return settings as unknown as DesktopSurfaceSettings;
+  const settings = parseDesktopSettingsPatch(payload);
+  if (!settings) return null;
+  return { contextualRanking: false, ...settings } as DesktopSurfaceSettings;
 }
 
 function isHistoryMutation(value: unknown): value is HistoryMutation {

@@ -475,6 +475,74 @@ describe("HistoryPanel query errors", () => {
 });
 
 describe("HistoryPanel large preview", () => {
+  it("uses Space and Enter to toggle the focused row during multi-select", async () => {
+    historyFixture.items = [item("a"), item("b")];
+    renderPanel();
+    await settle();
+    await click('[aria-label="Selezione multipla"]');
+    const list = container.querySelector<HTMLElement>(".tooltip-item-viewport")!;
+    await act(async () => { list.focus(); });
+    const key = (key: string) => act(async () => {
+      list.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    await key("ArrowDown");
+    await key(" ");
+    const checkbox = container.querySelector<HTMLInputElement>('[data-item-id="b"] input')!;
+    expect(checkbox.checked).toBe(true);
+    expect(container.querySelector(".clip-preview")).toBeNull();
+    await key("Enter");
+    expect(checkbox.checked).toBe(false);
+    expect(defaultActions.paste).not.toHaveBeenCalled();
+  });
+
+  it("does not offer bulk paste or copy for images and counts only transferable clips", async () => {
+    historyFixture.items = [item("photo", { type: "image" }), item("text")];
+    renderPanel();
+    await settle();
+    await click('[aria-label="Selezione multipla"]');
+    await click('[data-item-id="photo"]');
+    const paste = container.querySelector<HTMLButtonElement>(".tooltip-bulk-actions__primary")!;
+    const copy = container.querySelector<HTMLButtonElement>('[aria-label="Copia tutto"]')!;
+    expect(paste.disabled).toBe(true);
+    expect(copy.disabled).toBe(true);
+    await click('[data-item-id="text"]');
+    expect(paste.disabled).toBe(false);
+    expect(copy.disabled).toBe(false);
+    expect(paste.textContent).toBe("Incolla 1 elemento");
+    await click(".tooltip-bulk-actions__primary");
+    expect(defaultActions.pasteMany).toHaveBeenCalledWith([expect.objectContaining({ id: "text" })], undefined);
+  });
+
+  it("closes row actions with Escape before dismissing the overlay", async () => {
+    historyFixture.items = [item("clip-1")];
+    renderPanel();
+    await settle();
+    const summary = container.querySelector<HTMLElement>(".item-overflow summary")!;
+    await click(".item-overflow summary");
+    expect(container.querySelector("details[open]")).not.toBeNull();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    summary.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(container.querySelector("details[open]")).toBeNull();
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it("ranks only unfiltered results and keeps the original query order when searching", async () => {
+    historyFixture.items = [item("recent"), item("usual")];
+    const suggestedIds = ["usual"];
+    renderPanel({ suggestedIds });
+    await settle();
+    expect(container.querySelector<HTMLElement>("[data-item-id]")?.dataset.itemId).toBe("usual");
+    expect(container.querySelector('[title*="Suggerita per questa finestra"]')).not.toBeNull();
+    const search = container.querySelector<HTMLInputElement>('[aria-label="Cerca nella cronologia degli appunti"]')!;
+    await act(async () => {
+      search.value = "preview";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector<HTMLElement>("[data-item-id]")?.dataset.itemId).toBe("recent");
+    expect(container.querySelector('[title*="Suggerita per questa finestra"]')).toBeNull();
+  });
+
   it("opens with Space, closes with Space or Escape and restores list focus", async () => {
     historyFixture.items = [item("clip-1")];
     renderPanel(); await settle();

@@ -1065,6 +1065,18 @@ export default function DesktopSettingsPage() {
               />
               <Toggle
                 className="settings-toggle"
+                checked={surface.contextualRanking}
+                label="Suggerisci clip per finestra"
+                onChange={(value) => changeSurface({ contextualRanking: value })}
+              />
+              <p class="settings-help">
+                In Cronologia e nei Recenti di Quick Armory, mostra prima le clip che incolli
+                spesso nell’app di destinazione. Tiene conto della finestra e dell’ultima clip
+                incollata, senza leggerne il contenuto. Le abitudini restano in memoria finché
+                non blocchi il profilo, chiudi Clipboar o disattivi i suggerimenti.
+              </p>
+              <Toggle
+                className="settings-toggle"
                 checked={surface.watcherPaused}
                 label="Metti in pausa la cattura degli appunti"
                 onChange={(value) => changeSurface({ watcherPaused: value })}

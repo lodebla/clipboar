@@ -86,6 +86,35 @@ test("confirms into the captured target and keeps the clip when retention is on"
   expect(await app.control.reactivations()).toEqual([...before, "0xE2E"]);
 });
 
+test("suggests a repeated paste in both overlays and clears learning when switched off", async () => {
+  const { app, tooltip } = await seeded(["usual text", "latest text"]);
+  await tooltip.execute(() => window.clipboardDesktop.updateDesktopSettings({
+    contextualRanking: true, armoryRetainConfirmedItemInClipboard: false,
+  }));
+  for (let count = 1; count <= 2; count++) {
+    const armory = await openArmory(app);
+    await expect.poll(() => centredCard(armory)).toContain("latest text");
+    await armory.press("ArrowRight");
+    await expect.poll(() => centredCard(armory)).toContain("usual text");
+    await armory.press("Enter");
+    await expect.poll(() => app.control.injections()).toHaveLength(count);
+    await expect.poll(() => isOverlayVisible(app, "armory")).toBe(false);
+  }
+  const ranked = await openArmory(app);
+  await expect.poll(() => centredCard(ranked)).toContain("usual text");
+  await ranked.press("Escape");
+  await expect.poll(() => isOverlayVisible(app, "armory")).toBe(false);
+  const history = await openTooltip(app);
+  await expect.poll(() => history.execute(() => document.querySelector(".clipboard-item")?.textContent)).toContain("usual text");
+  await history.execute(() => window.clipboardDesktop.updateDesktopSettings({ contextualRanking: false }));
+  await expect.poll(() => history.execute(() => document.querySelector(".clipboard-item")?.textContent)).toContain("latest text");
+  await history.press("Escape");
+  await expect.poll(() => isOverlayVisible(app, "tooltip")).toBe(false);
+  await history.execute(() => window.clipboardDesktop.updateDesktopSettings({ contextualRanking: true }));
+  const cold = await openArmory(app);
+  await expect.poll(() => centredCard(cold)).toContain("latest text");
+});
+
 test("restores the previous clipboard after confirmation when retention is off", async () => {
   const { app } = await seeded(["transient clip"]);
   const tooltip = await openTooltip(app);

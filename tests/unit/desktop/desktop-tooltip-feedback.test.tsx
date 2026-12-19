@@ -3,7 +3,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { DesktopTooltipShell } from "../../../src/desktop/DesktopTooltipShell";
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSurfaceSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
-import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
+import type { ClipboardDesktopApi, CryptoStatusSnapshot } from "../../../src/types/desktop-bridge";
 import type { OverlayState } from "../../../src/shared/desktop-overlay";
 
 
@@ -11,6 +11,12 @@ import type { OverlayState } from "../../../src/shared/desktop-overlay";
 const container = document.createElement("div");
 document.body.appendChild(container);
 const flush = async () => act(async () => { await Promise.resolve(); });
+
+async function drawerOpener() {
+  const button = container.querySelector<HTMLButtonElement>("button[aria-label='Impostazioni rapide']")!;
+  await vi.waitFor(() => expect(button.disabled).toBe(false));
+  return button;
+}
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -21,6 +27,7 @@ function deferred<T>() {
 
 function desktop() {
   const overlayListeners = new Set<(event: { state: OverlayState }) => void>();
+  const lockListeners = new Set<(event: { locked: boolean }) => void>();
   const api = {
     getSharedSettings: vi.fn<ClipboardDesktopApi["getSharedSettings"]>(async () => ({
       historyLimit: 100, retentionDays: 30, tooltipDensity: "compact",
@@ -77,11 +84,17 @@ function desktop() {
 
     updateDesktopSettings: vi.fn(async (_patch: Partial<DesktopSurfaceSettings>): Promise<DesktopSurfaceSettings> => { throw new Error("offline"); }),
     updateSharedSettings: vi.fn(async (_patch: Partial<SharedSettings>): Promise<SharedSettings> => { throw new Error("offline"); }),
-    getCryptoStatus: vi.fn(async () => ({ mode: "none", locked: false })),
+    getCryptoStatus: vi.fn<ClipboardDesktopApi["getCryptoStatus"]>(async () => ({ mode: "encrypted", locked: false, keyVersion: 1 })),
     getSyncStatus: vi.fn(async () => "offline"),
     getOverlayState: vi.fn(async (): Promise<OverlayState> => ({ surface: "tooltip", visible: true, target: null, pasteWarmup: null })),
     onSettingsInvalidated: (_listener: () => void) => () => {},
-    onLockStateChanged: () => () => {},
+    onLockStateChanged: (listener: (event: { locked: boolean }) => void) => {
+      lockListeners.add(listener);
+      return () => lockListeners.delete(listener);
+    },
+    setLocked(locked: boolean) {
+      for (const listener of lockListeners) listener({ locked });
+    },
     onSyncStatusChanged: () => () => {},
     onOverlayStateChanged: (listener: (event: { state: OverlayState }) => void) => {
       overlayListeners.add(listener);
@@ -110,6 +123,26 @@ describe("desktop tooltip feedback", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(api.hideTooltip).toHaveBeenCalledTimes(1);
   });
+  it("uses the current window's suggestions despite a late initial read, then forgets them on lock", async () => {
+    const api = desktop();
+    const initial = Promise.withResolvers<OverlayState>();
+    api.getOverlayState.mockReturnValue(initial.promise);
+    api.getDesktopSettings.mockResolvedValue({ ...DEFAULT_DESKTOP_SETTINGS, contextualRanking: true });
+    await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
+    const first = () => container.querySelector<HTMLElement>(".clipboard-item")?.dataset.itemId;
+    await vi.waitFor(() => expect(first()).toBe("clip-1"));
+    await act(async () => api.setOverlayState({
+      surface: "tooltip", visible: true, pasteWarmup: null,
+      target: { label: "editor", adapter: "window-keystroke", capturedAt: 1, suggestedIds: ["clip-2"] },
+    }));
+    await act(async () => initial.resolve({ surface: "tooltip", visible: false, target: null, pasteWarmup: null }));
+    expect(first()).toBe("clip-2");
+    await act(async () => api.setLocked(true));
+    expect(first()).toBeUndefined();
+    await act(async () => api.setLocked(false));
+    await vi.waitFor(() => expect(first()).toBe("clip-1"));
+  });
+
   it("announces the captured target, copy-only mode and live helper warm-up", async () => {
     const api = desktop();
     render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container);
@@ -175,11 +208,73 @@ describe("desktop tooltip feedback", () => {
     expect(container.querySelector("[data-testid='tooltip-feedback']")).toBeNull();
   });
 
+  it("keeps keyboard focus in quick settings and returns it on Escape or close", async () => {
+    const api = desktop();
+    await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
+
+    const opener = await drawerOpener();
+    const press = async (target: Element, key: string, shiftKey = false) => {
+      await act(async () => {
+        target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+      });
+    };
+    opener.focus();
+    await act(async () => opener.click());
+    const close = container.querySelector<HTMLButtonElement>("button[aria-label='Chiudi impostazioni rapide']")!;
+    const fullSettings = container.querySelector<HTMLButtonElement>(".desktop-drawer__link")!;
+    expect(document.activeElement).toBe(close);
+    expect(container.querySelector(".clipboard-tooltip-content")?.hasAttribute("inert")).toBe(true);
+    await press(close, "Tab", true);
+    expect(document.activeElement).toBe(fullSettings);
+    await press(fullSettings, "Tab");
+    expect(document.activeElement).toBe(close);
+    await press(close, "Escape");
+    expect(document.activeElement).toBe(opener);
+    expect(api.hideTooltip).not.toHaveBeenCalled();
+
+    await act(async () => opener.click());
+    expect(document.activeElement).toBe(close);
+    await act(async () => close.click());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("dismisses quick settings on lock and keeps it closed after unlocking", async () => {
+    const api = desktop();
+    await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
+
+    const opener = await drawerOpener();
+    await act(async () => opener.click());
+    expect(container.querySelector(".desktop-drawer")).not.toBeNull();
+    await act(async () => api.setLocked(true));
+    expect(container.querySelector(".desktop-drawer")).toBeNull();
+    expect(opener.disabled).toBe(true);
+    expect(container.querySelector(".desktop-unlock")).not.toBeNull();
+
+    await act(async () => api.setLocked(false));
+    expect(opener.disabled).toBe(false);
+    expect(container.querySelector(".desktop-drawer")).toBeNull();
+  });
+
+  it("does not reveal history if an old unlocked read arrives after a locked reopening", async () => {
+    const api = desktop();
+    const initial = deferred<CryptoStatusSnapshot>();
+    api.getCryptoStatus.mockReturnValueOnce(initial.promise)
+      .mockResolvedValue({ mode: "encrypted", keyVersion: 1, locked: true });
+    await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
+    const state = { surface: "tooltip" as const, target: null, pasteWarmup: null };
+    await act(async () => api.setOverlayState({ ...state, visible: false }));
+    await act(async () => api.setOverlayState({ ...state, visible: true }));
+    await act(async () => initial.resolve({ mode: "encrypted", keyVersion: 1, locked: false }));
+    expect(container.querySelector(".desktop-unlock")).not.toBeNull();
+    expect(container.querySelector(".clipboard-item")).toBeNull();
+  });
+
   it("reports a failed drawer save and restores the control", async () => {
     const api = desktop();
     render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container);
     await flush();
-    await act(async () => { container.querySelector<HTMLButtonElement>("[aria-label='Impostazioni rapide']")!.click(); });
+    const opener = await drawerOpener();
+    await act(async () => opener.click());
     await flush();
     const checkbox = container.querySelector<HTMLInputElement>(".desktop-drawer input[type='checkbox']")!;
     await act(async () => { checkbox.click(); });
@@ -193,7 +288,8 @@ describe("desktop tooltip feedback", () => {
     api.updateDesktopSettings.mockImplementation(async (patch) => ({ ...DEFAULT_DESKTOP_SETTINGS, ...patch }));
     render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container);
     await flush();
-    await act(async () => { container.querySelector<HTMLButtonElement>("[aria-label='Impostazioni rapide']")!.click(); });
+    const opener = await drawerOpener();
+    await act(async () => opener.click());
     await flush();
     const checkbox = container.querySelector<HTMLInputElement>(".desktop-drawer input[type='checkbox']")!;
     await act(async () => { checkbox.click(); });
@@ -235,11 +331,8 @@ describe("desktop tooltip feedback", () => {
     };
     render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container);
     await flush();
-    await act(async () => {
-      container.querySelector<HTMLButtonElement>(
-        "[aria-label='Impostazioni rapide']",
-      )!.click();
-    });
+    const opener = await drawerOpener();
+    await act(async () => opener.click());
     await flush();
 
     const dateFormatRadios = Array.from(

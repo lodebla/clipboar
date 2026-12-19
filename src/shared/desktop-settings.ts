@@ -73,6 +73,7 @@ export interface DesktopSurfaceSettings {
   launchAtLogin: boolean;
   watcherPaused: boolean;
   autoPasteEnabled: boolean;
+  contextualRanking: boolean;
   pasteDelayMs: number;
   armoryRetainConfirmedItemInClipboard: boolean;
   tooltipPlacement: TooltipPlacement;
@@ -113,6 +114,7 @@ export const DEFAULT_DESKTOP_SETTINGS: Readonly<DesktopSurfaceSettings> = {
   launchAtLogin: true,
   watcherPaused: false,
   autoPasteEnabled: true,
+  contextualRanking: false,
   pasteDelayMs: 100,
   armoryRetainConfirmedItemInClipboard: true,
   tooltipPlacement: "active-monitor-center",
@@ -169,6 +171,7 @@ export function normalizeDesktopSettings(
     stored.autoPasteEnabled,
     merged.autoPasteEnabled,
   );
+  merged.contextualRanking = parseBoolean(stored.contextualRanking, merged.contextualRanking);
   merged.armoryRetainConfirmedItemInClipboard = parseBoolean(
     stored.armoryRetainConfirmedItemInClipboard,
     merged.armoryRetainConfirmedItemInClipboard,

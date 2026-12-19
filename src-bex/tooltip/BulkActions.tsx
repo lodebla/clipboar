@@ -4,7 +4,8 @@ import { IconCopy, IconTrash, IconCheck, IconX } from "@tabler/icons-preact";
 interface BulkActionsProps {
   selectedCount: number;
   onPasteAll: () => void;
-  hasImages?: boolean;
+  transferableCount: number;
+  canSelectAll: boolean;
   onCopyAll: () => void;
   onDeleteAll: () => void;
   onSelectAll: () => void;
@@ -14,17 +15,18 @@ interface BulkActionsProps {
 export function BulkActions(props: BulkActionsProps) {
   return (
     <div class="tooltip-bulk-actions">
-      <span class="tooltip-bulk-actions__count">{props.selectedCount} selezionati</span>
-      <button type="button" onClick={props.onPasteAll} disabled={props.selectedCount === 0} class="tooltip-bulk-actions__primary">
-        Incolla {props.selectedCount} elementi
+      <span class="tooltip-bulk-actions__count" role="status">
+        {props.selectedCount} {props.selectedCount === 1 ? "selezionato" : "selezionati"}
+      </span>
+      <button type="button" onClick={props.onPasteAll} disabled={!props.transferableCount} class="tooltip-bulk-actions__primary">
+        {props.transferableCount ? `Incolla ${props.transferableCount} ${props.transferableCount === 1 ? "elemento" : "elementi"}` : "Incolla"}
       </button>
-      {props.hasImages && <span class="tooltip-bulk-actions__note">Le immagini non sono incluse</span>}
       <button
         type="button"
         onClick={props.onCopyAll}
-        disabled={props.selectedCount === 0}
+        disabled={!props.transferableCount}
         class="tooltip-bulk-actions__secondary"
-        aria-label="Copia tutto" title="Copia tutto"
+        aria-label="Copia tutto" title="Copia la selezione"
       >
         <IconCopy size={16} stroke={1.75} />
       </button>
@@ -33,15 +35,16 @@ export function BulkActions(props: BulkActionsProps) {
         onClick={props.onDeleteAll}
         disabled={props.selectedCount === 0}
         class="tooltip-bulk-actions__danger"
-        aria-label="Elimina tutto" title="Elimina tutto"
+        aria-label="Elimina tutto" title="Elimina la selezione"
       >
         <IconTrash size={16} stroke={1.75} />
       </button>
       <button
         type="button"
         onClick={props.onSelectAll}
+        disabled={!props.canSelectAll}
         class="tooltip-bulk-actions__secondary"
-        aria-label="Seleziona tutto" title="Seleziona tutto"
+        aria-label="Seleziona tutto" title="Seleziona tutte le clip caricate"
       >
         <IconCheck size={16} stroke={1.75} />
       </button>
@@ -49,10 +52,13 @@ export function BulkActions(props: BulkActionsProps) {
         type="button"
         onClick={props.onExitSelectMode}
         class="tooltip-bulk-actions__secondary"
-        aria-label="Esci" title="Esci"
+        aria-label="Esci" title="Esci dalla selezione multipla"
       >
         <IconX size={16} stroke={1.75} />
       </button>
+      {props.transferableCount < props.selectedCount && (
+        <span class="tooltip-bulk-actions__note">Copia e incolla escludono le immagini.</span>
+      )}
     </div>
   );
 }

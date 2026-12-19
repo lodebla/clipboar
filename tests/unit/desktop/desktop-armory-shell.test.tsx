@@ -59,6 +59,7 @@ function fakeClient(initial: QuickArmorySession) {
     setSession(next: QuickArmorySession): void;
     setSettings(next: SharedSettings): void;
     setVisible(visible: boolean, withTarget?: boolean, pasteWarmup?: OverlayState["pasteWarmup"]): void;
+    suggest(...ids: string[]): void;
     lock(): void;
   } = {
     getSession: vi.fn(async () => {
@@ -99,6 +100,10 @@ function fakeClient(initial: QuickArmorySession) {
     setVisible(visible, withTarget = true, pasteWarmup = null) {
       for (const listener of stateListeners)
         listener({ surface: "quick-armory", visible, target: withTarget ? target : null, pasteWarmup });
+    },
+    suggest(...ids) {
+      for (const listener of stateListeners)
+        listener({ surface: "quick-armory", visible: true, target: { ...target, suggestedIds: ids }, pasteWarmup: null });
     },
     lock() {
       failing = true;
@@ -181,6 +186,36 @@ describe("desktop Quick Armory shell", () => {
     await press("2");
     await press("Enter");
     expect(client.confirm).toHaveBeenCalledWith("b");
+  });
+
+  it("uses the current destination at opening and keeps the selected clip on refresh", async () => {
+    const client = fakeClient(session([entry("a"), entry("b"), entry("c")], "a"));
+    const { promise, resolve } = Promise.withResolvers<OverlayState>();
+    client.getOverlayState = () => promise;
+    await mount(client);
+    await act(async () => client.suggest("absent", "c"));
+    await act(async () => resolve({ surface: "quick-armory", visible: false, target: null, pasteWarmup: null }));
+    expect(container.querySelector('[data-position="center"]')?.getAttribute("data-entry-id")).toBe("c");
+    await press("ArrowRight");
+    await act(async () => client.setSession(session([entry("new"), entry("a"), entry("c")], "new")));
+    await flush();
+    await press("Enter");
+    expect(client.confirm).toHaveBeenCalledWith("a");
+    await act(async () => client.setVisible(false));
+    await flush();
+    await act(async () => client.setVisible(true, false));
+    expect(container.querySelector('[data-position="center"]')?.getAttribute("data-entry-id")).toBe("new");
+  });
+
+  it.each(["mixed", "assigned"] as const)("ignores suggestions in %s mode", async (mode) => {
+    const client = fakeClient({ ...session([entry("a", 1), entry("b", 2)], "a"), mode });
+    await mount(client);
+    await act(async () => client.suggest("b"));
+    await press("Enter");
+    expect(client.confirm).toHaveBeenCalledWith("a");
+    await press("2");
+    await press("Enter");
+    expect(client.confirm).toHaveBeenLastCalledWith("b");
   });
 
   it("keeps the selected clip across a live refresh while visible", async () => {
