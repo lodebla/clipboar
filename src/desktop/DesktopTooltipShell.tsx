@@ -51,10 +51,10 @@ const SUCCESS_DELAY_MS = 1500;
 const ERROR_DELAY_MS = 5000;
 
 const SYNC_LABELS: Record<SurfaceSyncStatus, string> = {
-  offline: "Sincronizzazione non disponibile",
-  connecting: "Sincronizzazione in corso",
-  live: "Sincronizzazione attiva",
-  error: "Errore di sincronizzazione",
+  offline: "Sync offline",
+  connecting: "Sync in corso",
+  live: "Sync attiva",
+  error: "Errore sync",
 };
 
 export function describePasteResult(result: PasteResult): Feedback | null {
@@ -477,6 +477,8 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
         inert={drawerOpen} aria-hidden={drawerOpen || undefined}>
         <div class="desktop-tooltip-title">
           <span id="clipboard-manager-tooltip-title">Cronologia appunti</span>
+        </div>
+        <div class="desktop-tooltip-statuses">
           <span
             class={`desktop-status desktop-status--target${targetState === "copy-only" ? " is-muted" : ""}`}
             data-testid="tooltip-target-status"
@@ -495,8 +497,6 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
             <span class="desktop-target-label" aria-hidden="true">{targetLabel}</span>
             <span class="desktop-sr-only">{targetExplanation}</span>
           </span>
-        </div>
-        <div class="header-actions desktop-no-drag" data-tauri-drag-region="false">
           <span
             class={`desktop-status desktop-status--sync is-${sync}`}
             data-testid="tooltip-sync-status"
@@ -519,6 +519,8 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
               {locked ? "Bloccato" : "Sbloccato"}
             </span>
           )}
+        </div>
+        <div class="header-actions desktop-no-drag" data-tauri-drag-region="false">
           <button
             type="button"
             class={`desktop-icon-button pin-btn${pinned ? " pinned" : ""}`}

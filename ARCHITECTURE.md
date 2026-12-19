@@ -136,6 +136,7 @@ The Windows build script targets the Tauri app at `x86_64-pc-windows-msvc`, whil
 | `npm run dev:desktop` | Tauri desktop development app; Tauri starts the desktop Vite UI server. |
 | `npm run dev:desktop:ui` | Desktop renderer Vite server only, on `127.0.0.1:9000`. |
 | `npm run build:extension:chrome` / `npm run build:extension:firefox` | Build one browser extension under `dist/bex-chrome/` or `dist/bex-firefox/`. |
+| `npm run generate:icons` | Regenerate the desktop, tray, Windows installer and extension icons from `src/assets/clipboar.svg`. The renderer uses the same SVG directly. |
 | `npm run build:desktop-ui` | Build the desktop multipage renderer and OCR assets into `dist/desktop-ui/`. |
 | `npm run build:desktop` | Build the Linux native host, then Tauri's Linux `.deb`. |
 | `npm run build:desktop:windows` | Build the native host, sign it when configured, then build the MSVC Tauri NSIS installer. Non-Windows builds use `cargo-xwin`. |

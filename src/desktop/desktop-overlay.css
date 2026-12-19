@@ -28,7 +28,10 @@
   position: relative;
   -webkit-app-region: drag;
   cursor: default;
-  gap: var(--cb-space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  flex: none;
+  gap: var(--cb-space-1) var(--cb-space-2);
   font-family: var(--cb-font-display);
   text-transform: var(--cb-label-transform);
   letter-spacing: var(--cb-label-tracking);
@@ -63,10 +66,10 @@
   align-items: center;
   gap: var(--cb-space-2);
   min-width: 0;
-  flex: 1 1 auto;
+  font-size: var(--cb-font-md);
 }
 
-@media (min-width: 520px) {
+@media (min-width: 360px) {
   .desktop-tooltip-title::before {
     content: "";
     flex: none;
@@ -83,9 +86,22 @@
   white-space: nowrap;
 }
 
-.desktop-tooltip-header .header-actions {
-  flex: 0 1 auto;
-  min-width: 0;
+.desktop-tooltip-statuses {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cb-space-1);
+}
+
+@media (max-width: 679px) {
+  .desktop-tooltip-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .desktop-tooltip-statuses {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 .desktop-tooltip-header .desktop-icon-button {
@@ -93,26 +109,24 @@
 }
 
 .desktop-status {
-  font-family: var(--cb-font-display);
+  font-family: var(--cb-font-body);
   font-size: var(--cb-font-xs);
   font-weight: 400;
-  text-transform: var(--cb-label-transform);
-  letter-spacing: var(--cb-label-tracking);
-  padding: 2px var(--cb-space-2);
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 2px var(--cb-space-1);
   border-radius: var(--cb-radius-sm);
   border: 1px solid var(--cb-border);
   color: var(--cb-text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 220px;
 }
 .desktop-status--target {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-width: 24px;
-  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(220px, 100%);
+  margin-inline-end: auto;
 }
 
 .desktop-paste-warmup-notice {
@@ -128,14 +142,11 @@
   font-family: var(--cb-font-body);
   font-size: var(--cb-font-xs);
   line-height: 1.5;
-  white-space: nowrap;
 }
 
 .desktop-paste-warmup-notice svg { flex: 0 0 auto; }
 .desktop-paste-warmup-notice span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .desktop-target-label {
