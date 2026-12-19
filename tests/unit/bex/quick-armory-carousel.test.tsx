@@ -346,6 +346,33 @@ describe("QuickArmoryCarousel", () => {
     expect(container.querySelector('[data-entry-id="clip-1"]')?.getAttribute("data-offset"))
       .toBe("1");
   });
+  it("navigates once per wheel notch and keeps pixel inertia within one gesture", async () => {
+    const onConfirm = vi.fn();
+    render(h(ControlledApp, {
+      session: session([entry("a"), entry("b"), entry("c")], [
+        { key: "image", label: "Immagini", entries: [entry("photo", { type: "image" })] },
+      ]),
+      onConfirm, onClose: vi.fn(),
+    }), container);
+    await flushEffects();
+    const app = container.querySelector(".quick-armory-app")!;
+    const wheel = (deltaX: number, deltaY: number, deltaMode: number) => act(async () => {
+      app.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, bubbles: true, cancelable: true }));
+    });
+    const center = () => app.querySelector<HTMLElement>('.quick-armory-stage__row--active [data-position="center"]')?.dataset.entryId;
+    await wheel(1, 0, 1);
+    expect(center()).toBe("b");
+    await wheel(1, 0, 1);
+    expect(center()).toBe("c");
+    await wheel(-21, 0, 0);
+    await wheel(-25, 0, 0);
+    await wheel(-45, 0, 0);
+    expect(center()).toBe("b");
+    await wheel(0, 1, 2);
+    expect(center()).toBe("photo");
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it("switches lanes vertically while preserving each lane selection and primary slots", async () => {
     render(h(ControlledApp, {
       session: session(

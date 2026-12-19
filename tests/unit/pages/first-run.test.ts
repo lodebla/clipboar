@@ -72,6 +72,7 @@ describe("first run", () => {
     pending.resolve("ABCDE-FGHIJ");
     await settle();
     expect(query<HTMLButtonElement>(container, '[data-testid="first-run-copy-key"]').disabled).toBe(false);
+    expect(document.activeElement).toBe(query(container, "h1"));
   });
 
   it("supports radio-card keyboard navigation with a single tab stop", async () => {
