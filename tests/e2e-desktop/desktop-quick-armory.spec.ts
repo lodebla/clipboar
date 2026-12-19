@@ -97,8 +97,11 @@ test("suggests a repeated paste in both overlays and clears learning when switch
     await armory.press("ArrowRight");
     await expect.poll(() => centredCard(armory)).toContain("usual text");
     await armory.press("Enter");
-    await expect.poll(() => app.control.injections()).toHaveLength(count);
+    await expect.poll(() => app.control.injections()).toEqual(
+      Array.from({ length: count }, () => ({ windowId: "0xE2E", clipboardText: "usual text" })),
+    );
     await expect.poll(() => isOverlayVisible(app, "armory")).toBe(false);
+    if (count === 1) await expect.poll(() => app.control.readClipboardText()).toBe("latest text");
   }
   const ranked = await openArmory(app);
   await expect.poll(() => centredCard(ranked)).toContain("usual text");

@@ -336,14 +336,14 @@ impl PasteRuntime {
                 || settings.retain_armory_item,
             delay_ms: settings.delay_ms,
         };
-        let result = self.transaction.paste(&request).await;
-        if result.injected
-            && let Some(epoch) = learning_epoch
-        {
-            self.repository
-                .record_injected(epoch, &request.lease, &request.payload.id);
-        }
-        result
+        self.transaction
+            .paste_with_observer(&request, || {
+                if let Some(epoch) = learning_epoch {
+                    self.repository
+                        .record_injected(epoch, &request.lease, &request.payload.id);
+                }
+            })
+            .await
     }
     pub async fn restore_focus(&self, source: OverlaySource) -> bool {
         if self

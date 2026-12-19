@@ -251,6 +251,14 @@ impl PasteTransactionService {
         }
     }
     pub async fn paste(&self, request: &PasteTransactionRequest) -> PasteResult {
+        self.paste_with_observer(request, || {}).await
+    }
+
+    pub(super) async fn paste_with_observer(
+        &self,
+        request: &PasteTransactionRequest,
+        on_injected: impl FnOnce(),
+    ) -> PasteResult {
         if self.active.swap(true, Ordering::SeqCst) {
             return self.failure(&request.lease.adapter, "unsupported", false, "paste.busy");
         }
@@ -261,9 +269,6 @@ impl PasteTransactionService {
             }
         }
         let _guard = Guard(&self.active);
-        self.execute(request).await
-    }
-    async fn execute(&self, request: &PasteTransactionRequest) -> PasteResult {
         let adapter = &request.lease.adapter;
         let restore =
             if request.source == OverlaySource::QuickArmory && !request.retain_confirmed_item {
@@ -331,6 +336,8 @@ impl PasteTransactionService {
             Err(_) => return self.failure(adapter, "copied-only", true, "paste.injection-failed"),
             Ok(injection) => injection,
         };
+        // A new overlay can open while the previous clipboard is being restored.
+        on_injected();
         let mut diagnostic = None;
         if let Some(restore) = restore {
             if !restore.complete || restore.item.content.is_empty() {

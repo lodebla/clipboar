@@ -453,6 +453,43 @@ async fn paste_ranking_learns_from_injected_choices_and_publishes_both_overlay_p
 }
 
 #[tokio::test(start_paused = true)]
+async fn paste_ranking_is_ready_when_armory_reopens_during_clipboard_restore() {
+    use desktop_platform::paste::OverlaySource;
+    use tokio::time::{Duration, advance};
+
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness.settings.edit(|settings| {
+        settings.contextual_ranking = true;
+        settings.armory_retain_confirmed_item_in_clipboard = false;
+        settings.paste_delay_ms = 10.0;
+    });
+    harness.hub.ranking.configure(&harness.settings.current());
+    harness.history.add_text("usual", "usual text", 10.0);
+    harness.history.add_text("latest", "latest text", 20.0);
+    let runtime = harness.paste.runtime().clone();
+    let source = OverlaySource::QuickArmory;
+    harness.overlays.open(source).await;
+    assert!(runtime.copy("latest", source).await.copied);
+    assert!(runtime.paste("usual", source).await.injected);
+    harness.overlays.open(source).await;
+    let second = tokio::spawn(async move { runtime.paste("usual", source).await });
+    settle().await;
+    advance(Duration::from_millis(20)).await;
+    settle().await;
+    assert_eq!(harness.adapter.injections(), ["0x1", "0x1"]);
+    assert!(!second.is_finished());
+
+    harness.overlays.open(source).await;
+    let opening = harness.events.overlay_states().pop().unwrap();
+    assert!(opening.visible);
+    assert_eq!(opening.surface, "quick-armory");
+    assert_eq!(opening.target.unwrap().suggested_ids, ["usual"]);
+    assert!(second.await.unwrap().injected);
+    assert_eq!(harness.clipboard.written_contents().last().unwrap(), "latest text");
+}
+
+#[tokio::test(start_paused = true)]
 async fn paste_ranking_uses_the_captured_target_and_drops_in_flight_learning_on_lock() {
     use crate::{dto::OverlaySurface, testing::scripted_lease};
     use desktop_platform::paste::OverlaySource;
