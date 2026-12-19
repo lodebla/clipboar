@@ -1,4 +1,4 @@
-import { IconCheck, IconPin, IconSettings } from "@tabler/icons-preact";
+import { IconCheck, IconPin } from "@tabler/icons-preact";
 import { h, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button, TextField, Toggle } from "../../src-bex/ui/controls";
@@ -786,7 +786,6 @@ export default function DesktopSettingsPage() {
       <header class="settings-header">
         <div>
           <h1>
-            <IconSettings size={24} stroke={1.75} aria-hidden="true" />
             Impostazioni desktop
           </h1>
           <p>Aspetto, scorciatoie e strumenti della tua cronologia.</p>

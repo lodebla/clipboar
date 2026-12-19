@@ -3,11 +3,16 @@
   background: var(--cb-bg);
 }
 
-.desktop-onboarding .eyebrow-row {
+.desktop-onboarding .step-progress {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  margin-top: 20px;
   gap: 12px;
+}
+
+.desktop-onboarding .setup-progress {
+  flex: 1;
+  margin-top: 0;
 }
 
 .desktop-onboarding .step-caption {

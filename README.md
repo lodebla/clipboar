@@ -117,6 +117,7 @@ npm ci
 | --- | --- | --- |
 | Chrome extension | `npm run build:extension:chrome` | `dist/bex-chrome/` |
 | Firefox extension | `npm run build:extension:firefox` | `dist/bex-firefox/` |
+| Regenerate desktop and extension icons from `src/assets/clipboar.svg` | `npm run generate:icons` | `src-tauri/icons/`, `src-bex/icons/` |
 | Desktop UI | `npm run build:desktop-ui` | `dist/desktop-ui/` |
 | Linux desktop `.deb` | `npm run build:desktop` | `native/target/release/bundle/deb/` |
 | Windows desktop NSIS installer | `npm run build:desktop:windows` | `<CARGO_TARGET_DIR>/x86_64-pc-windows-msvc/release/bundle/nsis/ClipBoard Manager_<version>_x64-setup.exe` |

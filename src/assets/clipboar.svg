@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Clipboar</title>
+  <defs>
+    <linearGradient id="clipboar-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#20203a"/>
+      <stop offset="1" stop-color="#050508"/>
+    </linearGradient>
+  </defs>
+  <!-- Midnight tile with a faint indigo rim so it holds its edge on dark taskbars. -->
+  <rect x="4" y="4" width="120" height="120" rx="27" fill="url(#clipboar-tile)"/>
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="26.25" fill="none" stroke="#a5b4fc" stroke-width="1.5" stroke-opacity=".32"/>
+  <!-- Origami boar: flat paper facets lit from above; the tusk is the only ivory piece. -->
+  <g transform="translate(10.576 17.056) scale(0.8206)">
+    <path fill="#6366f1" stroke="#6366f1" stroke-width=".3" stroke-linejoin="round" d="M72 78L68.5 95L64.2 95L64.4 77.58Z"/>
+    <path fill="#6366f1" stroke="#6366f1" stroke-width=".3" stroke-linejoin="round" d="M17 77.81L13.4 95L9.4 95L12.43 74L15 78Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M78 30L76.8 24L84.5 31.57Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M72 31.5L70.8 26.1L78 30Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M66 33L64.8 28.2L72 31.5Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M60 34.5L58.8 30.3L66 33Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M14 46L78 30L52.8 57.6Z"/>
+    <path fill="#a5b4fc" stroke="#a5b4fc" stroke-width=".3" stroke-linejoin="round" d="M78 30L91 61L88 75L82.5 76.03L72 78L52.8 57.6Z"/>
+    <path fill="#818cf8" stroke="#818cf8" stroke-width=".3" stroke-linejoin="round" d="M52.8 57.6L72 78L64.4 77.58L40.5 76.25L36 76Z"/>
+    <path fill="#c7d2fe" stroke="#c7d2fe" stroke-width=".3" stroke-linejoin="round" d="M14 46L52.8 57.6L36 76L30.5 76.52L17 77.81L15 78L12.43 74L6 64Z"/>
+    <path fill="#e0e7ff" stroke="#e0e7ff" stroke-width=".3" stroke-linejoin="round" d="M78 30L92.5 33.5L104 42L91 61Z"/>
+    <path fill="#818cf8" stroke="#818cf8" stroke-width=".3" stroke-linejoin="round" d="M92.5 33.5L96.8 23L104 42Z"/>
+    <path fill="#c7d2fe" stroke="#c7d2fe" stroke-width=".3" stroke-linejoin="round" d="M104 42L123 57L91 61Z"/>
+    <path fill="#818cf8" stroke="#818cf8" stroke-width=".3" stroke-linejoin="round" d="M91 61L123 57L124.2 64L105 67.5L88 75Z"/>
+    <path fill="#818cf8" stroke="#818cf8" stroke-width=".3" stroke-linejoin="round" d="M88 75L93 97.5L88.6 97.5L82.5 76.03Z"/>
+    <path fill="#818cf8" stroke="#818cf8" stroke-width=".3" stroke-linejoin="round" d="M30.5 76.52L36 76L40.5 76.25L41.2 97.5L37 97.5Z"/>
+    <path fill="#fffdf5" d="M110.9 66.42L114.2 60.2L116.3 54.6L116.9 60.4L114.3 65.8Z"/>
+    <circle cx="106.4" cy="50.3" r="2.0" fill="#0b0b14"/>
+  </g>
+</svg>

@@ -101,18 +101,17 @@ export default function DesktopOnboardingPage() {
     <div className="onboarding-surface">
       <main className="desktop-onboarding setup-flow">
         <header>
-          <div className="eyebrow-row">
-            <span className="eyebrow">BENVENUTO IN CLIPBOARD MANAGER</span>
-            <span className="step-caption">Passo {index + 1} di {STEPS.length}</span>
-          </div>
           <h1>Configurazione iniziale</h1>
           <p className="subtitle">Cinque piccoli passi per rendere tuoi gli appunti.</p>
-          <SetupProgress
-            current={index + 1}
-            total={STEPS.length}
-            label="Configurazione iniziale"
-            testId="onboarding-stepper"
-          />
+          <div className="step-progress">
+            <SetupProgress
+              current={index + 1}
+              total={STEPS.length}
+              label="Configurazione iniziale"
+              testId="onboarding-stepper"
+            />
+            <span className="step-caption">Passo {index + 1} di {STEPS.length}</span>
+          </div>
         </header>
         {error && <p className="onboarding-error" role="alert">{error}</p>}
         {notice && <p className="onboarding-notice" role="status">{notice}</p>}
@@ -122,9 +121,9 @@ export default function DesktopOnboardingPage() {
             <section className="setup-card" data-testid="onboarding-login">
               <h2>Avvio con Windows</h2>
               <p>
-                ClipBoard Manager vive nell'area di notifica: per catturare gli
-                appunti deve essere in esecuzione. Con l'avvio automatico parte
-                all'accesso a Windows, senza finestre.
+                Trovi Clipboar nell’area di notifica. Per salvare gli appunti
+                deve restare aperto. Con l’avvio automatico parte all’accesso
+                a Windows, senza aprire finestre.
               </p>
               <Toggle
                 checked={launchAtLogin}

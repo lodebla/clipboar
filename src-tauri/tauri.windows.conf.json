@@ -16,6 +16,8 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "installerHooks": "../build/installer.nsh",
         "startMenuFolder": "ClipBoard Manager",
         "displayLanguageSelector": false

@@ -33,9 +33,12 @@
   letter-spacing: var(--cb-label-tracking);
 }
 
-.desktop-settings .settings-header h1 > svg {
-  flex-shrink: 0;
-  color: var(--cb-primary);
+.desktop-settings .settings-header h1::before {
+  content: "";
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: url("../assets/clipboar.svg") center / contain no-repeat;
 }
 
 .desktop-settings .settings-header p {

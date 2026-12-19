@@ -10,18 +10,22 @@
   background: var(--cb-bg);
   font-family: var(--cb-font-body);
 }
-.setup-flow .eyebrow {
-  color: var(--cb-text-muted);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  font-weight: 700;
+.setup-flow h1::before {
+  content: "";
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: url("../assets/clipboar.svg") center / contain no-repeat;
 }
 .setup-flow h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
   font-family: var(--cb-font-display);
   font-size: 34px;
   font-weight: 750;
   line-height: 1.1;
-  margin: 12px 0;
+  margin: 0 0 12px;
 }
 .setup-flow .subtitle,
 .setup-flow .help {
@@ -91,5 +95,9 @@
 @media (max-width: 480px) {
   .setup-flow {
     padding: 24px 20px;
+  }
+  .setup-flow h1 {
+    font-size: 26px;
+    text-wrap: balance;
   }
 }

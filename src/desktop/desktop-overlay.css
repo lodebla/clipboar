@@ -66,6 +66,16 @@
   flex: 1 1 auto;
 }
 
+@media (min-width: 520px) {
+  .desktop-tooltip-title::before {
+    content: "";
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: url("../assets/clipboar.svg") center / contain no-repeat;
+  }
+}
+
 .desktop-tooltip-title > #clipboard-manager-tooltip-title {
   min-width: 0;
   overflow: hidden;
