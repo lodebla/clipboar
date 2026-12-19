@@ -105,9 +105,10 @@ test("suggests a repeated paste in both overlays and clears learning when switch
   await ranked.press("Escape");
   await expect.poll(() => isOverlayVisible(app, "armory")).toBe(false);
   const history = await openTooltip(app);
-  await expect.poll(() => history.execute(() => document.querySelector(".clipboard-item")?.textContent)).toContain("usual text");
+  const firstPreview = async () => history.innerText(await history.find(".clipboard-item"));
+  await expect.poll(firstPreview).toContain("usual text");
   await history.execute(() => window.clipboardDesktop.updateDesktopSettings({ contextualRanking: false }));
-  await expect.poll(() => history.execute(() => document.querySelector(".clipboard-item")?.textContent)).toContain("latest text");
+  await expect.poll(firstPreview).toContain("latest text");
   await history.press("Escape");
   await expect.poll(() => isOverlayVisible(app, "tooltip")).toBe(false);
   await history.execute(() => window.clipboardDesktop.updateDesktopSettings({ contextualRanking: true }));
