@@ -226,6 +226,7 @@ export function generateQuickArmoryCSS(themeName: string): string {
     .quick-armory-card[data-visible="false"] {
       pointer-events: none;
     }
+    .quick-armory-carousel:not([data-moving]) .quick-armory-card,
     .quick-armory-card[data-entering] {
       transition: none;
     }

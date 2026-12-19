@@ -86,6 +86,32 @@ test("confirms into the captured target and keeps the clip when retention is on"
   expect(await app.control.reactivations()).toEqual([...before, "0xE2E"]);
 });
 
+type ArmoryFrameWindow = Window & {
+  __firstCard?: { suggested: boolean; centered: boolean; opacity: number };
+};
+
+async function observeNextOpening(armory: TauriWindow): Promise<void> {
+  await armory.execute(() => {
+    const unsubscribe = window.clipboardDesktop.onOverlayStateChanged(({ state }) => {
+      if (!state.visible || state.surface !== "quick-armory") return;
+      unsubscribe();
+      requestAnimationFrame(() => {
+        const host = document.querySelector("#clipboard-manager-quick-armory-host");
+        const track = host?.shadowRoot?.querySelector(".quick-armory-stage__row--active .quick-armory-carousel__track");
+        const card = track?.querySelector<HTMLElement>('[data-position="center"]');
+        if (!card || !track) return;
+        const bounds = card.getBoundingClientRect();
+        const row = track.getBoundingClientRect();
+        (window as ArmoryFrameWindow).__firstCard = {
+          suggested: card.dataset.entryId === state.target?.suggestedIds?.[0],
+          centered: Math.abs(bounds.left + bounds.width / 2 - row.left - row.width / 2) <= 1,
+          opacity: Number(getComputedStyle(card).opacity),
+        };
+      });
+    });
+  });
+}
+
 test("suggests a repeated paste in both overlays and clears learning when switched off", async () => {
   const { app, tooltip } = await seeded(["usual text", "latest text"]);
   await tooltip.execute(() => window.clipboardDesktop.updateDesktopSettings({
@@ -96,6 +122,7 @@ test("suggests a repeated paste in both overlays and clears learning when switch
     await expect.poll(() => centredCard(armory)).toContain("latest text");
     await armory.press("ArrowRight");
     await expect.poll(() => centredCard(armory)).toContain("usual text");
+    if (count === 2) await observeNextOpening(armory);
     await armory.press("Enter");
     await expect.poll(() => app.control.injections()).toEqual(
       Array.from({ length: count }, () => ({ windowId: "0xE2E", clipboardText: "usual text" })),
@@ -105,6 +132,8 @@ test("suggests a repeated paste in both overlays and clears learning when switch
   }
   const ranked = await openArmory(app);
   await expect.poll(() => centredCard(ranked)).toContain("usual text");
+  await expect.poll(() => ranked.execute(() => (window as ArmoryFrameWindow).__firstCard ?? null))
+    .toEqual({ suggested: true, centered: true, opacity: 1 });
   await ranked.press("Escape");
   await expect.poll(() => isOverlayVisible(app, "armory")).toBe(false);
   const history = await openTooltip(app);

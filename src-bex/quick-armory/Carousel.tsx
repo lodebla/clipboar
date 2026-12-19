@@ -53,7 +53,7 @@ export function QuickArmoryCarousel({
   const normalizedIndex = getCircularIndex(selectedIndex, entries.length);
   const direction = lastMovement ?? (entries.length === 2 ? "retreat" : null);
   const previous = useRef({ entries, index: normalizedIndex, direction });
-  const positionedEntries = useMemo<PositionedEntry[]>(() => {
+  const { cards, moving } = useMemo(() => {
     const prior = previous.current;
     const travel = prior.entries === entries
       ? -getCircularOffset(prior.index, normalizedIndex, entries.length, direction)
@@ -73,7 +73,8 @@ export function QuickArmoryCarousel({
       }
       cards.push(card);
     }
-    return cards;
+    // A reordered catalog opens in place. Only navigation moves the existing cards.
+    return { cards, moving: travel !== 0 };
   }, [entries, extraOffset, direction, normalizedIndex]);
   useLayoutEffect(() => {
     previous.current = { entries, index: normalizedIndex, direction };
@@ -83,9 +84,10 @@ export function QuickArmoryCarousel({
     <section
       className={`quick-armory-carousel quick-armory-carousel--${size}`}
       data-testid="quick-armory-carousel"
+      data-moving={moving ? "true" : undefined}
     >
       <div className="quick-armory-carousel__track" role="listbox" aria-label="Clip disponibili">
-        {positionedEntries.map(({ entry, offset, enterFrom }) => {
+        {cards.map(({ entry, offset, enterFrom }) => {
           const distance = Math.abs(offset);
           const opacity = distance === 0 ? 1 : distance > visibleOffset ? 0 : distance === 1 ? 0.68 : 0.38;
           const scale = distance === 0 ? 1 : distance === 1 ? 0.96 : distance === 2 ? 0.92 : 0.88;
