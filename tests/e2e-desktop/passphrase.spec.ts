@@ -161,12 +161,14 @@ test("first-run passphrase visibility toggles accessibly and the policy caps at 
   await expect.poll(() => passphrase.getAttribute("type")).toBe("password");
   await expect.poll(() => toggle.getAttribute("aria-pressed")).toBe("false");
 
-  await passphrase.addValue("x".repeat(1025));
+  const atLimit = "x".repeat(1024);
+  await setup.fill(passphrase, atLimit);
+  await passphrase.addValue("x");
   const issue = await setup.testId("first-run-passphrase-issue");
   await expect.poll(() => issue.getText()).toBe("Usa al massimo 1024 caratteri.");
   await expect.poll(() => (setup.testId("first-run-continue")).then((button) => button.isEnabled())).toBe(false);
-  await passphrase.setValue("x".repeat(1024));
-  await (await setup.testId("first-run-passphrase-repeat")).setValue("x".repeat(1024));
+  await setup.fill(passphrase, atLimit);
+  await setup.fill(await setup.testId("first-run-passphrase-repeat"), atLimit);
   await expect.poll(() => setup.count('[data-testid="first-run-passphrase-issue"]')).toBe(0);
   await expect.poll(() => (setup.testId("first-run-continue")).then((button) => button.isEnabled())).toBe(true);
 });

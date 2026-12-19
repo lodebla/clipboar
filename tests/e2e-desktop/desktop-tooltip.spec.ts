@@ -507,7 +507,15 @@ test("pages long histories and filters by custom category, source and language",
   ]);
 
   const viewport = await page.testId("tooltip-item-viewport");
-  await page.execute((element) => (element as HTMLElement).scrollTo(0, (element as HTMLElement).scrollHeight), viewport);
+  const scrollToEnd = () => page.execute((element) => {
+    const list = element as HTMLElement;
+    list.scrollTop = list.scrollHeight;
+    return list.scrollHeight;
+  }, viewport);
+  const firstPageHeight = await scrollToEnd();
+  await expect.poll(() => page.execute((element) => (element as HTMLElement).scrollHeight, viewport))
+    .toBeGreaterThan(firstPageHeight);
+  await scrollToEnd();
   await expect.poll(() => hasDisplayedMatch(page, ".item-content", /^note number 1$/)).toBe(true);
   await (await page.role("tab", /Ticket/)).click();
   await expect.poll(() => page.count(".clipboard-item")).toBe(1);
