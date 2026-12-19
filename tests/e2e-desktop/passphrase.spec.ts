@@ -216,7 +216,7 @@ test("Unicode passphrases preserve leading and trailing spaces through lock and 
   const settings = await finishOnboarding(desktop);
   await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("sbloccato");
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
 
   const unlock = await settings.label("Passphrase", { exact: true });
   await unlock.setValue(exactPassphrase.trim());
@@ -277,13 +277,13 @@ test("a plain profile can be encrypted without losing history or plaintext prote
   await expect.poll(() => hasDisplayedMatch(restartedTooltip, ".clipboard-item", sentinel)).toBe(true);
 
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   await (await restartedSettings.label("Passphrase", { exact: true })).setValue("migration encryption passphrase");
   await (await restartedSettings.role("button", "Sblocca", { exact: true })).click();
   await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toContain("sbloccato");
 
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   await (await restartedSettings.label("Chiave di recupero")).setValue(recoveryKey.toLowerCase().replaceAll("-", ""));
   await (await restartedSettings.role("button", "Sblocca con chiave di recupero")).click();
   await expect.poll(async () => (await restartedSettings.testId("crypto-status")).getText()).toContain("sbloccato");
@@ -296,7 +296,7 @@ test("a recovery key resets a forgotten passphrase and preserves recovery access
   desktop = await seededEncryptedDesktop("original passphrase");
   const settings = await openSettings(desktop);
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   await (await settings.testId("crypto-forgot-start")).click();
 
   const recovery = await settings.testId("crypto-forgot-recovery");
@@ -325,7 +325,7 @@ test("a recovery key resets a forgotten passphrase and preserves recovery access
   await expect.poll(async () => (await settings.testId("crypto-action-success")).getText()).toContain("Passphrase reimpostata.");
 
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   const unlock = await settings.label("Passphrase", { exact: true });
   await unlock.setValue("original passphrase");
   await (await settings.role("button", "Sblocca", { exact: true })).click();
@@ -335,7 +335,7 @@ test("a recovery key resets a forgotten passphrase and preserves recovery access
   await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("sbloccato");
 
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   await (await settings.label("Chiave di recupero")).setValue(SEEDED_RECOVERY_KEY);
   await (await settings.role("button", "Sblocca con chiave di recupero")).click();
   await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("sbloccato");
@@ -366,10 +366,12 @@ test("Settings rotation rejects a wrong current and short next passphrase before
   await nextPassphrase.setValue(newPassphrase);
   await repeat.setValue(newPassphrase);
   await change.click();
-  await expect.poll(async () => (await settings.testId("crypto-action-success")).getText()).toContain("Passphrase aggiornata.");
+  await expect.poll(() => settings.execute(() => document.querySelector<HTMLElement>('[data-testid="crypto-action-success"]')?.innerText ?? ""))
+    .toContain("Passphrase aggiornata.");
+  expect(await settings.count('.security [role="alert"]')).toBe(0);
 
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toContain("bloccato");
+  await expect.poll(async () => (await settings.testId("crypto-status")).getText()).toMatch(/\bbloccato\b/);
   const unlock = await settings.label("Passphrase", { exact: true });
   await unlock.setValue("rotation original passphrase");
   await (await settings.role("button", "Sblocca", { exact: true })).click();

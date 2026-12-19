@@ -47,6 +47,7 @@ export default function DesktopSecurity({
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [formSession, setFormSession] = useState(0);
   const validNext = !passphraseIssue(next) && next === repeat;
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -128,6 +129,7 @@ export default function DesktopSecurity({
         return;
       }
       cancel();
+      setFormSession(session => session + 1);
       setSuccess(message);
       onChanged?.();
     } catch {
@@ -426,6 +428,7 @@ export default function DesktopSecurity({
                 disabled={busy}
               />
               <PassphraseFields
+                key={formSession}
                 modelValue={next}
                 repeat={repeat}
                 onChange={setNext}

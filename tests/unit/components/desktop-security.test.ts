@@ -101,6 +101,24 @@ describe("Settings security", () => {
     expect(container.querySelector('[data-testid="crypto-forgot-passphrase"]')).toBeNull();
   });
 
+  it("starts with empty masked fields and no validation errors after changing a passphrase", async () => {
+    api.rotatePassphrase.mockResolvedValue({ success: true });
+    const { container } = renderComponent(DesktopSecurity, { status: { ...encrypted, locked: false }, failed: false });
+    await input(query<HTMLInputElement>(container, "#rotation-current"), "current password");
+    await fill(container, "crypto-rotate-passphrase", "replacement");
+    await fill(container, "crypto-rotate-repeat", "replacement");
+    await click(query(container, '[data-testid="crypto-rotate-toggle-visibility"]'));
+    await fire(query(container, "form"), "submit");
+    await settle();
+    expect(text(query(container, '[data-testid="crypto-action-success"]'))).toContain("Passphrase aggiornata");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    for (const id of ["rotation-current", "crypto-rotate-passphrase", "crypto-rotate-repeat"]) {
+      const field = query<HTMLInputElement>(container, `#${id}`);
+      expect(field.value).toBe("");
+      expect(field.type).toBe("password");
+    }
+  });
+
   it("distinguishes a wrong current passphrase during rotation", async () => {
     api.rotatePassphrase.mockResolvedValue({ success: false, error: "WRONG_PASSPHRASE" });
     const { container } = renderComponent(DesktopSecurity, { status: { ...encrypted, locked: false }, failed: false });

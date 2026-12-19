@@ -162,7 +162,7 @@ test("a recovery key unlocks the tray-locked profile and restores readable histo
   const settings = await openSettings(desktop);
   await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toContain("sbloccato");
   await clickTrayItem(desktop, "lock");
-  await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toContain("bloccato");
+  await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toMatch(/\bbloccato\b/);
   await (await settings.label("Chiave di recupero")).setValue(recoveryKey);
   await (await settings.role("button", "Sblocca con chiave di recupero")).click();
   await expect.poll(async () => settings.innerText(await settings.testId("crypto-status"))).toContain("sbloccato");
