@@ -149,7 +149,7 @@ export function QuickArmoryCard({
       data-position={position}
       data-offset={offset}
       data-visible={visible ? "true" : "false"}
-      data-entering={enterFrom === undefined ? undefined : "true"}
+      data-entering={enterFrom === undefined ? undefined : enterFrom < 0 ? "left" : "right"}
       // Keyboard selection is global (arrows, numbers, Enter): cards are
       // options of the ring, never separate tab stops that Enter could misfire on.
       role="option"

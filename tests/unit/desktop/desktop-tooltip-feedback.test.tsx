@@ -208,11 +208,39 @@ describe("desktop tooltip feedback", () => {
     expect(container.querySelector("[data-testid='tooltip-feedback']")).toBeNull();
   });
 
+  it("persists the last pin click even when the first save and its refresh are slow", async () => {
+    const api = desktop();
+    const first = deferred<DesktopSurfaceSettings>();
+    const stale = deferred<DesktopSurfaceSettings>();
+    let invalidate!: (event: { namespace: "desktop" }) => void;
+    api.onSettingsInvalidated = (listener: () => void) => {
+      invalidate = listener;
+      return () => {};
+    };
+    api.updateDesktopSettings.mockImplementationOnce(() => first.promise)
+      .mockImplementation(async (patch) => ({ ...DEFAULT_DESKTOP_SETTINGS, ...patch }));
+    await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
+    const pin = container.querySelector<HTMLButtonElement>(".pin-btn")!;
+    await vi.waitFor(() => expect(pin.disabled).toBe(false));
+    await act(async () => { pin.click(); pin.click(); });
+    expect(api.updateDesktopSettings).toHaveBeenCalledTimes(1);
+    api.getDesktopSettings.mockImplementationOnce(() => stale.promise);
+    await act(async () => invalidate({ namespace: "desktop" }));
+    await act(async () => first.resolve({ ...DEFAULT_DESKTOP_SETTINGS, tooltipPinned: true }));
+    await flush();
+    expect(api.updateDesktopSettings.mock.calls.map(([patch]) => patch.tooltipPinned)).toEqual([true, false]);
+    await act(async () => stale.resolve({ ...DEFAULT_DESKTOP_SETTINGS, tooltipPinned: true }));
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
+    expect(pin.getAttribute("data-saved")).toBe("true");
+  });
+
   it("keeps keyboard focus in quick settings and returns it on Escape or close", async () => {
     const api = desktop();
     await act(async () => render(h(DesktopTooltipShell, { desktop: api as unknown as ClipboardDesktopApi }), container));
 
     const opener = await drawerOpener();
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Filtri"]')!.click());
+    expect(container.querySelector('[role="dialog"][aria-label="Filtri"]')).not.toBeNull();
     const press = async (target: Element, key: string, shiftKey = false) => {
       await act(async () => {
         target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
@@ -230,6 +258,7 @@ describe("desktop tooltip feedback", () => {
     expect(document.activeElement).toBe(close);
     await press(close, "Escape");
     expect(document.activeElement).toBe(opener);
+    expect(container.querySelector('[role="dialog"][aria-label="Filtri"]')).not.toBeNull();
     expect(api.hideTooltip).not.toHaveBeenCalled();
 
     await act(async () => opener.click());

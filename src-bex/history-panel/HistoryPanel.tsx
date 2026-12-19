@@ -117,6 +117,7 @@ export interface HistoryPanelProps {
   onDensityChange: (density: HistoryViewDensity) => void;
   multiPasteSeparator?: MultiPasteSeparator;
   suggestedIds?: readonly string[];
+  inert?: boolean;
   /** Extra controls placed next to the density toggle in the toolbar. */
   headerSlot?: ComponentChildren;
   categoryRules?: readonly CategoryRule[];
@@ -785,6 +786,7 @@ function HistoryPanel(props: HistoryPanelProps) {
   const selectRow = (item: TooltipItem) => toggleItem(item.id);
   const { selectedIndex, setSelectedIndex } = useKeyboardNav({
     items: filteredItems,
+    disabled: props.inert,
     gridColumns: props.density === "cards" ? gridColumns : undefined,
     onPaste: isSelectMode ? selectRow : handlePaste,
     onCopy: handleCopy,
@@ -938,12 +940,12 @@ function HistoryPanel(props: HistoryPanelProps) {
   const quickSlotOpen = quickSlotPicker !== null;
   useLayoutEffect(() => {
     const dialog = quickSlotDialogRef.current;
-    if (!quickSlotOpen || !dialog) return;
+    if (props.inert || !quickSlotOpen || !dialog) return;
     dialog.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => trapTab(event, dialog);
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [quickSlotOpen]);
+  }, [quickSlotOpen, props.inert]);
 
   useEffect(() => () => {
     if (undoTimerRef.current !== undefined) window.clearTimeout(undoTimerRef.current);

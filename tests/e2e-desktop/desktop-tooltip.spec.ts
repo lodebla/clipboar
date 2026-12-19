@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { launchDesktop, type DesktopApp } from "./desktop-app";
-import { seedEncryptedProfile } from "./seed-profile";
+import { addClips, seedEncryptedProfile, seedProfile } from "./seed-profile";
 import {
   captureTexts,
   clickTrayItem,
@@ -92,17 +92,19 @@ test("dragstart exports original text and keeps Tooltip visible across blur", as
       }, true);
     }
   });
+  await nativeHover(page, await page.role("textbox"));
   await app.control.writeClipboardText(original);
   await expect.poll(() => hasDisplayedMatch(page, ".clipboard-item", "Drag original")).toBe(true);
   const row = await item(page, "Drag original");
   await expect.poll(() => row.getAttribute("draggable")).toBe("true");
 
-  const beforeHover = await page.execute((element) => {
+  const startDrag = () => page.execute((element) => {
     const row = element as HTMLElement;
     const dataTransfer = new DataTransfer();
     const started = row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }));
     return { cancelled: !started, text: dataTransfer.getData("text/plain") };
   }, row);
+  const beforeHover = await startDrag();
   if (process.platform === "win32") {
     const rowEvents = await page.execute(() => (window as unknown as { __rowEvents: string[] }).__rowEvents);
     expect(beforeHover, `row events before the hover: ${JSON.stringify(rowEvents)}`).toEqual({ cancelled: true, text: "" });
@@ -110,14 +112,9 @@ test("dragstart exports original text and keeps Tooltip visible across blur", as
     expect(beforeHover).toEqual({ cancelled: true, text: "" });
   }
 
-  await row.moveTo();
-  const exported = await page.execute((element) => {
-    const row = element as HTMLElement;
-    const dataTransfer = new DataTransfer();
-    row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }));
-    return dataTransfer.getData("text/plain");
-  }, row);
-  expect(exported).toBe(original);
+  await nativeHover(page, row);
+  // An incomplete preview rejects the drag until the original has arrived over IPC.
+  await expect.poll(startDrag).toEqual({ cancelled: false, text: original });
   await expect.poll(() => row.getAttribute("data-clip-drag-active")).toBe("true");
   await app.control.blur("tooltip");
   await app.driver.pause(300);
@@ -330,6 +327,7 @@ test("pastes into the captured target, copies, and degrades to copy-only", async
   const second = await revealActions(page, "second clip");
   await (await page.role("button", "Copia negli appunti", { within: second })).click();
   await expect.poll(() => app.control.readClipboardText()).toBe("second clip");
+  await expect.poll(() => isOverlayVisible(app, "tooltip")).toBe(false);
   expect(await app.control.injections()).toHaveLength(1);
 
   await app.control.setTargetAvailable(false);
@@ -475,7 +473,22 @@ test("opens links through the validated native seam and applies theme and densit
 });
 
 test("pages long histories and filters by custom category, source and language", async () => {
-  desktop = await launchDesktop();
+  const userData = await mkdtemp(join(tmpdir(), "kb-desktop-paging-"));
+  const now = Date.now();
+  try {
+    await seedProfile(userData, addClips(Array.from({ length: 34 }, (_, index) => ({
+      id: `note-${index + 1}`,
+      type: "text",
+      content: `note number ${index + 1}`,
+      timestamp: now - 34 + index,
+      isPinned: false,
+      source: "desktop",
+    }))));
+    desktop = await launchDesktop(userData);
+  } catch (error) {
+    await rm(userData, { recursive: true, force: true });
+    throw error;
+  }
   const page = await openTooltip(desktop);
   await page.execute(() => window.clipboardDesktop.updateSharedSettings({
     categoryRules: [{
@@ -488,38 +501,31 @@ test("pages long histories and filters by custom category, source and language",
       exclusive: false,
     }],
   }));
-  const texts = Array.from({ length: 34 }, (_, index) => `note number ${index + 1}`);
   await captureTexts(desktop, page, [
-    ...texts,
     "TICKET-42 printer jammed",
     "SELECT name FROM users WHERE id = 7;",
   ]);
 
   const viewport = await page.testId("tooltip-item-viewport");
   await page.execute((element) => (element as HTMLElement).scrollTo(0, (element as HTMLElement).scrollHeight), viewport);
-  await expect.poll(() => hasDisplayedMatch(page, ".clipboard-item", "note number 1")).toBe(true);
+  await expect.poll(() => hasDisplayedMatch(page, ".item-content", /^note number 1$/)).toBe(true);
   await (await page.role("tab", /Ticket/)).click();
   await expect.poll(() => page.count(".clipboard-item")).toBe(1);
   await expect.poll(() => hasDisplayedMatch(page, ".clipboard-item", "TICKET-42 printer jammed")).toBe(true);
 
   await (await page.role("tab", /Tutti/)).click();
   await (await page.role("button", "Filtri", { exact: true })).click();
-  await (await page.label("Filtro origine")).click();
+  await (await page.label("Filtro origine", { within: await page.role("dialog", "Filtri") })).click();
   await (await page.role("option", "Estensione")).click();
   await expect.poll(() => page.count(".clipboard-item")).toBe(0);
   await (await page.role("button", "Azzera filtri")).click();
   await (await page.role("tab", /Codice/)).click();
-  await (await page.label("Filtro lingua")).click();
+  await (await page.label("Filtro lingua", { within: await page.role("dialog", "Filtri") })).click();
   await (await page.role("option", "sql")).click();
   await expect.poll(() => hasDisplayedMatch(page, ".clipboard-item", "SELECT name FROM users")).toBe(true);
 });
 
 test("opens desktop-backed Settings from the drawer and keeps pin state through double clicks", async () => {
-  // DesktopTooltipShell's togglePinned drops a click while the previous pin save is pending. On
-  // Windows the outcome depends on whether the save outlasts msedgedriver's double click: the
-  // second click was lost in run 48406583349 and counted in run 48413275397. A product behaviour
-  // to decide, not a harness gap.
-  test.skip(process.platform === "win32", "flaky on Windows: the pin button drops a second click while its save is pending (product behaviour, reported)");
   const { app, page } = await started();
   const pin = await page.role("button", "Mantieni aperto");
   await pin.doubleClick();
@@ -534,6 +540,8 @@ test("opens desktop-backed Settings from the drawer and keeps pin state through 
   await expect.poll(() => cyberpunk.getAttribute("aria-checked")).toBe("true");
   await expect.poll(() => page.find("#clipboard-manager-tooltip").then((element) => element.getAttribute("data-theme")))
     .toBe("cyberpunk");
+  await expect.poll(() => page.execute(async () => (await window.clipboardDesktop.getDesktopSettings()).tooltipPinned))
+    .toBe(false);
 });
 
 test("visibly explains Enter while direct paste starts and becomes ready", async () => {

@@ -121,7 +121,8 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   const drawerTimerRef = useRef<number | undefined>(undefined);
   const hidePendingRef = useRef(false);
   const settingsOpeningRef = useRef(false);
-  const pinPendingRef = useRef(false);
+  const pendingPinRef = useRef<boolean | null>(null);
+  const surfaceReadRef = useRef(0);
   const feedbackExitTimerRef = useRef<number | undefined>(undefined);
   const visibleRef = useRef(false);
   const pinSavedTimerRef = useRef<number | undefined>(undefined);
@@ -144,12 +145,17 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
       ),
     [desktop],
   );
-  const loadSurface = useCallback(
-    () => desktop.getDesktopSettings().then(setSurface, () => {
-      setFeedback({ tone: "error", message: "Impossibile caricare le impostazioni: riprova." });
-    }),
-    [desktop],
-  );
+  const loadSurface = useCallback(async () => {
+    const request = ++surfaceReadRef.current;
+    try {
+      const settings = await desktop.getDesktopSettings();
+      if (request === surfaceReadRef.current) setSurface(settings);
+    } catch {
+      if (request === surfaceReadRef.current) {
+        setFeedback({ tone: "error", message: "Impossibile caricare le impostazioni: riprova." });
+      }
+    }
+  }, [desktop]);
 
   useEffect(() => {
     void loadShared();
@@ -228,6 +234,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
     return () => {
       overlayEventSeen = true;
       cryptoRequest++;
+      surfaceReadRef.current++;
       for (const unsubscribe of unsubscribers) unsubscribe();
       window.clearTimeout(hideTimerRef.current);
       window.clearTimeout(feedbackTimerRef.current);
@@ -392,7 +399,9 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   const updateSurface = useCallback(
     async (patch: Partial<DesktopSurfaceSettings>) => {
       try {
-        setSurface(await desktop.updateDesktopSettings(patch));
+        const settings = await desktop.updateDesktopSettings(patch);
+        surfaceReadRef.current++;
+        setSurface(settings);
       } catch {
         showFeedback({ tone: "error", message: "Impossibile salvare le impostazioni: riprova." }, ERROR_DELAY_MS);
         throw new Error("SETTINGS_SAVE_FAILED");
@@ -451,23 +460,28 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
   const warmingUp = targetState === "starting" || targetState === "ready-next-open";
   const locked = crypto?.locked === true;
   const pinned = surface?.tooltipPinned === true;
-  // Rapid clicks toggle from the last requested state, not from settings
-  // that have not been re-read yet.
-  const togglePinned = () => {
-    if (pinPendingRef.current) return;
-    pinPendingRef.current = true;
-    const next = !pinned;
-    void desktop.updateDesktopSettings({ tooltipPinned: next }).then(
-      (settings) => {
+  const togglePinned = async () => {
+    const pending = pendingPinRef.current;
+    pendingPinRef.current = !(pending ?? pinned);
+    if (pending !== null) return;
+
+    window.clearTimeout(pinSavedTimerRef.current);
+    setPinSaved(false);
+    try {
+      let requested: boolean;
+      do {
+        requested = pendingPinRef.current;
+        const settings = await desktop.updateDesktopSettings({ tooltipPinned: requested });
+        surfaceReadRef.current++;
         setSurface(settings);
-        window.clearTimeout(pinSavedTimerRef.current);
-        setPinSaved(true);
-        pinSavedTimerRef.current = window.setTimeout(() => setPinSaved(false), SUCCESS_DELAY_MS);
-      },
-      () => showFeedback({ tone: "error", message: "Impossibile salvare il blocco della finestra: riprova." }, ERROR_DELAY_MS),
-    ).finally(() => {
-      pinPendingRef.current = false;
-    });
+      } while (requested !== pendingPinRef.current);
+      setPinSaved(true);
+      pinSavedTimerRef.current = window.setTimeout(() => setPinSaved(false), SUCCESS_DELAY_MS);
+    } catch {
+      showFeedback({ tone: "error", message: "Impossibile salvare il blocco della finestra: riprova." }, ERROR_DELAY_MS);
+    } finally {
+      pendingPinRef.current = null;
+    }
   };
 
   return (
@@ -616,6 +630,7 @@ export function DesktopTooltipShell({ desktop }: DesktopTooltipShellProps) {
           ) : crypto && shared && surface ? (
             <HistoryPanel
               key={session}
+              inert={drawerOpen}
               client={client}
               actions={historyActions}
               suggestedIds={overlay?.visible && surface.contextualRanking && surface.autoPasteEnabled && !surface.watcherPaused

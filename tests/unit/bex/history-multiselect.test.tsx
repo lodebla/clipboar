@@ -7,7 +7,13 @@ const items: TooltipItem[] = ['a','b','c'].map((id,index) => ({ id, type: 'text'
 const root = document.createElement('div');
 let state: MultiSelectState;
 const copy = vi.fn(); const paste = vi.fn();
-function Harness() { state = useMultiSelect({ items, onDelete: async () => true, onCopy: copy, onPaste: paste }); return h('div', null); }
+function Harness({ rows = items, onDelete = async () => true }: {
+  rows?: TooltipItem[];
+  onDelete?: (ids: string[]) => Promise<boolean>;
+}) {
+  state = useMultiSelect({ items: rows, onDelete, onCopy: copy, onPaste: paste });
+  return h('div', null);
+}
 afterEach(() => { render(null, root); copy.mockClear(); paste.mockClear(); });
 it('copies and pastes in insertion order and reselecting appends', async () => {
   await act(() => render(h(Harness, {}), root));
@@ -23,4 +29,16 @@ it('select all uses shown order and deletion resets mode', async () => {
   await act(() => state.toggleSelectMode()); await act(() => state.selectAll());
   expect([...state.selectedIds]).toEqual(['a','b','c']);
   await act(() => state.deleteSelected()); expect(state.selectedIds.size).toBe(0); expect(state.isSelectMode).toBe(false);
+});
+
+it('drops hidden clips from bulk actions even if they later reappear', async () => {
+  const onDelete = vi.fn(async (_ids: string[]) => true);
+  await act(() => render(h(Harness, { onDelete }), root));
+  await act(() => state.toggleSelectMode());
+  await act(() => { state.toggleItem('c'); state.toggleItem('b'); state.toggleItem('a'); });
+  await act(() => render(h(Harness, { rows: [items[0]!, items[2]!], onDelete }), root));
+  expect([...state.selectedIds]).toEqual(['c', 'a']);
+  await act(() => render(h(Harness, { onDelete }), root));
+  await act(() => state.deleteSelected());
+  expect(onDelete).toHaveBeenCalledWith(['c', 'a']);
 });

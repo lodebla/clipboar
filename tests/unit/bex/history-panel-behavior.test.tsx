@@ -527,6 +527,28 @@ describe("HistoryPanel large preview", () => {
     expect(document.activeElement).toBe(summary);
   });
 
+  it("keeps Enter on the highlighted clip when live suggestions change", async () => {
+    historyFixture.items = [item("recent"), item("usual")];
+    renderPanel({ suggestedIds: ["usual"] });
+    await settle();
+    const search = container.querySelector<HTMLInputElement>('[aria-label="Cerca nella cronologia degli appunti"]')!;
+    await act(async () => { search.focus(); });
+    await act(async () => {
+      search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    const list = container.querySelector<HTMLElement>(".tooltip-item-viewport")!;
+    const usual = container.querySelector<HTMLElement>('[data-item-id="usual"]')!;
+    expect(list.getAttribute("aria-activedescendant")).toBe(usual.id);
+    renderPanel();
+    await settle();
+    expect(container.querySelector<HTMLElement>("[data-item-id]")?.dataset.itemId).toBe("recent");
+    expect(list.getAttribute("aria-activedescendant")).toBe(usual.id);
+    await act(async () => {
+      list.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(defaultActions.paste).toHaveBeenCalledWith(expect.objectContaining({ id: "usual" }));
+  });
+
   it("ranks only unfiltered results and keeps the original query order when searching", async () => {
     historyFixture.items = [item("recent"), item("usual")];
     const suggestedIds = ["usual"];

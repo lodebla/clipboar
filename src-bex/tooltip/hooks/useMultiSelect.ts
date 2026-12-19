@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'preact/hooks';
+import { useState, useCallback, useLayoutEffect } from 'preact/hooks';
 import type { TooltipItem } from '../../history-panel/actions';
 
 interface MultiSelectOptions {
@@ -20,7 +20,21 @@ export interface MultiSelectState {
 
 export function useMultiSelect(options: MultiSelectOptions): MultiSelectState {
   const [isSelectMode, setIsSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState(() => new Set<string>());
+
+  useLayoutEffect(() => {
+    setSelectedIds(previous => {
+      if (previous.size === 0) return previous;
+      const visible = new Set(options.items.map(item => item.id));
+      let retained = previous;
+      for (const id of previous) {
+        if (visible.has(id)) continue;
+        if (retained === previous) retained = new Set(previous);
+        retained.delete(id);
+      }
+      return retained;
+    });
+  }, [options.items]);
 
   const toggleSelectMode = useCallback(() => {
     setIsSelectMode(prev => !prev);

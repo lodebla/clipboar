@@ -1,10 +1,11 @@
-import { useState, useCallback, useRef, useEffect } from 'preact/hooks';
+import { useState, useCallback, useRef, useLayoutEffect } from 'preact/hooks';
 import type { TooltipItem } from "../../history-panel/actions";
 import type { HistoryCategory } from '../../../src/shared/history-view';
 import { cardGridMove } from "../../../src/shared/history-grid";
 
 interface KeyboardNavOptions {
   items: TooltipItem[];
+  disabled?: boolean;
   gridColumns?: number;
   onPaste: (item: TooltipItem) => void;
   onCopy: (item: TooltipItem) => void;
@@ -53,35 +54,35 @@ function isCustomSelectMenuTarget(event: KeyboardEvent): boolean {
 
 export function useKeyboardNav(options: KeyboardNavOptions) {
   const { items, onPaste, onCopy, onTogglePin, onDelete, onOpenLink, activeTab, onTabChange, isSearchFocused, onFocusResults } = options;
-  const [selectedIndexState, setSelectedIndexState] = useState<number>(0);
-  const selectedIndexRef = useRef<number>(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const [selectedIndex, setSelectedIndexState] = useState(items.length ? 0 : -1);
+  const selectedIndexRef = useRef(selectedIndex);
+  const selectedIdRef = useRef<string | undefined>(undefined);
 
-  // Wrapper che aggiorna il ref sincronamente (utile per i test e per leggere
-  // lo stato corrente subito dopo un setState, prima che useEffect venga rieseguito).
-  const setSelectedIndex = useCallback((n: number) => {
-    selectedIndexRef.current = n;
-    setSelectedIndexState(n);
+  const setSelectedIndex = useCallback((index: number) => {
+    selectedIdRef.current = itemsRef.current[index]?.id;
+    selectedIndexRef.current = index;
+    setSelectedIndexState(index);
   }, []);
 
-  // Mantieni il ref sincronizzato anche dopo re-render normali.
-  useEffect(() => {
-    selectedIndexRef.current = selectedIndexState;
-  }, [selectedIndexState]);
-
-  const selectedIndex = selectedIndexState;
-
-  useEffect(() => {
-    if (items.length === 0) {
-      if (selectedIndex !== -1) setSelectedIndex(-1);
-      return;
+  // Follow an explicit choice across reordering. Until navigation, the first row wins.
+  useLayoutEffect(() => {
+    const id = selectedIdRef.current;
+    if (id !== undefined && items[selectedIndex]?.id !== id) {
+      const retained = items.findIndex(item => item.id === id);
+      if (retained >= 0) {
+        setSelectedIndex(retained);
+        return;
+      }
+      selectedIdRef.current = undefined;
     }
-    if (selectedIndex >= items.length) {
-      setSelectedIndex(items.length - 1);
-    } else if (selectedIndex < 0) {
-      // selectedIndex === -1 dopo items vuoti → ripristina al primo item
-      setSelectedIndex(0);
+    const bounded = Math.min(Math.max(0, selectedIndex), items.length - 1);
+    if (bounded !== selectedIndex) {
+      selectedIndexRef.current = bounded;
+      setSelectedIndexState(bounded);
     }
-  }, [items.length, selectedIndex]);
+  }, [items, selectedIndex, setSelectedIndex]);
 
   const callbacksRef = useRef({ onPaste, onCopy, onTogglePin, onDelete, onOpenLink, onFocusResults, onKeyboardHighlight: options.onKeyboardHighlight });
   callbacksRef.current = { onPaste, onCopy, onTogglePin, onDelete, onOpenLink, onFocusResults, onKeyboardHighlight: options.onKeyboardHighlight };
@@ -94,9 +95,6 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 
   const onTabChangeRef = useRef(onTabChange);
   onTabChangeRef.current = onTabChange;
-
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
 
   const isModalOpenRef = useRef(Boolean(options.isModalOpen));
   isModalOpenRef.current = Boolean(options.isModalOpen);
@@ -280,10 +278,11 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
     }
   }, [isSearchFocused]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (options.disabled) return;
     window.addEventListener('keydown', handleKeydown, true);
     return () => window.removeEventListener('keydown', handleKeydown, true);
-  }, [handleKeydown]);
+  }, [handleKeydown, options.disabled]);
 
   return { selectedIndex, setSelectedIndex, handleKeydown };
 }
