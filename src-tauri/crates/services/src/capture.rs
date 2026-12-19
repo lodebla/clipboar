@@ -141,6 +141,35 @@ impl RemoteOperationApplier for CaptureService {
     async fn apply_remote_operations(&self, operations: Vec<SyncOperation>) -> DesktopResult<()> {
         let before = self.store.get_quick_slots().await?;
         let commit = self.store.apply_operations(operations).await?;
+        if self.hub.ranking.enabled()
+            && !commit.ids.is_empty()
+            && commit.operations.iter().any(|op| {
+                matches!(
+                    op.kind,
+                    SyncOperationKind::ClipDelete | SyncOperationKind::ClipReplace
+                )
+            })
+        {
+            // A relayed operation may lose a conflict or replace several clips in its lineage.
+            if let Ok(catalog) = self.store.get_catalog().await {
+                let live: HashSet<_> = catalog
+                    .entries
+                    .iter()
+                    .map(|entry| entry.id.as_str())
+                    .collect();
+                let removed: HashSet<_> = commit
+                    .ids
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| !live.contains(id))
+                    .collect();
+                if !removed.is_empty() {
+                    self.hub.ranking.discard(|id| removed.contains(id));
+                }
+            } else {
+                self.hub.ranking.reset();
+            }
+        }
         self.prefetch_committed_link_previews(&commit);
         if commit.operations.is_empty() {
             return Ok(());

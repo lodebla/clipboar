@@ -189,6 +189,8 @@ impl DesktopRuntime {
         });
         close_store_on_error(&store, settings.apply_startup_launch_at_login().await).await?;
         let surface_settings = close_store_on_error(&store, settings.desktop().await).await?;
+        hub.ranking.set_locked(crypto.is_locked());
+        hub.ranking.configure(&surface_settings);
 
         // Startup shell order: overlays are constructed before paste attaches its runtime.
         let overlays = OverlayManager::new(OverlayManagerDeps {
@@ -198,6 +200,7 @@ impl DesktopRuntime {
             hub: hub.clone(),
             runtime: tokio::runtime::Handle::current(),
         });
+        let suggestion_subscription = overlays.track_suggestions(settings.as_ref());
         let mut fingerprint_key = zeroize::Zeroizing::new([0_u8; 32]);
         close_store_on_error(&store, options.entropy.fill_bytes(&mut *fingerprint_key)).await?;
         let fingerprint = close_store_on_error(&store, Fingerprint::new(&*fingerprint_key)).await?;
@@ -399,7 +402,7 @@ impl DesktopRuntime {
             link_previews,
             app_icons,
             migration_work,
-            subscriptions: Mutex::new(vec![watcher_subscription]),
+            subscriptions: Mutex::new(vec![watcher_subscription, suggestion_subscription]),
             shutdown_ocr: options.shutdown_ocr,
             stopped: AtomicBool::new(false),
         }))

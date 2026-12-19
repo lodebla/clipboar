@@ -426,10 +426,15 @@ const DESKTOP: &[&str] = &[
 fn parse_settings(payload: &Value, desktop: bool, full: bool) -> DesktopResult<Value> {
     let fields = if desktop { DESKTOP } else { SHARED };
     let map = payload.as_object().ok_or_else(invalid)?;
-    ensure(!full || exact(payload, fields, &[]))?;
+    let optional = if desktop {
+        &["contextualRanking"][..]
+    } else {
+        &[]
+    };
+    ensure(!full || exact(payload, fields, optional))?;
     let mut normalized = Map::new();
     for (key, value) in map {
-        ensure(fields.contains(&key.as_str()))?;
+        ensure(fields.contains(&key.as_str()) || optional.contains(&key.as_str()))?;
         let parsed =
             match key.as_str() {
                 "historyLimit" | "retentionDays" | "pasteDelayMs" => {
@@ -531,6 +536,7 @@ fn parse_settings(payload: &Value, desktop: bool, full: bool) -> DesktopResult<V
         normalized.insert(key.clone(), parsed);
     }
     if full {
+        let ranking = normalized.shift_remove("contextualRanking");
         Ok(Value::Object(
             fields
                 .iter()
@@ -540,6 +546,7 @@ fn parse_settings(payload: &Value, desktop: bool, full: bool) -> DesktopResult<V
                         normalized.shift_remove(*key).expect("checked full"),
                     )
                 })
+                .chain(ranking.map(|value| ("contextualRanking".into(), value)))
                 .collect(),
         ))
     } else {
@@ -747,6 +754,17 @@ fn armory_entry(value: &Value) -> bool {
 fn slot_view(value: &Value) -> bool {
     exact(value, &["slot", "item"], &[]) && slot(&value["slot"]) && armory_entry(&value["item"])
 }
+fn suggested_ids(value: &Value) -> bool {
+    value.as_array().is_some_and(|ids| {
+        (1..=8).contains(&ids.len())
+            && ids.iter().enumerate().all(|(index, id)| {
+                id.as_str()
+                    .is_some_and(|id| !trim_js(id).is_empty() && string_len(id) <= 256)
+                    && !ids[..index].contains(id)
+            })
+    })
+}
+
 fn overlay(value: &Value) -> Option<Value> {
     if !exact(value, &["surface", "visible", "target", "pasteWarmup"], &[])
         || !enumeration(&value["surface"], &["tooltip", "quick-armory"])
@@ -758,12 +776,18 @@ fn overlay(value: &Value) -> Option<Value> {
     }
     let target = &value["target"];
     if !target.is_null()
-        && !(exact(target, &["label", "adapter", "capturedAt"], &[])
-            && target["label"]
-                .as_str()
-                .is_some_and(|s| !trim_js(s).is_empty() && string_len(s) <= 80)
+        && !(exact(
+            target,
+            &["label", "adapter", "capturedAt"],
+            &["suggestedIds"],
+        ) && target["label"]
+            .as_str()
+            .is_some_and(|s| !trim_js(s).is_empty() && string_len(s) <= 80)
             && enumeration(&target["adapter"], ADAPTERS)
-            && nonnegative(&target["capturedAt"]))
+            && nonnegative(&target["capturedAt"])
+            && optional(target, "suggestedIds", |ids| {
+                value["visible"] == true && suggested_ids(ids)
+            }))
     {
         return None;
     }

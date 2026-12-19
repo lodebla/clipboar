@@ -196,6 +196,7 @@ async fn paste_settings_come_from_the_surface_settings() {
     let repository = StorePasteRepository::new(
         harness.settings.clone(),
         harness.history.clone(),
+        harness.hub.clone(),
     );
 
     let settings = repository.settings().await.unwrap();
@@ -332,4 +333,171 @@ fn only_a_paste_that_did_not_go_through_has_a_notice() {
         paste_notice(&outcome("unsupported", false, Some("payload.missing"))),
         Some("Impossibile incollare questa clip.")
     );
+}
+
+fn ranked_ids(harness: &Harness, surface: crate::dto::OverlaySurface) -> Vec<String> {
+    harness.overlays.overlay_state(surface).target.unwrap().suggested_ids
+}
+
+#[tokio::test(start_paused = true)]
+async fn paste_ranking_learns_from_injected_choices_and_publishes_both_overlay_paths() {
+    use crate::{deps::SettingsView, dto::OverlaySurface};
+    use desktop_contracts::{Channel, DesktopEvent, ipc::parse_event};
+    use desktop_platform::paste::{InjectionResult, OverlaySource};
+    use serde_json::json;
+
+    let harness = Harness::new();
+    harness.start_overlays();
+    let _settings = harness.overlays.track_suggestions(harness.settings.as_ref());
+    harness
+        .settings
+        .update_desktop(json!({"contextualRanking": true}))
+        .await
+        .unwrap();
+    harness.history.add_text("clip", "synthetic", 10.0);
+    harness.overlays.open(OverlaySource::Tooltip).await;
+    let controller = harness.paste.controller();
+    let request = || paste_request("clip", "tooltip");
+    assert!(controller.copy(request()).await.unwrap().copied);
+    harness.adapter.set_injection(InjectionResult::Failed);
+    assert!(!controller.paste(request()).await.unwrap().injected);
+    harness.adapter.set_injection(InjectionResult::Unverified);
+    harness.adapter.set_valid(false);
+    assert_eq!(
+        controller.paste(request()).await.unwrap().status,
+        "target-stale"
+    );
+    harness.adapter.set_valid(true);
+    assert!(
+        controller
+            .paste_items(CopyItemsRequest {
+                item_ids: vec!["clip".into()],
+                source: "tooltip".into(),
+                separator: None,
+            })
+            .await
+            .unwrap()
+            .injected
+    );
+    assert!(
+        harness
+            .paste
+            .quick_paste(1)
+            .await
+            .unwrap()
+            .unwrap()
+            .injected
+    );
+    harness.overlays.open(OverlaySource::Tooltip).await;
+    assert!(ranked_ids(&harness, OverlaySurface::Tooltip).is_empty());
+    assert!(controller.paste(request()).await.unwrap().injected);
+    assert!(
+        !harness
+            .overlays
+            .overlay_state(OverlaySurface::Tooltip)
+            .visible
+    );
+    assert!(ranked_ids(&harness, OverlaySurface::Tooltip).is_empty());
+
+    harness.overlays.open(OverlaySource::QuickArmory).await;
+    let state = harness.overlays.overlay_state(OverlaySurface::QuickArmory);
+    let response = Channel::OverlayGetState
+        .parse_response(Some(&json!(state)))
+        .unwrap()
+        .unwrap();
+    assert_eq!(response["target"]["suggestedIds"], json!(["clip"]));
+    let event = harness
+        .events
+        .events()
+        .into_iter()
+        .rev()
+        .find(|event| matches!(event, DesktopEvent::OverlayStateChanged { state } if state.visible))
+        .unwrap();
+    let event = parse_event("overlay-state:changed", &json!(event)).unwrap();
+    assert_eq!(event["state"]["target"]["suggestedIds"], json!(["clip"]));
+
+    for patch in [json!({"watcherPaused": true}), json!({"autoPasteEnabled": false})] {
+        harness.settings.update_desktop(patch).await.unwrap();
+        assert!(ranked_ids(&harness, OverlaySurface::QuickArmory).is_empty());
+        assert!(matches!(
+            harness.events.events().last(),
+            Some(DesktopEvent::OverlayStateChanged { state })
+                if state.visible && state.target.as_ref().unwrap().suggested_ids.is_empty()
+        ));
+        harness
+            .settings
+            .update_desktop(json!({"watcherPaused": false, "autoPasteEnabled": true}))
+            .await
+            .unwrap();
+        assert_eq!(ranked_ids(&harness, OverlaySurface::QuickArmory), ["clip"]);
+    }
+    for enabled in [false, true] {
+        harness
+            .settings
+            .update_desktop(json!({"contextualRanking": enabled}))
+            .await
+            .unwrap();
+        assert!(ranked_ids(&harness, OverlaySurface::QuickArmory).is_empty());
+    }
+    for _ in 0..2 {
+        harness.paste.quick_paste(1).await.unwrap().unwrap();
+    }
+    harness.overlays.open(OverlaySource::QuickArmory).await;
+    assert_eq!(ranked_ids(&harness, OverlaySurface::QuickArmory), ["clip"]);
+    harness
+        .settings
+        .update_desktop(json!({"ignoredApps": [r"C:\Apps\NOTEPAD.EXE"]}))
+        .await
+        .unwrap();
+    assert!(ranked_ids(&harness, OverlaySurface::QuickArmory).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn paste_ranking_uses_the_captured_target_and_drops_in_flight_learning_on_lock() {
+    use crate::{dto::OverlaySurface, testing::scripted_lease};
+    use desktop_platform::paste::OverlaySource;
+
+    let harness = Harness::new();
+    harness.start_overlays();
+    harness
+        .settings
+        .edit(|settings| settings.contextual_ranking = true);
+    harness.hub.ranking.configure(&harness.settings.current());
+    harness.history.add_text("clip", "synthetic", 10.0);
+    harness.overlays.open(OverlaySource::Tooltip).await;
+
+    let other = desktop_contracts::TargetLease {
+        executable_name: Some("different.exe".into()),
+        window_id: "0x2".into(),
+        ..scripted_lease()
+    };
+    harness.adapter.set_lease(Some(other));
+    let runtime = harness.paste.runtime().clone();
+    assert!(runtime.paste("clip", OverlaySource::Tooltip).await.injected);
+    assert!(runtime.paste("clip", OverlaySource::Tooltip).await.injected);
+    harness.overlays.open(OverlaySource::Tooltip).await;
+    assert!(ranked_ids(&harness, OverlaySurface::Tooltip).is_empty());
+    harness.adapter.set_lease(Some(scripted_lease()));
+    harness.overlays.open(OverlaySource::Tooltip).await;
+    assert_eq!(ranked_ids(&harness, OverlaySurface::Tooltip), ["clip"]);
+
+    let pending = tokio::spawn(async move { runtime.paste("clip", OverlaySource::Tooltip).await });
+    settle().await;
+    assert_eq!(harness.adapter.injections(), ["0x1", "0x1"]);
+    assert!(!pending.is_finished());
+    harness.hub.lock_state_changed(true);
+    harness.hub.lock_state_changed(false);
+    assert!(pending.await.unwrap().injected);
+
+    assert!(
+        harness
+            .paste
+            .quick_paste(1)
+            .await
+            .unwrap()
+            .unwrap()
+            .injected
+    );
+    harness.overlays.open(OverlaySource::Tooltip).await;
+    assert!(ranked_ids(&harness, OverlaySurface::Tooltip).is_empty());
 }

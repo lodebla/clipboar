@@ -25,6 +25,14 @@ impl Default for PasteSettings {
 pub trait PasteRepository: Send + Sync {
     async fn settings(&self) -> DesktopResult<PasteSettings>;
     async fn payload(&self, id: &str) -> DesktopResult<Option<HistoryPayload>>;
+
+    /// A session token for an eligible single paste, minted before asynchronous work.
+    fn learning_epoch(&self) -> Option<u64> {
+        None
+    }
+
+    /// Records a single paste that actually injected into this captured destination.
+    fn record_injected(&self, _epoch: u64, _lease: &TargetLease, _id: &str) {}
 }
 pub struct PasteRuntimeOptions {
     pub clipboard: Arc<dyn PasteClipboard>,
@@ -258,6 +266,11 @@ impl PasteRuntime {
             Ok(operation) => operation,
             Err(code) => return unsupported("unsupported", code),
         };
+        let learning_epoch = if !multiple && !matches!(action, Action::Copy) {
+            self.repository.learning_epoch()
+        } else {
+            None
+        };
         let settings = match self.repository.settings().await {
             Ok(settings) => settings,
             Err(_) => return unsupported("unsupported", "settings.read-failed"),
@@ -273,9 +286,8 @@ impl PasteRuntime {
         let Some(first) = payloads.first() else {
             return unsupported("unsupported", "payload.missing");
         };
-        let joined;
         let payload = if multiple {
-            joined = HistoryPayload {
+            let joined = HistoryPayload {
                 id: first.id.clone(),
                 clip_type: ClipboardType::Text,
                 content: desktop_contracts::paste::join_multi_paste_payloads(&payloads, separator),
@@ -284,14 +296,14 @@ impl PasteRuntime {
             if joined.content.is_empty() {
                 return unsupported("unsupported", "payload.missing");
             }
-            &joined
+            joined
         } else {
-            first
+            payloads.pop().expect("single payload")
         };
         if matches!(action, Action::Copy) {
             return self
                 .transaction
-                .copy_only(payload, source, adapter_id, "copy.requested")
+                .copy_only(&payload, source, adapter_id, "copy.requested")
                 .await;
         }
         let lease = if matches!(action, Action::Foreground) {
@@ -303,7 +315,7 @@ impl PasteRuntime {
             return self
                 .transaction
                 .copy_only(
-                    payload,
+                    &payload,
                     source,
                     lease
                         .as_ref()
@@ -316,16 +328,22 @@ impl PasteRuntime {
                 )
                 .await;
         }
-        self.transaction
-            .paste(&PasteTransactionRequest {
-                payload: payload.clone(),
-                lease: lease.expect("checked target"),
-                source,
-                retain_confirmed_item: source != OverlaySource::QuickArmory
-                    || settings.retain_armory_item,
-                delay_ms: settings.delay_ms,
-            })
-            .await
+        let request = PasteTransactionRequest {
+            payload,
+            lease: lease.expect("checked target"),
+            source,
+            retain_confirmed_item: source != OverlaySource::QuickArmory
+                || settings.retain_armory_item,
+            delay_ms: settings.delay_ms,
+        };
+        let result = self.transaction.paste(&request).await;
+        if result.injected
+            && let Some(epoch) = learning_epoch
+        {
+            self.repository
+                .record_injected(epoch, &request.lease, &request.payload.id);
+        }
+        result
     }
     pub async fn restore_focus(&self, source: OverlaySource) -> bool {
         if self

@@ -6,6 +6,7 @@
 mod controller;
 mod notice;
 mod quick;
+pub(crate) mod ranking;
 mod repository;
 mod service;
 

@@ -13,6 +13,8 @@ pub struct OverlayTargetSummary {
     pub label: String,
     pub adapter: String,
     pub captured_at: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggested_ids: Vec<String>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

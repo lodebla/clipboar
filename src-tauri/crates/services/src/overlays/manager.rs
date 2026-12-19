@@ -17,7 +17,7 @@ use super::settings_window::{
 };
 use super::tooltip::{DEFAULT_BOUNDS_SAVE_DELAY, TooltipWindowController, TooltipWindowDeps};
 use crate::controllers::{ControllerResult, OverlayController};
-use crate::deps::SettingsView;
+use crate::deps::{SettingsHooks, SettingsView, Subscription};
 use crate::dto::OverlaySurface;
 use crate::hub::Hub;
 use crate::ports::{Callback, SystemShell, WindowFactory};
@@ -28,7 +28,7 @@ use desktop_contracts::{
 };
 use desktop_platform::clipboard::now_ms;
 use desktop_platform::paste::{
-    OverlaySource, OverlayToggle, OverlayUi, PasteRuntime, PasteWarmup,
+    AdapterReadiness, OverlaySource, OverlayToggle, OverlayUi, PasteRuntime, PasteWarmup,
 };
 use serde_json::json;
 use std::sync::{Arc, Mutex, Weak};
@@ -104,15 +104,18 @@ fn source_of(surface: OverlaySurface) -> OverlaySource {
 }
 
 /// What a renderer may learn about a captured target: a bounded label, never a title.
-fn summarize_target(lease: &TargetLease) -> OverlayTargetSummary {
+fn summarize_target(lease: &TargetLease, suggested_ids: Vec<String>) -> OverlayTargetSummary {
     let label = lease
         .executable_name
         .as_deref()
+        .and_then(|executable| executable.rsplit(['/', '\\']).next())
+        .filter(|label| !desktop_contracts::trim_js(label).is_empty())
         .unwrap_or(UNNAMED_TARGET_LABEL);
     OverlayTargetSummary {
         label: slice_utf16(label, MAX_LABEL_LENGTH),
         adapter: lease.adapter.clone(),
         captured_at: lease.captured_at,
+        suggested_ids,
     }
 }
 
@@ -184,6 +187,28 @@ impl OverlayManager {
                 focus_observer,
             }
         })
+    }
+
+    pub(crate) fn track_suggestions(&self, settings: &dyn SettingsHooks) -> Subscription {
+        let me = self.me.clone();
+        settings.subscribe_changes(Arc::new(move |next, previous| {
+            if next.contextual_ranking == previous.contextual_ranking
+                && (!next.contextual_ranking
+                    || (next.watcher_paused == previous.watcher_paused
+                        && next.auto_paste_enabled == previous.auto_paste_enabled
+                        && next.ignored_apps == previous.ignored_apps))
+            {
+                return;
+            }
+            if let Some(manager) = me.upgrade() {
+                manager.hub.ranking.configure(next);
+                for source in [OverlaySource::Tooltip, OverlaySource::QuickArmory] {
+                    if manager.visible(source) {
+                        manager.announce(source);
+                    }
+                }
+            }
+        }))
     }
 
     /// Links the paste runtime: its coordinator supplies leases and warm-up state, its
@@ -314,10 +339,22 @@ impl OverlayManager {
         let warmup = runtime
             .as_ref()
             .and_then(|runtime| runtime.coordinator.paste_warmup_for(source));
+        let visible = self.visible(source);
+        let target = lease.as_ref().map(|lease| {
+            let ready = runtime.as_ref().is_some_and(|runtime| {
+                runtime.capture.adapter().readiness() == AdapterReadiness::Ready
+            });
+            let suggestions = if visible && ready {
+                self.hub.ranking.suggestions(lease)
+            } else {
+                Vec::new()
+            };
+            summarize_target(lease, suggestions)
+        });
         OverlayState {
             surface: surface.as_str().to_owned(),
-            visible: self.visible(source),
-            target: lease.as_ref().map(summarize_target),
+            visible,
+            target,
             paste_warmup: warmup.map(|warmup| warmup_label(warmup).to_owned()),
         }
     }

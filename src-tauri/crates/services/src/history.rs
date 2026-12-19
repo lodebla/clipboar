@@ -113,7 +113,11 @@ impl HistoryService {
         replacement_moves_slots: bool,
     ) -> ControllerResult<HistoryMutation> {
         let before = self.store.get_quick_slots().await?;
+        let clears_history = matches!(command, HistoryCommand::Clear);
         let commit = self.store.transact(vec![command]).await?;
+        if clears_history {
+            self.hub.ranking.reset();
+        }
         let after = self.store.get_quick_slots().await?;
         let changed = (replacement_moves_slots && commit.replacement.is_some())
             || quick_slots_changed(&before, &after);
@@ -386,6 +390,7 @@ impl HistoryController for HistoryService {
         self.link_previews.clear_cache();
         let catalog = self.store.get_catalog().await?;
         if catalog.entries.is_empty() {
+            self.hub.ranking.reset();
             return Ok(HistoryMutation {
                 revision: catalog.revision,
                 reason: "delete".to_owned(),

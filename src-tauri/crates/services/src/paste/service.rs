@@ -62,6 +62,7 @@ impl PasteService {
         let repository = Arc::new(StorePasteRepository::new(
             deps.settings,
             deps.history.clone(),
+            deps.hub.clone(),
         ));
         let overlays: Arc<dyn OverlayUi> = deps.overlays.clone();
         let notices = Arc::new(PasteNotices::new(

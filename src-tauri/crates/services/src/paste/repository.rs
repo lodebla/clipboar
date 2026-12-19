@@ -2,10 +2,10 @@
 //! options of `createPasteRuntimeComposition` in
 //! `src-electron/paste/paste-runtime-composition.ts` as wired by the runtime).
 use super::quick::QuickPasteCandidate;
-use crate::deps::SettingsView;
+use crate::{deps::SettingsView, hub::Hub};
 use async_trait::async_trait;
 use desktop_contracts::ports::HistoryStore;
-use desktop_contracts::{DesktopResult, HistoryPayload, QuickSlot};
+use desktop_contracts::{DesktopResult, HistoryPayload, QuickSlot, TargetLease};
 use desktop_platform::paste::{PasteRepository, PasteSettings};
 use std::sync::Arc;
 
@@ -64,12 +64,16 @@ impl PasteHistory for StoreHistory {
 pub struct StorePasteRepository {
     settings: Arc<dyn SettingsView>,
     history: Arc<dyn PasteHistory>,
+    hub: Arc<Hub>,
 }
 
 impl StorePasteRepository {
-    /// A repository over the two live sources.
-    pub fn new(settings: Arc<dyn SettingsView>, history: Arc<dyn PasteHistory>) -> Self {
-        Self { settings, history }
+    pub fn new(
+        settings: Arc<dyn SettingsView>,
+        history: Arc<dyn PasteHistory>,
+        hub: Arc<Hub>,
+    ) -> Self {
+        Self { settings, history, hub }
     }
 }
 
@@ -87,5 +91,13 @@ impl PasteRepository for StorePasteRepository {
 
     async fn payload(&self, id: &str) -> DesktopResult<Option<HistoryPayload>> {
         self.history.payload(id).await
+    }
+
+    fn learning_epoch(&self) -> Option<u64> {
+        self.hub.ranking.epoch()
+    }
+
+    fn record_injected(&self, epoch: u64, lease: &TargetLease, id: &str) {
+        self.hub.ranking.record(epoch, lease, id);
     }
 }

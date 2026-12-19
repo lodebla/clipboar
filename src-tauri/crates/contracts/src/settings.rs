@@ -221,6 +221,8 @@ pub struct DesktopSurfaceSettings {
     pub launch_at_login: bool,
     pub watcher_paused: bool,
     pub auto_paste_enabled: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contextual_ranking: bool,
     pub paste_delay_ms: f64,
     pub armory_retain_confirmed_item_in_clipboard: bool,
     pub tooltip_placement: String,
@@ -244,6 +246,7 @@ impl Default for DesktopSurfaceSettings {
             launch_at_login: true,
             watcher_paused: false,
             auto_paste_enabled: true,
+            contextual_ranking: false,
             paste_delay_ms: 100.0,
             armory_retain_confirmed_item_in_clipboard: true,
             tooltip_placement: "active-monitor-center".into(),
@@ -265,6 +268,7 @@ impl DesktopSurfaceSettings {
             "launchAtLogin",
             "watcherPaused",
             "autoPasteEnabled",
+            "contextualRanking",
             "armoryRetainConfirmedItemInClipboard",
             "tooltipPinned",
         ] {
