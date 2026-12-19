@@ -18,6 +18,20 @@ async function fill(container: HTMLElement, testId: string, value: string) {
 }
 
 describe("Settings security", () => {
+  it.each([
+    [plain, "crypto-enable-start"],
+    [encrypted, "crypto-forgot-start"],
+  ] as const)("returns to the security action after cancelling %s", async (status, opener) => {
+    const { container } = renderComponent(DesktopSecurity, { status, failed: false });
+    const start = () => query(container, `[data-testid="${opener}"]`);
+    await click(start());
+    expect(document.activeElement).toBe(query(container, "h3"));
+    const cancel = queryAll<HTMLButtonElement>(container, "button").find(button => text(button) === "Annulla")!;
+    cancel.focus();
+    await click(cancel);
+    expect(document.activeElement).toBe(start());
+  });
+
   it("prepares a key and enables encryption with validated passphrases", async () => {
     api.enableEncryption.mockResolvedValue({ success: true });
     const onChanged = vi.fn();
@@ -107,11 +121,14 @@ describe("Settings security", () => {
     await fill(container, "crypto-enable-repeat", "password123");
     await fire(query(container, "form"), "submit");
     await settle();
+    await fill(container, "crypto-enable-confirmation", "previous key");
     await click(query(container, '[data-testid="crypto-enable-back"]'));
     expect(container.querySelector('[data-testid="crypto-enable-recovery-key"]')).toBeNull();
     expect(query<HTMLInputElement>(container, '[data-testid="crypto-enable-passphrase"]').value).toBe("password123");
     await fire(query(container, "form"), "submit");
     await settle();
+    expect(query<HTMLInputElement>(container, '[data-testid="crypto-enable-confirmation"]').value).toBe("");
+    expect(query<HTMLButtonElement>(container, '[data-testid="crypto-enable-submit"]').disabled).toBe(true);
     await fill(container, "crypto-enable-confirmation", "ABCDE-FGHIJ");
     await fire(query(container, "form"), "submit");
     expect(text(query(container, '[data-testid="crypto-enable-submit"]'))).toContain("Cifratura in corso");

@@ -1,5 +1,5 @@
 import { h } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src-bex/ui/controls";
 import type { CryptoStatusSnapshot } from "../types/desktop-bridge";
 import {
@@ -48,6 +48,20 @@ export default function DesktopSecurity({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const validNext = !passphraseIssue(next) && next === repeat;
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returnToStart = useRef(false);
+
+  useLayoutEffect(() => {
+    if (flow) heading.current?.focus();
+    else if (returnToStart.current) section.current?.querySelector<HTMLButtonElement>(".security-start")?.focus();
+    returnToStart.current = false;
+  }, [flow, enableStep]);
+
+  function dismiss(): void {
+    returnToStart.current = true;
+    cancel();
+  }
 
   function cancel(): void {
     setFlow(null);
@@ -168,7 +182,7 @@ export default function DesktopSecurity({
   }
 
   return (
-    <section className="security" aria-labelledby="settings-security">
+    <section ref={section} className="security" aria-labelledby="settings-security">
       <h2 id="settings-security">Sicurezza</h2>
       <p data-testid="crypto-status">
         {status
@@ -190,7 +204,7 @@ export default function DesktopSecurity({
             type="button"
             variant="primary"
             data-testid="crypto-enable-start"
-            className="primary"
+            className="primary security-start"
             disabled={busy}
             onClick={startEnable}
           >
@@ -201,7 +215,7 @@ export default function DesktopSecurity({
             event.preventDefault();
             void (enableStep === "passphrase" ? prepare() : enable());
           }}>
-            <h3>
+            <h3 ref={heading} tabIndex={-1}>
               {enableStep === "passphrase"
                 ? "Proteggi la tua cronologia"
                 : "Conserva la chiave di recupero"}
@@ -237,7 +251,7 @@ export default function DesktopSecurity({
                   variant="ghost"
                   className="text-action"
                   disabled={busy}
-                  onClick={cancel}
+                  onClick={dismiss}
                 >
                   Annulla
                 </Button>
@@ -278,7 +292,12 @@ export default function DesktopSecurity({
                   className="text-action"
                   data-testid="crypto-enable-back"
                   disabled={busy}
-                  onClick={() => setEnableStep("passphrase")}
+                  onClick={() => {
+                    setPreparedKey("");
+                    setConfirmation("");
+                    setError("");
+                    setEnableStep("passphrase");
+                  }}
                 >
                   Indietro
                 </Button>
@@ -337,6 +356,7 @@ export default function DesktopSecurity({
           <Button
             type="button"
             variant="outline"
+            className="security-start"
             data-testid="crypto-forgot-start"
             disabled={busy}
             onClick={startForgot}
@@ -348,7 +368,7 @@ export default function DesktopSecurity({
               event.preventDefault();
               void reset();
             }}>
-              <h3>Imposta una nuova passphrase</h3>
+              <h3 ref={heading} tabIndex={-1}>Imposta una nuova passphrase</h3>
               <p>
                 La chiave di recupero ti permette di ritrovare l'accesso alla
                 cronologia.
@@ -386,7 +406,7 @@ export default function DesktopSecurity({
               >
                 {busy ? "Aggiornamento…" : "Reimposta passphrase"}
               </Button>
-              <Button type="button" variant="outline" disabled={busy} onClick={cancel}>
+              <Button type="button" variant="outline" disabled={busy} onClick={dismiss}>
                 Annulla
               </Button>
             </form>

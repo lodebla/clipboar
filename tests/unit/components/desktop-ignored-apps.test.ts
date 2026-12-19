@@ -26,6 +26,16 @@ describe("desktop ignored apps", () => {
     expect(onUpdated.mock.calls[0]?.[0]).toMatchObject({ ignoredApps: [] });
   });
 
+  it("returns to the picker after the focused remove action disappears", async () => {
+    const { container, rerender } = setup(["editor.exe"]);
+    const remove = query(container, '[aria-label="Rimuovi editor.exe"]');
+    remove.focus();
+    await click(remove);
+    await settle();
+    await rerender({ apps: [] });
+    expect(document.activeElement).toBe(query(container, '[data-testid="pick-ignored-app"]'));
+  });
+
   it("normalizes picked paths and does not save cancellation or duplicates", async () => {
     const { desktop, container, rerender } = setup();
     await click(query(container, '[data-testid="pick-ignored-app"]'));

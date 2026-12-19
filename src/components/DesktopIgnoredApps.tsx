@@ -1,6 +1,6 @@
 import { IconApps, IconPlus, IconX } from "@tabler/icons-preact";
 import { h } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src-bex/ui/controls";
 import {
   normalizeIgnoredApps,
@@ -18,6 +18,8 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
   const [error, setError] = useState<string | null>(null);
   const [icons, setIcons] = useState<Record<string, string>>({});
   const busyRef = useRef(false);
+  const section = useRef<HTMLElement>(null);
+  const restore = useRef<{ from: HTMLButtonElement; removed: boolean } | null>(null);
   const mounted = useRef(true);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -26,6 +28,19 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  useLayoutEffect(() => {
+    const pending = restore.current;
+    if (busy || !pending) return;
+    restore.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== pending.from) return;
+    const target = pending.removed
+      ? section.current?.querySelector<HTMLButtonElement>(".ignored-app-add")
+      : pending.from.disabled
+        ? section.current?.querySelector<HTMLButtonElement>(".ignored-app-remove")
+        : pending.from;
+    target?.focus();
+  }, [busy, props.apps]);
 
   useEffect(() => {
     let active = true;
@@ -60,32 +75,27 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
   }
 
   async function pick(): Promise<void> {
-    if (busyRef.current || propsRef.current.apps.length >= 100) return;
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const executable = await window.clipboardDesktop.pickIgnoredAppExecutable();
-      if (executable === null) return;
-      const previous = propsRef.current.apps;
-      const apps = normalizeIgnoredApps([...previous, executable]);
-      if (!apps) throw new Error("INVALID_EXECUTABLE");
-      if (apps.length !== previous.length) await save(apps);
-    } catch {
-      setError("Impossibile aggiornare le app ignorate.");
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+    const executable = await window.clipboardDesktop.pickIgnoredAppExecutable();
+    if (executable === null) return;
+    const previous = propsRef.current.apps;
+    const apps = normalizeIgnoredApps([...previous, executable]);
+    if (!apps) throw new Error("INVALID_EXECUTABLE");
+    if (apps.length !== previous.length) await save(apps);
   }
 
-  async function remove(executable: string): Promise<void> {
+  async function update(button: HTMLButtonElement, remove?: string): Promise<void> {
     if (busyRef.current) return;
+    if (document.activeElement === button) restore.current = { from: button, removed: false };
     busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      await save(propsRef.current.apps.filter((app) => app !== executable));
+      if (remove === undefined) {
+        await pick();
+      } else {
+        await save(propsRef.current.apps.filter((app) => app !== remove));
+        if (restore.current) restore.current.removed = true;
+      }
     } catch {
       setError("Impossibile aggiornare le app ignorate.");
     } finally {
@@ -95,7 +105,7 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
   }
 
   return (
-    <section class="desktop-ignored-apps" aria-labelledby="settings-ignored-apps">
+    <section ref={section} class="desktop-ignored-apps" aria-labelledby="settings-ignored-apps">
       <h2 id="settings-ignored-apps">App ignorate</h2>
       <p class="settings-help">
         Gli appunti copiati da queste applicazioni non vengono salvati nella cronologia.
@@ -121,7 +131,7 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
                   className="ignored-app-remove"
                   disabled={busy}
                   aria-label={`Rimuovi ${name}`}
-                  onClick={() => void remove(executable)}
+                  onClick={(event) => void update(event.currentTarget, executable)}
                 >
                   <IconX size={20} stroke={1.75} aria-hidden="true" />
                 </Button>
@@ -135,10 +145,11 @@ export default function DesktopIgnoredApps(props: DesktopIgnoredAppsProps) {
       <Button
         type="button"
         variant="outline"
+        className="ignored-app-add"
         data-testid="pick-ignored-app"
         disabled={busy || props.apps.length >= 100}
         loading={busy}
-        onClick={() => void pick()}
+        onClick={(event) => void update(event.currentTarget)}
       >
         <IconPlus size={18} stroke={1.75} aria-hidden="true" />
         Scegli eseguibile

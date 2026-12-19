@@ -1,5 +1,5 @@
 import { h } from "preact";
-import { useId, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   IconArrowDown,
   IconArrowUp,
@@ -12,6 +12,7 @@ import {
 } from "@tabler/icons-preact";
 import { Button, Dialog, TextField, Toggle, Tooltip } from "../../src-bex/ui/controls";
 import type { CategoryRule } from "../shared/types";
+import { categoryRulePatternError } from "../shared/category-rule";
 import SettingsSelect from "./settings/SettingsSelect";
 import "./CategoryRuleEditor.css";
 
@@ -50,20 +51,26 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
   const [showDialog, setShowDialog] = useState(false);
   const [editingRule, setEditingRule] = useState<CategoryRule | null>(null);
   const [form, setForm] = useState<RuleForm>({ ...EMPTY_FORM });
-  const [regexError, setRegexError] = useState<string | null>(null);
-  const regexErrorId = `category-rule-regex-error-${useId()}`;
-
-  let validRegex = false;
-  try {
-    new RegExp(form.regex, form.flags);
-    validRegex = true;
-  } catch {
-    // Invalid expressions cannot be saved.
-  }
-  const isFormValid = Boolean(
-    form.name && form.regex && validRegex &&
-    (form.targetCategory !== "custom" || form.customCategoryName),
+  const movedButton = useRef<HTMLButtonElement | null>(null);
+  const errorId = `category-rule-error-${useId()}`;
+  const patternError = useMemo(
+    () => categoryRulePatternError(form.regex, form.flags),
+    [form.regex, form.flags],
   );
+  const isFormValid = Boolean(
+    form.name.trim() && form.regex && !patternError &&
+    (form.targetCategory !== "custom" || form.customCategoryName?.trim()),
+  );
+
+  useLayoutEffect(() => {
+    const button = movedButton.current;
+    movedButton.current = null;
+    if (!button?.isConnected || (document.activeElement !== document.body && document.activeElement !== button)) return;
+    const target = button.disabled
+      ? button.closest(".rule-actions")?.querySelector<HTMLButtonElement>("button:not([disabled])")
+      : button;
+    target?.focus();
+  }, [rules]);
 
   function updateForm<Key extends keyof RuleForm>(key: Key, value: RuleForm[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -71,7 +78,6 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
 
   function resetForm() {
     setForm({ ...EMPTY_FORM });
-    setRegexError(null);
     setEditingRule(null);
   }
 
@@ -95,17 +101,10 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
       customCategoryName: rule.customCategoryName,
       exclusive: rule.exclusive,
     });
-    setRegexError(null);
     setShowDialog(true);
   }
 
   function saveRule() {
-    try {
-      new RegExp(form.regex, form.flags);
-    } catch {
-      setRegexError("Espressione regolare non valida");
-      return;
-    }
     if (!isFormValid) return;
 
     const nextRule: CategoryRule = {
@@ -118,9 +117,10 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
     closeDialog();
   }
 
-  function moveRule(index: number, direction: number) {
+  function moveRule(index: number, direction: number, button: HTMLButtonElement) {
     const nextIndex = index + direction;
     if (nextIndex < 0 || nextIndex >= rules.length) return;
+    if (document.activeElement === button) movedButton.current = button;
     const nextRules = [...rules];
     [nextRules[index], nextRules[nextIndex]] = [nextRules[nextIndex], nextRules[index]];
     onChange?.(nextRules);
@@ -172,12 +172,12 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
               </div>
               <div className="rule-actions">
                 <Tooltip text="Sposta in alto">
-                  <Button type="button" variant="ghost" className="category-rule-editor__icon-button" aria-label="Sposta in alto" disabled={index === 0} onClick={() => moveRule(index, -1)}>
+                  <Button type="button" variant="ghost" className="category-rule-editor__icon-button" aria-label="Sposta in alto" disabled={index === 0} onClick={(event) => moveRule(index, -1, event.currentTarget)}>
                     <IconArrowUp size={17} stroke={1.75} aria-hidden="true" />
                   </Button>
                 </Tooltip>
                 <Tooltip text="Sposta in basso">
-                  <Button type="button" variant="ghost" className="category-rule-editor__icon-button" aria-label="Sposta in basso" disabled={index === rules.length - 1} onClick={() => moveRule(index, 1)}>
+                  <Button type="button" variant="ghost" className="category-rule-editor__icon-button" aria-label="Sposta in basso" disabled={index === rules.length - 1} onClick={(event) => moveRule(index, 1, event.currentTarget)}>
                     <IconArrowDown size={17} stroke={1.75} aria-hidden="true" />
                   </Button>
                 </Tooltip>
@@ -212,13 +212,21 @@ export default function CategoryRuleEditor({ modelValue: rules, onChange }: Cate
                 placeholder="es. ^ERRORE:"
                 value={form.regex}
                 onValueChange={(value) => updateForm("regex", value)}
-                aria-invalid={regexError ? "true" : undefined}
-                aria-describedby={regexError ? regexErrorId : undefined}
+                aria-invalid={patternError === "regex" ? "true" : undefined}
+                aria-describedby={patternError === "regex" ? errorId : undefined}
               />
-              {regexError && <p id={regexErrorId} className="category-rule-editor__error" role="alert">{regexError}</p>}
+              {patternError === "regex" && <p id={errorId} className="category-rule-editor__error" role="alert">Espressione regolare non valida.</p>}
             </div>
             <div className="form-field">
-              <TextField label="Modificatori" placeholder="es. i (ignora maiuscole/minuscole), g (globale)" value={form.flags} onValueChange={(value) => updateForm("flags", value)} />
+              <TextField
+                label="Modificatori"
+                placeholder="es. i (ignora maiuscole/minuscole), g (globale)"
+                value={form.flags}
+                onValueChange={(value) => updateForm("flags", value)}
+                aria-invalid={patternError === "flags" ? "true" : undefined}
+                aria-describedby={patternError === "flags" ? errorId : undefined}
+              />
+              {patternError === "flags" && <p id={errorId} className="category-rule-editor__error" role="alert">Modificatori non validi. Usa d, g, i, m, s, u o y senza ripetizioni.</p>}
             </div>
             <div className="form-field">
               <SettingsSelect modelValue={form.targetCategory} options={CATEGORY_OPTIONS} label="Categoria di destinazione" onChange={(value) => updateForm("targetCategory", value as CategoryRule["targetCategory"])} />
