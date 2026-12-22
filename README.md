@@ -14,7 +14,7 @@ Clipboard history for your browser and your Windows desktop. Everything stays on
 - **Fast search**: exact substring search for short queries; queries of four or more characters also use a persistent trigram index for fuzzy matching.
 - **Tooltip**: opens a history panel next to the field you are typing in. Paste with the keyboard or the mouse.
 - **Quick Armory**: a keyboard-first carousel of pinned or assigned clips, with paste into the original target.
-- **Window suggestions (desktop, opt-in)**: turn on *Suggerisci clip per finestra* in Settings. Repeated pastes move up in unfiltered history and Quick Armory’s Recenti. The app learns locally for the current session. Locking the profile, quitting, or turning the option off clears the learned choices.
+- **[Window suggestions](docs/features/window-suggestions.md) (desktop, opt-in)**: turn on *Suggerisci clip per finestra* in Settings. Repeated pastes move up in unfiltered history and Quick Armory’s Recenti. The app learns locally for the current session. Locking the profile, quitting, or turning the option off clears the learned choices.
 - **Quick Paste 1–9**: paste a clip with one shortcut, by assigned slot or by recency.
 - **Snippets**: type `::tag` in any web field to expand a tagged clip (browser).
 - **Offline OCR**: text in copied images (Italian + English) becomes searchable. Recognition runs locally with Tesseract and no image leaves the machine.
