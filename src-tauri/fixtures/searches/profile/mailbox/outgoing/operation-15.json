@@ -1,0 +1,1 @@
+{"schemaVersion":1,"operationId":"operation-15","actorId":"desktop-Actor-🍃","clock":{"wallTime":1700000000000,"counter":14,"actorId":"desktop-Actor-🍃"},"kind":"clip-upsert","targetId":"color","encryptedBody":{"mode":"none","body":{"item":{"timestamp":1700000000000,"isPinned":false,"source":"desktop","id":"color","type":"text","content":"rgb(10 20 30 / 50%)"}}}}

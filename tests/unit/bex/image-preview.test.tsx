@@ -10,7 +10,7 @@ const content = 'data:image/png;base64,YQ==';
 function loadImage(width: number, height: number) {
   const image = root.querySelector('img')!;
   Object.defineProperties(image, { naturalWidth: { value: width, configurable: true }, naturalHeight: { value: height, configurable: true } });
-  act(() => image.dispatchEvent(new Event('load')));
+  act(() => { image.dispatchEvent(new Event('load')); });
 }
 
 function inputDimension(index: number, value: string) {
@@ -54,7 +54,7 @@ describe('image preview', () => {
     const convert = [...root.querySelectorAll('button')].find(button => button.textContent === 'Converti')!;
     expect(convert.disabled).toBe(true);
     act(() => convert.click());
-    expect(create.mock.calls.some(([tag]) => tag === 'canvas')).toBe(false);
+    expect(create.mock.calls.some(([tag]: [string, ElementCreationOptions?]) => tag === 'canvas')).toBe(false);
     expect(onAddImage).not.toHaveBeenCalled();
   });
 });

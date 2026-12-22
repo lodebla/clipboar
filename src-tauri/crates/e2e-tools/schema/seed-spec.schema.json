@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "seed-profile spec",
+  "description": "Describes the profile `seed-profile --user-data <dir> --spec <file|->` writes. Every section is optional. Execution order: settings.shared, settings.desktop, batches (in order), generate (in order). Unknown fields are errors everywhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "encryption": {
+      "description": "Omit (or null) for a plain profile (profile id `desktop`). Present: an encrypted profile, wrapped by the harness key so the app auto-unlocks it.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/encryption" }]
+    },
+    "settings": { "$ref": "#/$defs/settings" },
+    "batches": {
+      "description": "Explicit history commands. Each inner array is one atomic transaction.",
+      "type": "array",
+      "items": { "type": "array", "items": { "$ref": "#/$defs/command" } }
+    },
+    "generate": {
+      "description": "Deterministic bulk clips, committed in transactions of `batch` clips after the batches.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/generator" }
+    }
+  },
+  "$defs": {
+    "encryption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profileId", "passphrase", "keyHex"],
+      "properties": {
+        "profileId": { "type": "string", "minLength": 1, "description": "Profile id stored in the manifest (trimmed). When the profile exists it must match." },
+        "passphrase": { "type": "string", "description": "Passphrase slot secret (8 to 1024 characters, not blank)." },
+        "keyHex": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "The harness wrapping key, the value of CLIPBOARD_DESKTOP_E2E_KEY." },
+        "recoveryKey": { "type": "string", "minLength": 1, "description": "Recovery slot secret. Omit to generate one; it is then returned as `recoveryKey` in the success line." }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shared": { "$ref": "#/$defs/shared" },
+        "desktop": { "$ref": "#/$defs/desktop" }
+      }
+    },
+    "shared": {
+      "description": "Synced settings, committed as one settings operation. A value the application would ignore or normalize is an error.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "historyLimit": { "type": "integer", "minimum": 0 },
+        "retentionDays": { "type": "integer", "minimum": 0 },
+        "tooltipDensity": { "enum": ["compact", "detailed", "cards"] },
+        "themeName": { "enum": ["midnight", "light", "nord", "cyberpunk", "noir", "phosphor"] },
+        "categoryRules": { "type": "array", "items": { "type": "object" } },
+        "armoryMode": { "enum": ["chronological", "assigned", "mixed"] },
+        "armoryHistoryLimit": { "type": "integer", "minimum": 0 },
+        "armorySize": { "enum": ["standard", "large"] },
+        "dateFormat": { "enum": ["relative", "absolute"] },
+        "showAbsoluteDateInDetail": { "type": "boolean" },
+        "linkPreviews": { "type": "boolean" },
+        "ocrEnabled": { "type": "boolean" },
+        "colorCategory": { "type": "boolean" },
+        "multiPasteSeparator": { "enum": ["newline", "space", "none"] }
+      }
+    },
+    "desktop": {
+      "description": "Per-device settings, written to <userData>/settings/desktop.json. `ignoredApps` entries are normalized like the application does (case-folded executable names).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "launchAtLogin": { "type": "boolean" },
+        "watcherPaused": { "type": "boolean" },
+        "autoPasteEnabled": { "type": "boolean" },
+        "pasteDelayMs": { "type": "integer", "minimum": 0 },
+        "armoryRetainConfirmedItemInClipboard": { "type": "boolean" },
+        "tooltipPlacement": { "enum": ["active-monitor-center", "near-caret", "last-position"] },
+        "armoryPlacement": { "enum": ["bottom-center", "near-caret", "screen-center"] },
+        "tooltipPinned": { "type": "boolean" },
+        "tooltipBoundsByDisplay": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["x", "y", "width", "height"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "width": { "type": "number", "exclusiveMinimum": 0 },
+              "height": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        },
+        "ignoredApps": { "type": "array", "maxItems": 100, "items": { "type": "string", "minLength": 1 } },
+        "shortcuts": {
+          "type": "object",
+          "description": "Partial map of shortcut name to accelerator; unknown names are errors.",
+          "propertyNames": { "pattern": "^(toggleTooltip|toggleArmory|pauseWatcher|pasteItem[1-9])$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "item": {
+      "description": "A clip, validated like a synced clip: `source` is `desktop` or `extension`; file clips need `files` whose paths joined by newlines equal `content`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "timestamp", "type", "content", "isPinned", "source"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "positionId": { "type": "string" },
+        "timestamp": { "type": "number", "minimum": 0, "description": "Milliseconds since the epoch." },
+        "type": { "enum": ["text", "image", "link", "code", "file"] },
+        "content": { "type": "string" },
+        "language": { "type": "string" },
+        "isPinned": { "type": "boolean" },
+        "source": { "enum": ["desktop", "extension"] },
+        "searchableText": { "type": "string" },
+        "ocrText": { "type": "string", "description": "Image clips only." },
+        "files": {
+          "type": "array",
+          "description": "File clips only.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "name", "size", "extension"],
+            "properties": {
+              "path": { "type": "string" },
+              "name": { "type": "string" },
+              "size": { "type": "integer", "minimum": 0 },
+              "extension": { "type": "string" },
+              "modifiedAt": { "type": "number", "minimum": 0 },
+              "preview": { "type": "object" }
+            }
+          }
+        },
+        "sourceApp": {
+          "type": "object",
+          "required": ["name", "executable"],
+          "properties": {
+            "name": { "type": "string" },
+            "executable": { "type": "string" },
+            "windowTitle": { "type": "string" }
+          }
+        },
+        "snippetTag": { "type": "string" },
+        "customCategory": { "type": "string" },
+        "exclusiveCategory": { "type": "string" },
+        "sourceContext": { "type": "object" }
+      }
+    },
+    "command": {
+      "description": "A history command (the application's DesktopHistoryCommand). `restore` is not available: undo tokens only exist after a commit.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "item"],
+          "properties": { "type": { "const": "add" }, "item": { "$ref": "#/$defs/item" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "ids"],
+          "properties": {
+            "type": { "const": "delete" },
+            "ids": { "type": "array", "items": { "type": "string" } },
+            "all": { "type": "boolean", "description": "true clears the whole history; `ids` must then be empty." }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "id", "isPinned"],
+          "properties": { "type": { "const": "set-pinned" }, "id": { "type": "string" }, "isPinned": { "type": "boolean" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "id", "language"],
+          "properties": { "type": { "const": "set-language" }, "id": { "type": "string" }, "language": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "id", "text"],
+          "properties": { "type": { "const": "set-ocr-text" }, "id": { "type": "string" }, "text": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "id", "content"],
+          "properties": { "type": { "const": "replace-content" }, "id": { "type": "string" }, "content": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "id", "tag"],
+          "properties": { "type": { "const": "set-snippet-tag" }, "id": { "type": "string" }, "tag": { "type": ["string", "null"] } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "slot", "itemId", "replace"],
+          "properties": {
+            "type": { "const": "assign-slot" },
+            "slot": { "type": "integer", "minimum": 1, "maximum": 9 },
+            "itemId": { "type": "string" },
+            "replace": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "slot"],
+          "properties": { "type": { "const": "remove-slot" }, "slot": { "type": "integer", "minimum": 1, "maximum": 9 } }
+        }
+      ]
+    },
+    "generator": {
+      "description": "Clip `index` (0-based) has id `idPrefix`+index, content `contentTemplate` rendered for the index (an array cycles by index; every `longEvery`-th clip, index 0 included, uses `longTemplate`), timestamp `timestampBase`+`timestampOffset`+`timestampStep`*index and is pinned when index is a multiple of `pinnedEvery`. Template placeholders: {index} {marker} {padding} {pixel} {lorem} {lorem xN}; `{{` and `}}` are literal braces.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "count"],
+      "properties": {
+        "kind": { "enum": ["text", "image"] },
+        "count": { "type": "integer", "minimum": 0 },
+        "idPrefix": { "type": "string", "description": "Default `text-` / `image-`." },
+        "contentTemplate": {
+          "description": "Default `scale text clip number {index}` for text and `{pixel}#{index}` for image.",
+          "oneOf": [{ "type": "string" }, { "type": "array", "minItems": 1, "items": { "type": "string" } }]
+        },
+        "longEvery": { "type": "integer", "minimum": 1 },
+        "longTemplate": { "type": "string", "description": "Required with `longEvery`." },
+        "marker": { "type": "string", "description": "Value of {marker}; required when a template uses it." },
+        "padding": { "type": "integer", "minimum": 0, "maximum": 16777216, "description": "Bytes of `A` for {padding}." },
+        "timestampBase": { "type": "number", "minimum": 0, "description": "Milliseconds; default is the run's start time." },
+        "timestampOffset": { "type": "number", "description": "Default 0." },
+        "timestampStep": { "type": "number", "description": "Default -1: index 0 is the newest clip." },
+        "batch": { "type": "integer", "minimum": 1, "description": "Clips per transaction. Default 500 for text, 100 for image." },
+        "pinnedEvery": { "type": "integer", "minimum": 1 },
+        "source": { "enum": ["desktop", "extension"], "description": "Default `desktop`." }
+      }
+    }
+  },
+  "examples": [
+    {
+      "encryption": {
+        "profileId": "recovery-profile",
+        "passphrase": "correct horse battery staple",
+        "keyHex": "7777777777777777777777777777777777777777777777777777777777777777",
+        "recoveryKey": "desktop-e2e-recovery-key-known-only-to-this-test"
+      },
+      "batches": [
+        [
+          {
+            "type": "add",
+            "item": { "id": "recovered-clip", "timestamp": 1800000000000, "type": "text", "content": "history recovered with key", "isPinned": false, "source": "desktop" }
+          }
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "shared": { "themeName": "nord", "historyLimit": 500 },
+        "desktop": { "tooltipPlacement": "near-caret", "shortcuts": { "toggleTooltip": "Ctrl+Alt+K" } }
+      },
+      "batches": [
+        [
+          { "type": "add", "item": { "id": "older-than-week", "timestamp": 1798963200000, "type": "text", "content": "archived dated clip", "isPinned": false, "source": "desktop" } },
+          { "type": "add", "item": { "id": "within-week", "timestamp": 1799996400000, "type": "text", "content": "recent dated clip", "isPinned": false, "source": "desktop" } },
+          {
+            "type": "add",
+            "item": {
+              "id": "file-e2e", "timestamp": 1799999000000, "type": "file", "content": "/tmp/clipboard-e2e/relazione  città.txt", "isPinned": false, "source": "desktop",
+              "files": [{ "path": "/tmp/clipboard-e2e/relazione  città.txt", "name": "relazione  città.txt", "size": 12, "extension": "txt" }],
+              "sourceApp": { "name": "File manager fixture", "executable": "/usr/bin/file-manager-fixture" }
+            }
+          }
+        ],
+        [
+          { "type": "set-pinned", "id": "within-week", "isPinned": true },
+          { "type": "assign-slot", "slot": 1, "itemId": "within-week", "replace": true }
+        ]
+      ]
+    },
+    {
+      "generate": [
+        { "kind": "text", "count": 10000, "longEvery": 100, "longTemplate": "scale text clip number {index} {lorem x400}full-body-tail-{index}" },
+        { "kind": "image", "count": 500, "timestampOffset": -10000, "padding": 32768, "contentTemplate": "{pixel}#{index}-{padding}full-image-original" }
+      ]
+    },
+    {
+      "generate": [
+        {
+          "kind": "text", "count": 10000, "pinnedEvery": 101, "timestampBase": 1800000000000,
+          "contentTemplate": [
+            "Text {index} benchmark needle ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ",
+            "Text {index} repository sample ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ",
+            "Text {index} repository sample ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content ordinary text content "
+          ]
+        },
+        { "kind": "image", "count": 500, "timestampBase": 1800000000000, "padding": 28000, "contentTemplate": "{pixel}#{index}-{padding}" }
+      ]
+    }
+  ]
+}

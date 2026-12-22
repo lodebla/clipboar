@@ -1,10 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
-import { createFileLayout } from "../../../src-electron/repository/file-layout";
+import { describe, expect, it } from "vitest";
 import { CLIP_FIELD_LIMITS } from "../../../src/shared/data-contracts";
 import {
   compactTombstones,
@@ -18,12 +13,9 @@ import {
 } from "../../../src/shared/sync-merge";
 import type { SyncOperation } from "../../../src/shared/sync-contracts";
 import type { ClipboardItem } from "../../../src/shared/types";
-import { thumbnailGenerator } from "../../fixtures/thumbnail-generator";
+import { createRustSyncInterop } from "../../helpers/rust-sync-interop";
+import { PNG_DATA_URL } from "../../fixtures/image";
 
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
 
 function item(id: string, overrides: Partial<ClipboardItem> = {}): ClipboardItem {
   return { id, timestamp: 1, type: "text", content: `content-${id}`, isPinned: false, source: "desktop", ...overrides };
@@ -50,21 +42,13 @@ function* testPermutations<T>(values: readonly T[]): Generator<T[]> {
 }
 
 async function desktop(operations: readonly SyncOperation[][]) {
-  const root = await mkdtemp(join(tmpdir(), "sync-merge-"));
-  roots.push(root);
-  const repository = new FileDesktopHistoryRepository({ root, profileId: "sync-merge-profile", actorId: "desktop", now: () => 1000, thumbnailGenerator });
-  await repository.open();
-  for (const batch of operations) await repository.applyOperations(batch);
-  const snapshot = await repository.getCatalogSnapshot();
-  const entries = await Promise.all(snapshot.entries.map(async (entry) => ({
-    id: entry.id, content: (await repository.getPayload(entry.id))?.content, isPinned: entry.isPinned, language: entry.language,
-    ocrText: entry.ocrText, snippetTag: entry.snippetTag, positionId: entry.positionId,
-  })));
-  const opened = await repository.open();
-  const layout = createFileLayout(root).generation(opened.generation);
-  const slots = JSON.parse(await readFile(layout.quickSlots, "utf8")).body;
-  const settings = JSON.parse(await readFile(layout.sharedSettings, "utf8")).body;
-  return { entries: entries.sort((a, b) => a.id.localeCompare(b.id)), slots, settings, vector: opened.revisionVector };
+  const repository = await createRustSyncInterop({ profileId: "sync-merge-profile", actorId: "desktop" });
+  try {
+    for (const batch of operations) await repository.applyOperations(batch);
+    return await repository.historySnapshot();
+  } finally {
+    await repository.close();
+  }
 }
 
 function logical(operations: readonly SyncOperation[]) {
@@ -360,7 +344,7 @@ describe("sync merge", () => {
   });
 
   it("keeps OCR text in its own register for every delivery order", async () => {
-    const image = (timestamp: number) => item("img", { type: "image", content: "data:image/png;base64,AAAA", timestamp });
+    const image = (timestamp: number) => item("img", { type: "image", content: PNG_DATA_URL, timestamp });
     const operations = [
       op("capture", 1, "clip-upsert", "img", { item: image(1) }),
       op("stale-ocr", 2, "ocr-set", "img", { ocrText: "vecchio" }, "actor-b"),

@@ -1,0 +1,1288 @@
+{
+  "metadata": {
+    "schemaVersion": 1,
+    "profileId": "synthetic-profile-🍃",
+    "mode": "encrypted",
+    "keyVersion": 1,
+    "kdf": {
+      "name": "PBKDF2-SHA-256",
+      "salt": "lJSUlJSUlJSUlJSUlJSUlA",
+      "iterations": 210000
+    },
+    "wrappingSlots": [
+      {
+        "id": "lZWVlZWVlZWVlZWVlZWVlQ",
+        "kind": "passphrase",
+        "wrappedKey": "lpaWlpaWlpaWlpaWmPkwqkhYFN4r6ZQtqMHynjnG8lYeWFpuHcEKX82STdOIBWWrjpNV3FiQXDahrSQr"
+      },
+      {
+        "id": "l5eXl5eXl5eXl5eXl5eXlw",
+        "kind": "recovery",
+        "wrappedKey": "mJiYmJiYmJiYmJiYB7ALtIJEkmXu1_1XPj00I4NENwmlI9rYfh3f2VjRe2AOFUHEfbXgCBp5dGKltF7P"
+      },
+      {
+        "id": "mZmZmZmZmZmZmZmZmZmZmQ",
+        "kind": "windows-dpapi",
+        "wrappedKey": "paWlpaWlpaWlpaWlNT9MhkhCeQ_gDeqY0g7FwUFeRNne5BcLp26sbfjd90aG4d-Jxftgb8gsoFOuQOw9"
+      }
+    ],
+    "mailboxKey": {
+      "id": "mpqampqampqampqampqamg",
+      "wrappedKey": "paWlpaWlpaWlpaWlND5Nh0lDeA7hDOuZ0w_EwEBfRdjf5RYKpm-tbPnc9kf_1h_-XelY0t5leZzrRFr0"
+    }
+  },
+  "profile": {
+    "snapshot": {
+      "generation": "generation-11",
+      "revision": 8,
+      "revisionVector": {
+        "desktop-Actor-🍃": {
+          "wallTime": 1700000000000,
+          "counter": 14
+        },
+        "browser-☕": {
+          "wallTime": 1700000000001.5,
+          "counter": 0
+        }
+      }
+    },
+    "catalog": {
+      "schemaVersion": 2,
+      "revision": 8,
+      "mediaRevision": 2,
+      "entries": [
+        {
+          "id": "code-1",
+          "timestamp": 1699999999960,
+          "type": "code",
+          "language": "typescript",
+          "isPinned": true,
+          "source": "desktop",
+          "sourceApp": {
+            "name": "Éditeur",
+            "executable": "C:\\Apps\\Editor.EXE",
+            "windowTitle": "Rust Port"
+          },
+          "snippetTag": "firma",
+          "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "color",
+          "timestamp": 1700000000000,
+          "type": "text",
+          "isPinned": false,
+          "source": "desktop",
+          "preview": "#a1B2c3",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "exclusive",
+          "timestamp": 1700000000000,
+          "type": "text",
+          "isPinned": false,
+          "source": "extension",
+          "customCategory": "Work",
+          "exclusiveCategory": "Work",
+          "preview": "private category needle",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "Text/🍃\ud800",
+          "timestamp": 1699999999990,
+          "type": "text",
+          "isPinned": false,
+          "source": "desktop",
+          "sourceContext": {
+            "domain": "example.com",
+            "pageTitle": "Ricerche 🍃"
+          },
+          "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "image-1",
+          "timestamp": 1699999999980,
+          "type": "image",
+          "isPinned": false,
+          "source": "extension",
+          "ocrText": "Fattura 42 — OCR needle",
+          "preview": "",
+          "hasPayload": true,
+          "thumbnailState": "ready"
+        },
+        {
+          "id": "link-1",
+          "timestamp": 1699999999970,
+          "type": "link",
+          "isPinned": false,
+          "source": "extension",
+          "sourceContext": {
+            "domain": "example.com",
+            "pageTitle": "Article metadata"
+          },
+          "preview": "https://example.com/article",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "file-1",
+          "timestamp": 1699999999950,
+          "type": "file",
+          "isPinned": false,
+          "source": "desktop",
+          "files": [
+            {
+              "path": "C:/Docs/a.txt",
+              "name": "a.txt",
+              "size": 3,
+              "extension": ".TXT",
+              "modifiedAt": 1699999999900,
+              "preview": {
+                "kind": "text",
+                "text": "file metadata needle"
+              }
+            },
+            {
+              "path": "C:/Docs/b.png",
+              "name": "b.png",
+              "size": 68,
+              "extension": "PNG",
+              "preview": {
+                "kind": "image"
+              }
+            }
+          ],
+          "sourceApp": {
+            "name": "Explorer",
+            "executable": "C:\\Windows\\explorer.exe"
+          },
+          "preview": "C:/Docs/a.txt\nC:/Docs/b.png",
+          "hasPayload": true,
+          "thumbnailState": "ready"
+        }
+      ]
+    },
+    "settings": {
+      "historyLimit": 0,
+      "retentionDays": 30,
+      "tooltipDensity": "compact",
+      "themeName": "nord",
+      "categoryRules": [],
+      "armoryMode": "chronological",
+      "armoryHistoryLimit": 20,
+      "armorySize": "standard",
+      "dateFormat": "relative",
+      "showAbsoluteDateInDetail": true,
+      "linkPreviews": true,
+      "ocrEnabled": true,
+      "colorCategory": false,
+      "multiPasteSeparator": "newline"
+    },
+    "slots": [
+      {
+        "slot": 3,
+        "itemId": "code-1"
+      }
+    ],
+    "payloads": [
+      {
+        "id": "code-1",
+        "type": "code",
+        "content": "const needle = 'JavaScript';\nconsole.log(needle);"
+      },
+      {
+        "id": "color",
+        "type": "text",
+        "content": "#a1B2c3"
+      },
+      {
+        "id": "exclusive",
+        "type": "text",
+        "content": "private category needle"
+      },
+      {
+        "id": "Text/🍃\ud800",
+        "type": "text",
+        "content": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße"
+      },
+      {
+        "id": "image-1",
+        "type": "image",
+        "content": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII="
+      },
+      {
+        "id": "link-1",
+        "type": "link",
+        "content": "https://example.com/article"
+      },
+      {
+        "id": "file-1",
+        "type": "file",
+        "content": "C:/Docs/a.txt\nC:/Docs/b.png",
+        "files": [
+          {
+            "path": "C:/Docs/a.txt",
+            "name": "a.txt",
+            "size": 3,
+            "extension": ".TXT",
+            "modifiedAt": 1699999999900,
+            "preview": {
+              "kind": "text",
+              "text": "file metadata needle"
+            }
+          },
+          {
+            "path": "C:/Docs/b.png",
+            "name": "b.png",
+            "size": 68,
+            "extension": "PNG",
+            "preview": {
+              "kind": "image"
+            }
+          }
+        ]
+      }
+    ],
+    "thumbnails": [
+      {
+        "id": "image-1",
+        "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "width": 1,
+        "height": 1,
+        "format": "image/png",
+        "byteLength": 114,
+        "mediaRevision": 1
+      },
+      {
+        "id": "file-1",
+        "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "width": 1,
+        "height": 1,
+        "format": "image/png",
+        "byteLength": 114,
+        "mediaRevision": 2
+      }
+    ],
+    "previews": [
+      {
+        "id": "link-1",
+        "preview": {
+          "url": "https://example.com/article",
+          "title": "Saved TS title",
+          "siteName": "Example",
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        }
+      }
+    ],
+    "operations": [
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-1",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 0,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "Text/🍃\ud800",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "p6enp6enp6enp6en",
+          "ciphertext": "KfVSncdkbry3ExVrY-qg-rgbaxsxSQY5WdRNGCVSkHpn2C_X5yaI_hOpfwUHAMXDV_ws7RNIxciNWnmN3yCXaIcK4HBWs9gbutf2j3iAxxM8Zjw7gOD_8jnx_lkSFRVpQ1AE4qsoPkwj7foiL5YCovQrjZsPSAPhdbw5wXJ0dW1jSJYiwrrcizy0ojyewUjb5EYoeCqtSFhZQ4Zm56DO-n3sEVHxCLlbpMej6v537T69TSFgKfJdrVj1PH-ZPMv-hxVzHChVsMOmHfnunxo-6nfN_AOkG0fc5OBhEg7nZME4zQIqnw4NDw9yH9s7v0lWmOr4byOZ1yYyKcVGWpSg44ENoEMAcHScQT7jY1E",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "Text/🍃\ud800",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-2",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 1,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "image-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "qampqampqampqamp",
+          "ciphertext": "M3sQl5N94D8l72fL3Ja8_tvSywSeqT1VHTvzBYEp8XQFJD6_5yL0iPZJnTDMom6ZIVTTH8df2QkCWUYJrKvXrcuktJ6Zk4RVuaT271Zv1ZjVIEOAD8w5OhncBcHW79NmfnHntrpfZZXjPXp_vFGbb6Qj7FxLTiKDaMYmWgbdHuHQrMvN3px4lQCh4dKuMuMx0_uPbuLQxAt6pvLEtA6PNdZ9WIa5PY4qrLUf04L7TQwQUCemxctfy4I4smjvpfLOtuqfG0F1YZwTWfdlC4aGTpud6QKkUgNutxqPAOuY8YoF562iAa8DlA14JOftQt54Kgg1NoQ4-2mJ7_RGVZ1MXqtuwjcb6R4d2cGhtZoj-qVd9kMWfCOZ5PL4nD-q",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "image-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-3",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 2,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "link-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "q6urq6urq6urq6ur",
+          "ciphertext": "TG1eoXWfHLlr2b4lfFsih7BYEhM1VWY_hKjrHg6vEQ9nd5vrVDMvabGXtvfJhiunTWEvQXtzp3OO1R6sXV9_tOCRZD8u6jJFnP9ayXFs3hMzvUnk5WVj4I8SXq5QOgtlMu-2HLsbthd6AAEYbzU43G668IdWijiFL4tsnVU40sRlG8-IMRKAoaNveZHJH5F8oJdW0wT3Y0VldVDF95kRBqHf8aB9-gdzxoZhcA4as5oLHf9vdEBks6J8cYq5WxzHoQNe0wsIAYHLcT1dL-UQLd4SBZmD1WEnHqG-l5ZiuBQiDEuZSpk",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "link-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-4",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 3,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "code-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "ra2tra2tra2tra2t",
+          "ciphertext": "x8JsPKNPd2EFsPxKHKjiUljPJom5Ue4ugNJGPtfi92wJVrLH6r9h6dEag0hfp3WNvgn1Mu0qmtcsgXDO63qbHxtAaOhPcBKH7Eo0txA5yfhnD9jojZnA0XHw8CBvjYfxPJfk6JOrC5qKgoum6RpH1Xpp8vXVtQo43gQ7ICC7v4oXO5p0TJ9cHi37KDiIB1WOocySr_I-cNhynpKGJiVNdIw2N-4OFl9woMNhHNiRzBopyI9KYbVL143CfWBCcg8qH_LarVRvyk-ZNYxAKUDIMQaZecf8Qfzo4Xm-SKqiFrhXXrxTEFFsazFEwm3ndVOPERDWKvvLftTW4Hqygxte9RVChcFIDgbuWhSg5cHJ20UqWIQqwdEaMWbBepiBWLOtELZq1rh8Pg_b",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "code-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-5",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 4,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "file-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "r6-vr6-vr6-vr6-v",
+          "ciphertext": "ZWz8FBHbkOTdxfQWG4jlV3AuEyhzOnlMvlX6u4XVt2pmSpACUgqHxoRh03V8oYP60sjSMa29uPbgzZ5DVoE2MyZXV9VWDdfPUe_gOuJVLRDoPVdQVJqd5ebnZii4IcdW_nHrrNhYy-JnipieG1jc_sWl-OX3OZUJjHgoGVqpu6FnrNpkt8i80QvLq5zGHmz9q6JzfZMG67wsuEAZHghkdgvys55jDuOxzzWcT4lGxI0QHUKO22295DBLVw4TcpZxzIwtEfJ3bNdPqPzYhb6dLAtDOJtKxyOBeURZxEBem3YlrnDVAqa8i4FA-JLbIILx6LME8jEpaZaUIv3PqEL41xOZA5wDl7pYUz25oN1Xcfst44J5fctuhuS5YbWrSG4v1tH_ZBxR2ZOkatem0jJPC2oNy3B653Ji5vt85upMkFk-SKh8AY1v21pATAwvXbDTCEX9UHQj5ENeLNJHWNad0e727Ki7sfLpWY4xdrHYpezBHxvck41y_3x6U5TqZoSnrzw2UR0BNtTkLu9WJISQoO0EdgKDDvjPP-UKEGrL2Hxgd_24Ztr2JPO4i-uqp4NbE9wCCA23XXgNEzjGnflJLc5HFAy4r3WmYvgAokVYvQAH58sNBx0MmeOfU1Szbl_3Sa7xqIDu",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "file-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-7",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 5,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "pin-set",
+        "targetId": "code-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "sbGxsbGxsbGxsbGx",
+          "ciphertext": "t3RXMUz__rNHaY00nZqzH4zqE9i8LujJGcL_K1_AdR8O",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "code-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-8",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 6,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "slot-assign",
+        "targetId": "3",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "s7Ozs7Ozs7Ozs7Oz",
+          "ciphertext": "uhWEJ4geQomssb6U5pPddQ76IW01jOjaw0rAkY6FSpenLH6wdHQJEoKFLDA",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "quick-slot",
+            "recordId": "3",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-9",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 7,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "snippet-set",
+        "targetId": "code-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "tbW1tbW1tbW1tbW1",
+          "ciphertext": "SHxshfKqFAYIBDfSafJ_HyfnfeGKn7lo3tCNscKQm_7yDe98fAc",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "code-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-10",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 8,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "language-set",
+        "targetId": "code-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "t7e3t7e3t7e3t7e3",
+          "ciphertext": "CBqVE4J5uZvsJOzzO_6w5Up5_ZeVPO7zcRZOIKc8ulHD7TL2bWAs6Ms",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "code-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-13",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 9,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-delete",
+        "targetId": "Text/🍃\ud800",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "ubm5ubm5ubm5ubm5",
+          "ciphertext": "rOARLgaHOIR5a8u0OcJBXmRJ_NAryLauAcTKUrSV3wI",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "Text/🍃\ud800",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-16",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 10,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "Text/🍃\ud800",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "u7u7u7u7u7u7u7u7",
+          "ciphertext": "T0serByhJqGyqDLvRW53WLh7sJeS-5718oF-1OvAt4gLNcaG46CWuYASezkjc6gQxMFkeJevSE2DabiHIfj0g_exwkkCBoghUc5vME6JGcX3k9B7Cj1NHzoo2Zy9x5iZwaUhKZgZvREAAN0MXt84X9T808ApEnVNfDEwj46tWwtQ9MLcKZtjH9GtRlRScQhO7v8TC25zVhksZMFCupGppO3G_Jg5zyEFX54vT2PZ2LR21BrX1TS9LjyArvt4T-eUWOzf6Xso8mEpyA19BAR3lTXTV62j0q6ZHPqeeQVvLL4rQLJCakgOoRQcBiGP0EzVTQgTCS54eY2PmD11NJc8W6fINyiTJfQc7-pzLscDzZjs67yT4admpBe8xleWPHYVgg5GDqwXA9Ni4RYdM3j69Vh3wzuU-R95IXrtB8iPQo3xNckejeLn1oXh8DxvqJCSsmQBiFxBxHgKBVd013PC",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "Text/🍃\ud800",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-18",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 11,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-replace",
+        "targetId": "c-b5CmEi7ssLsID5qKOt46Dw",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "vb29vb29vb29vb29",
+          "ciphertext": "fiUxvGyFqe0SoaGBHsXadVBD6LoCKsa7prnNqWZi7KXaYbWkIVMZexLB3tyUCMq2Jj6UgtQdLJxNueG4WEwca62IqSEp3RumuOyDNZq3k5uhvso2-WTLkQ9FkMqgEr6iM9wisn1fJ0a9NwUYu3ePGvBNLvOoGrnhXziFu8xpidnu4dNxuXaPX6J-fLFDXSkZwG1Vfmm9VQ_biUVKZ4jZeNl-QxVIWSjBhIKgwGM0xzSGSGVRFHr6xtBxYs2In26nmOuX82NoCU1lej4RdYcykLMQJZFqzx-FIY-mnhEt54jNIM26XXAYEO5038w-FPXY_xlEOLXuPBPKtWBVkaaPNx1nUm1Nmqubwcn3k0V-SpIHpSNPuZnmS2pbyNSEcqGLVLDBwi8cr3MvXH0y8ixIi_wSKj8xJKZlyvy9SVZIDJ_Oc-UzIs_PfdaXZwdHw-p06siYkZ_QTi0balMNSurmICCT9pKi0huzunQrX4qNsV9u_9NCnPu8KzskOqNz66EQnURZu5deRfOJAR6QXoXFzu6BknhGadIV",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "c-b5CmEi7ssLsID5qKOt46Dw",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-21",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 12,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-replace",
+        "targetId": "code-1",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "v7-_v7-_v7-_v7-_",
+          "ciphertext": "QrYfNTBOAx2iODkbEzNiiDThdShdb3Ltt5x5x_W6wQH_u_lR5HnObJtNQwzsuM5hN6M0H_b7WS1TnZAVKldDKNIlAy-qsgfqDQo7sGc6ZSeUoquHdz7XO1LNMnDY584rNCUEHQnhX6ZyhAsnehbwNbXvIeqfDee2DQ60Bj6bqFJPJEzpTpvcYCXt4sMrSL-RYqEcH7ycJWjo-0VdIa59bOZSmw6HFU42871xaMWzwwhnLrkt-bBreu-TMJ_T-SFiNj3VzvzEmBHiUKqbT7DPWxqclDraUkxnaFtBUHVCqAT4oKT0xY8NqceyR0OP5zXYn53wNeZyQYWhnKERsmsV4bOYu89zle_NqsmX91ceXf9kMcUGo5KQkncvtBGUgkUBCneHak3QPF6V2aROVqv9CSg95QVWrrPwTzR4gCZv_vIj-mnALVwKcPHRK1VulTF6dPFMmT5X20pQ6NEZpr9TTPv3BTS3f9P0p_1QSWosZfDy4egvhGIqZlK11FpO2xjSXyAPJ3gHoyMPw3z-p_O1uXc90DIhPImk-5mPgndOfeK2ECy8lqvJlho4oZoJIj3CB8W7K0ye-psqA_SrsNAhBAjZWx3_IghMBG9tVgdnUfp-jb1KZF1g",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "code-1",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-23",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 13,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "exclusive",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "wcHBwcHBwcHBwcHB",
+          "ciphertext": "hXtV4WWh2n_WBOZ4-a9pY-M5y7lfgtzI1pVbu0XXV18Egf2ug57n4ntdn8cTA2n_Mspa9ND5MC9fenBv87UjfQKyTt1Ym5TgAqKF8qWkXnPIqWWIxaPqXXXZVFN4k3ZzJS4hCtdcifQ-c4pIraJlTy7BoBkS1cHdbLYxWmfisdST4zuQpQ-LUxH7jSFaM5dKYr1FvlOpPZDIsmUL_IpESg2XIJs31QhLttHkJ6uayzTCUATQlwZ86A59wqt7GZtTTlaxLOlfGuO5-OpKl6fR_Q",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "exclusive",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-24",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 14,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "color",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "w8PDw8PDw8PDw8PD",
+          "ciphertext": "RHdaPD_z9veySL0zlZxQ8wydWZi8IZRwyQW5VPE_kb2gAkj_hwzRIBYAD3srVeX62hXaIGIDB-4_lnFsFaNOVphdWw-0_rJjgG2GZ0t_OGSfX6FnBRcCMbhTeaTs1TSOEeYCayVjzdbP-EjlmXcqKUM6vYmqTdwRHFUE9ckalnZexmcWmZss",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "color",
+            "schemaVersion": 1
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "browser-settings",
+        "actorId": "browser-☕",
+        "clock": {
+          "wallTime": 1700000000001.5,
+          "counter": 0,
+          "actorId": "browser-☕"
+        },
+        "kind": "shared-setting-set",
+        "targetId": "shared-settings",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "xcXFxcXFxcXFxcXF",
+          "ciphertext": "YD82kR7rIGID0xt13R7IFQOe8h6wR2QtCxAmo4phIwD2HlFKyZFDffLMxSyUQBKX7jMeGNODHcA",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "shared-setting",
+            "recordId": "shared-settings",
+            "schemaVersion": 1
+          }
+        }
+      }
+    ],
+    "pages": [
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 3,
+          "query": "needle",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 2
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "code-1",
+              "timestamp": 1699999999960,
+              "type": "code",
+              "language": "typescript",
+              "isPinned": true,
+              "source": "desktop",
+              "sourceApp": {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE",
+                "windowTitle": "Rust Port"
+              },
+              "snippetTag": "firma",
+              "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "Text/🍃\ud800",
+              "timestamp": 1699999999990,
+              "type": "text",
+              "isPinned": false,
+              "source": "desktop",
+              "sourceContext": {
+                "domain": "example.com",
+                "pageTitle": "Ricerche 🍃"
+              },
+              "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            }
+          ],
+          "revision": 8,
+          "token": 3,
+          "hasMore": true,
+          "reset": false,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 6,
+              "text": 2,
+              "link": 1,
+              "code": 1,
+              "image": 1,
+              "file": 1,
+              "color": 1,
+              "Work": 1
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 4,
+          "query": "Ｎｅｅｄｌｅ",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "code-1",
+              "timestamp": 1699999999960,
+              "type": "code",
+              "language": "typescript",
+              "isPinned": true,
+              "source": "desktop",
+              "sourceApp": {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE",
+                "windowTitle": "Rust Port"
+              },
+              "snippetTag": "firma",
+              "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "Text/🍃\ud800",
+              "timestamp": 1699999999990,
+              "type": "text",
+              "isPinned": false,
+              "source": "desktop",
+              "sourceContext": {
+                "domain": "example.com",
+                "pageTitle": "Ricerche 🍃"
+              },
+              "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "image-1",
+              "timestamp": 1699999999980,
+              "type": "image",
+              "isPinned": false,
+              "source": "extension",
+              "ocrText": "Fattura 42 — OCR needle",
+              "preview": "",
+              "hasPayload": true,
+              "thumbnailState": "ready"
+            },
+            {
+              "id": "file-1",
+              "timestamp": 1699999999950,
+              "type": "file",
+              "isPinned": false,
+              "source": "desktop",
+              "files": [
+                {
+                  "path": "C:/Docs/a.txt",
+                  "name": "a.txt",
+                  "size": 3,
+                  "extension": ".TXT",
+                  "modifiedAt": 1699999999900,
+                  "preview": {
+                    "kind": "text",
+                    "text": "file metadata needle"
+                  }
+                },
+                {
+                  "path": "C:/Docs/b.png",
+                  "name": "b.png",
+                  "size": 68,
+                  "extension": "PNG",
+                  "preview": {
+                    "kind": "image"
+                  }
+                }
+              ],
+              "sourceApp": {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              },
+              "preview": "C:/Docs/a.txt\nC:/Docs/b.png",
+              "hasPayload": true,
+              "thumbnailState": "ready"
+            }
+          ],
+          "revision": 8,
+          "token": 4,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 6,
+              "text": 2,
+              "link": 1,
+              "code": 1,
+              "image": 1,
+              "file": 1,
+              "color": 1,
+              "Work": 1
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 5,
+          "query": "needel",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "code-1",
+              "timestamp": 1699999999960,
+              "type": "code",
+              "language": "typescript",
+              "isPinned": true,
+              "source": "desktop",
+              "sourceApp": {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE",
+                "windowTitle": "Rust Port"
+              },
+              "snippetTag": "firma",
+              "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "Text/🍃\ud800",
+              "timestamp": 1699999999990,
+              "type": "text",
+              "isPinned": false,
+              "source": "desktop",
+              "sourceContext": {
+                "domain": "example.com",
+                "pageTitle": "Ricerche 🍃"
+              },
+              "preview": "Caffè ﷐ \udfff — fullwidth Ｎｅｅｄｌｅ and Straße",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "image-1",
+              "timestamp": 1699999999980,
+              "type": "image",
+              "isPinned": false,
+              "source": "extension",
+              "ocrText": "Fattura 42 — OCR needle",
+              "preview": "",
+              "hasPayload": true,
+              "thumbnailState": "ready"
+            },
+            {
+              "id": "file-1",
+              "timestamp": 1699999999950,
+              "type": "file",
+              "isPinned": false,
+              "source": "desktop",
+              "files": [
+                {
+                  "path": "C:/Docs/a.txt",
+                  "name": "a.txt",
+                  "size": 3,
+                  "extension": ".TXT",
+                  "modifiedAt": 1699999999900,
+                  "preview": {
+                    "kind": "text",
+                    "text": "file metadata needle"
+                  }
+                },
+                {
+                  "path": "C:/Docs/b.png",
+                  "name": "b.png",
+                  "size": 68,
+                  "extension": "PNG",
+                  "preview": {
+                    "kind": "image"
+                  }
+                }
+              ],
+              "sourceApp": {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              },
+              "preview": "C:/Docs/a.txt\nC:/Docs/b.png",
+              "hasPayload": true,
+              "thumbnailState": "ready"
+            }
+          ],
+          "revision": 8,
+          "token": 5,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 6,
+              "text": 2,
+              "link": 1,
+              "code": 1,
+              "image": 1,
+              "file": 1,
+              "color": 1,
+              "Work": 1
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 6,
+          "query": "",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 4,
+          "limit": 2,
+          "expectedRevision": -1
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "code-1",
+              "timestamp": 1699999999960,
+              "type": "code",
+              "language": "typescript",
+              "isPinned": true,
+              "source": "desktop",
+              "sourceApp": {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE",
+                "windowTitle": "Rust Port"
+              },
+              "snippetTag": "firma",
+              "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "color",
+              "timestamp": 1700000000000,
+              "type": "text",
+              "isPinned": false,
+              "source": "desktop",
+              "preview": "#a1B2c3",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            }
+          ],
+          "revision": 8,
+          "token": 6,
+          "hasMore": true,
+          "reset": true,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 6,
+              "text": 2,
+              "link": 1,
+              "code": 1,
+              "image": 1,
+              "file": 1,
+              "color": 1,
+              "Work": 1
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 7,
+          "query": "",
+          "category": "Work",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "exclusive",
+              "timestamp": 1700000000000,
+              "type": "text",
+              "isPinned": false,
+              "source": "extension",
+              "customCategory": "Work",
+              "exclusiveCategory": "Work",
+              "preview": "private category needle",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            }
+          ],
+          "revision": 8,
+          "token": 7,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 6,
+              "text": 2,
+              "link": 1,
+              "code": 1,
+              "image": 1,
+              "file": 1,
+              "color": 1,
+              "Work": 1
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 8,
+          "query": "",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "c:/apps/editor.exe",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "code-1",
+              "timestamp": 1699999999960,
+              "type": "code",
+              "language": "typescript",
+              "isPinned": true,
+              "source": "desktop",
+              "sourceApp": {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE",
+                "windowTitle": "Rust Port"
+              },
+              "snippetTag": "firma",
+              "preview": "const needle = 'JavaScript';\nconsole.log(needle);",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            }
+          ],
+          "revision": 8,
+          "token": 8,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [
+              {
+                "name": "Éditeur",
+                "executable": "C:\\Apps\\Editor.EXE"
+              },
+              {
+                "name": "Explorer",
+                "executable": "C:\\Windows\\explorer.exe"
+              }
+            ],
+            "formats": [
+              "png",
+              "txt"
+            ],
+            "tabCounts": {
+              "all": 1,
+              "text": 0,
+              "link": 0,
+              "code": 1,
+              "image": 0,
+              "file": 0,
+              "color": 0,
+              "Work": 0
+            },
+            "languages": [
+              "typescript"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "files": [
+    "CURRENT",
+    "derived/search/trigram-v2/generation-11.envelope",
+    "generations/generation-11/COMMITTED",
+    "generations/generation-11/catalog.envelope",
+    "generations/generation-11/quick-slots.envelope",
+    "generations/generation-11/shared-settings.envelope",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002d6.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002d8.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002da.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002dc.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002de.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002e0.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002e2.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002e4.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002e6.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002e8.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002ea.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002ec.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002ee.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002f0.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002f2.json",
+    "mailbox/outgoing/00000000-0000-4000-8000-0000000002f4.json",
+    "manifest.json",
+    "objects/clips/1e4fc1a1e0b2fabf1ac9238069c32a2d6797902aead7e5e89ad04ec4085d75f8/generation-7.envelope",
+    "objects/clips/596df4b3f517c0bffbe01c8c9332cfd25a274206cd0b8429d9c67efa4a86a35c/generation-2.envelope",
+    "objects/clips/974525f0d4384a50bec9b73264369e274e5cfb3b9e76e13133bd7ece666c045d/generation-2.envelope",
+    "objects/clips/aecc727b4df10ebfd5ec965cc104082d8f908d3477542d96d807b272d394e01f/generation-2.envelope",
+    "objects/clips/b087639e379b94a77a480e062b00f1bd8ecdda68102db7a8fc7737d4768ed19f/generation-2.envelope",
+    "objects/clips/b087639e379b94a77a480e062b00f1bd8ecdda68102db7a8fc7737d4768ed19f/generation-8.envelope",
+    "objects/clips/bc1098aa86d1e217261c3ed2ba349eebdafe49328d3fefc5af0f2e22a7d0e915/generation-9.envelope",
+    "objects/clips/d6dcd296a753dc97efbe8fb65d71adc6a4181e696abfb57235e361f03cfd0173/generation-9.envelope",
+    "objects/clips/f97a16100a6c639a47aecd768f2b44754f92fa6a19e7ee1bf387336cbd1c653b/generation-2.envelope",
+    "objects/link-previews/f625f923b38ba639ba3738028ea847816f98935684ba9304645a3e2460bfceda/generation-4.envelope",
+    "objects/thumbnails/d230c88374d9ec0242996e535e4a934b3089e75f568228098bc8faef985cb143/generation-2.envelope",
+    "objects/thumbnails/fb0f8b2caa7c23c9424e92bf2aa333ff46c9c106e1fa2ab3bd8d861103954ee0/generation-2.envelope"
+  ]
+}

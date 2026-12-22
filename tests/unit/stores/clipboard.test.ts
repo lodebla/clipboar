@@ -1,6 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { setActivePinia, createPinia } from "pinia";
-import { useClipboardStore } from "../../../src/stores/clipboard";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { createClipboardStore, type ClipboardStore } from "../../../src/stores/clipboard";
 import { CLIPBOARD_MESSAGES } from "../../../src/shared/clipboard-messages";
 import { replaceHistory } from "../../../src/shared/history-engine";
 import type { ClipboardItem } from "../../../src/shared/types";
@@ -150,21 +149,17 @@ vi.stubGlobal("chrome", {
     },
     onChanged: {
       addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
   },
 });
 
-vi.stubGlobal("process", {
-  ...process,
-  env: { ...process.env, MODE: "bex" },
-});
 
 describe("useClipboardStore", () => {
-  let store: ReturnType<typeof useClipboardStore>;
+  let store: ClipboardStore;
 
   beforeEach(() => {
-    setActivePinia(createPinia());
-    store = useClipboardStore();
+    store = createClipboardStore();
     mockHistory = [];
     mockRevision = 0;
     mockQuickSlots = [];
@@ -172,6 +167,8 @@ describe("useClipboardStore", () => {
     mockRuntimeListeners.length = 0;
     vi.clearAllMocks();
   });
+
+  afterEach(() => store.dispose());
 
   describe("browser snapshot boundary", () => {
     it("refreshes the Settings history and slots after a generic invalidation", async () => {
@@ -450,6 +447,29 @@ describe("useClipboardStore", () => {
       expect(store.settings.tooltipShowIcon).toBe(true);
       expect(document.documentElement.dataset.theme).toBe("nord");
       logError.mockRestore();
+    });
+
+    it("keeps newer local edits when an older save is acknowledged", async () => {
+      mockSyncGet.mockResolvedValue({ settings: { armoryHistoryLimit: 20 } });
+      mockSyncSet.mockResolvedValue(undefined);
+      await store.loadSettings();
+      const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0]?.[0];
+      expect(listener).toBeDefined();
+
+      store.updateSettings({ armoryHistoryLimit: 19 });
+      await store.saveSettings();
+      store.updateSettings({ armoryHistoryLimit: 18 });
+      listener?.(
+        { settings: { newValue: { armoryHistoryLimit: 19, themeName: "light" } } },
+        "sync",
+      );
+      expect(store.settings).toMatchObject({ armoryHistoryLimit: 18, themeName: "light" });
+
+      await store.saveSettings();
+      listener?.({ settings: { newValue: { armoryHistoryLimit: 18 } } }, "sync");
+      store.updateSettings({ armoryHistoryLimit: 18 });
+      listener?.({ settings: { newValue: { armoryHistoryLimit: 7 } } }, "sync");
+      expect(store.settings.armoryHistoryLimit).toBe(7);
     });
 
   });

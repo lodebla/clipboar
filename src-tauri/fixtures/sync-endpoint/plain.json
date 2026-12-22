@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "profileId": "fixture-profile",
+  "profileRoot": "/fixture/profile",
+  "profileMode": "plain",
+  "endpoint": "/fixture/cfg/desktop-fixture.sock",
+  "mailboxQuotaBytes": 536870912
+}

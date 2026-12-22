@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, tauri, "ci/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,15 +16,36 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      TZ: UTC
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Both Cargo workspaces share CARGO_TARGET_DIR (native/target). rust-cache prunes
+      # the target dir once per listed workspace, keeping only that workspace's
+      # dependencies, so listing both would keep only their intersection. src-tauri
+      # depends on every native crate, so its dependency set covers both workspaces.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - name: Install Tauri Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npx vitest run
+      - run: npm run build:desktop-ui
+      - run: npm run test:rust
+      - run: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets -- -D warnings
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --all-features -- -D warnings
 
   build-extension:
     runs-on: ubuntu-latest
@@ -38,6 +60,673 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx quasar build -m bex -T ${{ matrix.target }}
+      - run: node scripts/build-extension.mjs ${{ matrix.target }}
       - name: Check the built manifest
         run: node -e "const m=require('./dist/bex-${{ matrix.target }}/manifest.json'); if(m.version!==require('./package.json').version) process.exit(1)"
+
+  # Unsigned Windows installer, built with the repository's own wrapper. Signing
+  # credentials are absent, so sign-windows.mjs leaves every binary unsigned.
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build unsigned installer
+        shell: pwsh
+        run: |
+          $start = Get-Date
+          npm run build:desktop:windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $seconds = [int]((Get-Date) - $start).TotalSeconds
+          "BUILD_SECONDS=$seconds" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Locate installer
+        id: installer
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $setup = Get-Item -LiteralPath (Join-Path $env:CARGO_TARGET_DIR "x86_64-pc-windows-msvc/release/bundle/nsis/ClipBoard Manager_${version}_x64-setup.exe")
+          $sha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "path=$($setup.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          @(
+            "### Unsigned Windows installer"
+            ""
+            "| File | Size | SHA-256 | Build step |"
+            "| --- | --- | --- | --- |"
+            "| ``$($setup.Name)`` | $($setup.Length) bytes ($([math]::Round($setup.Length / 1MB, 2)) MiB) | ``$sha256`` | $($env:BUILD_SECONDS) s |"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+
+  # The installed app does its job (tests/windows/app-roundtrip/roundtrip.mjs): text copied in
+  # Notepad reaches its history; an item chosen in the Tooltip is pasted into Notepad, Edge and
+  # Firefox and read back; the same paste into a Notepad that stops running for 1 s just before Enter
+  # lands, and is refused if another window takes the foreground meanwhile;
+  # image round trip; global shortcuts and tray; a paste into a closed target leaves the clip on the
+  # clipboard and raises a Windows toast. All user input is real (SendInput).
+  windows-app-roundtrip:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      APP_ROUNDTRIP_INSTALLER_DIR: installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner input probe (session, foreground, SendInput, clipboard)
+        run: node tests/windows/app-roundtrip/roundtrip.mjs probe
+      - name: Silent install
+        run: node tests/windows/app-roundtrip/roundtrip.mjs install
+      - name: First start and first run
+        run: node tests/windows/app-roundtrip/roundtrip.mjs start
+      - name: 1a Text copied in Notepad is the newest history item
+        run: node tests/windows/app-roundtrip/roundtrip.mjs copy
+      - name: 1b Chosen item pasted into Notepad, Edge and Firefox
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs paste
+      - name: 1f 1g Busy Notepad, pasted or refused when another window takes over
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs busy
+      - name: 1d Global shortcuts and tray icon
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs shortcut-tray
+      - name: 1c Image copied and pasted
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs image
+      - name: 1e Paste into a closed target is notified
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs refusal
+      - name: Stop the app
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs stop
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: node tests/windows/app-roundtrip/roundtrip.mjs summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-app-roundtrip-diagnostics
+          path: ${{ runner.temp }}/app-roundtrip
+          if-no-files-found: warn
+
+  # The desktop E2E specs (tests/e2e-desktop) and the paste matrix (tests/windows/paste-matrix.ts)
+  # on Windows: debug E2E app driven through tauri-driver/msedgedriver, run de-elevated
+  # (tests/windows/desktop-e2e/prepare.ps1 says why); matrix against Notepad, Chrome, Edge, Firefox.
+  # Manual while known red (docs/windows-desktop-validation.md): workflow_dispatch or ci/e2e* refs.
+  windows-desktop-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/e2e') }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      MATRIX_APPS: notepad,chrome,edge,firefox
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the E2E app, seed-profile, paste-interop and tauri-driver
+        run: |
+          npm run build:extension:chrome
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build:desktop-ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # tauri.windows.conf.json bundles the host as a resource; tauri-build needs it to exist.
+          node scripts/build-native-host.mjs --target win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --manifest-path src-tauri/Cargo.toml -p clipboard-desktop --features e2e,custom-protocol
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --manifest-path src-tauri/Cargo.toml -p desktop-e2e-tools --bin seed-profile --bin paste-interop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: WebView2 driver, gsudo and checkout permissions
+        run: ./tests/windows/desktop-e2e/prepare.ps1
+      - name: Desktop E2E specs (de-elevated)
+        id: specs
+        continue-on-error: true
+        # A hung spec must fail the step, not the job: the report and the diagnostics upload still run.
+        timeout-minutes: 40
+        env:
+          CLIPBOARD_DESKTOP_E2E_SKIP_BUILD: "1"
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'desktop-e2e'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $envFile = Join-Path $out 'env.json'
+          Get-ChildItem env: | Select-Object Name, Value | ConvertTo-Json | Set-Content -LiteralPath $envFile -Encoding utf8
+          & $env:GSUDO --integrity Medium pwsh -NoProfile -File tests/windows/desktop-e2e/run-specs.ps1 -EnvFile $envFile -OutDir $out
+          "gsudo exit: $LASTEXITCODE"
+          if (Test-Path (Join-Path $out 'specs.log')) { "----- specs.log -----"; Get-Content (Join-Path $out 'specs.log') }
+          $exit = if (Test-Path (Join-Path $out 'specs.exit')) { [int](Get-Content (Join-Path $out 'specs.exit')) } else { 1 }
+          exit $exit
+      - name: Desktop E2E spec table
+        if: ${{ !cancelled() }}
+        run: node tests/windows/desktop-e2e/report.mjs specs
+      - name: Paste matrix (Notepad, Chrome, Edge, Firefox)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          npx playwright install firefox
+          npx tsx tests/windows/paste-matrix.ts --apps $env:MATRIX_APPS --repetitions 3 --report artifacts/paste-matrix.json
+          "paste-matrix exit: $LASTEXITCODE (non-zero also when the plan is partial)"
+      - name: Paste matrix table
+        if: ${{ !cancelled() }}
+        run: node tests/windows/desktop-e2e/report.mjs matrix artifacts/paste-matrix.json $env:MATRIX_APPS
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-desktop-e2e-diagnostics
+          path: |
+            ${{ runner.temp }}/desktop-e2e
+            .artifacts/browser-qa/desktop-e2e
+            artifacts/paste-matrix.json
+          if-no-files-found: warn
+
+  # The native-messaging host's in-process registry adapter (WindowsRegistry) against the real
+  # HKCU registry: the RegistryPort contract tests in native_host_registration.rs, Windows only.
+  windows-registry-port:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native/target
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../native/target
+          cache-on-failure: true
+      - name: RegistryPort contract on the Windows registry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $output = cargo test --manifest-path src-tauri/Cargo.toml -p desktop-services --test native_host_registration -- windows_registry_port:: 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $output
+          if ($code -ne 0) { exit $code }
+          # A filter that matches nothing passes: require the four Windows tests.
+          if ($output -notmatch 'test result: ok\. 4 passed') { Write-Host '::error::Expected the 4 windows_registry_port tests to pass'; exit 1 }
+
+  # The Electron app's installer (0.11.2, the last Electron release) for the upgrade job. The public
+  # repository has no release asset, so it is built unsigned from main at the 0.11.2 commit with the
+  # release workflow's command (npm run build:electron), and cached by that commit.
+  windows-electron-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      ELECTRON_COMMIT: 2cae994757820deeb794eeddf410d9b6c468a486
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: electron-installer
+          key: electron-installer-0.11.2-${{ env.ELECTRON_COMMIT }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ELECTRON_COMMIT }}
+          path: electron-src
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron-src/package-lock.json
+      - name: Build the Electron 0.11.2 installer from main
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: electron-src
+        run: |
+          $start = Get-Date
+          # main's lock was written by npm 11; npm 10 (bundled with Node 22) rejects it as out of
+          # sync (app-builder-lib's nested @noble/hashes 2.4.0), so install with npm 11.
+          npx --yes npm@11 ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $npmSeconds = [int]((Get-Date) - $start).TotalSeconds
+          npm run build:electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $seconds = [int]((Get-Date) - $start).TotalSeconds
+          New-Item -ItemType Directory -Force -Path ../electron-installer | Out-Null
+          Copy-Item -LiteralPath 'dist/electron/Packaged/ClipBoard Manager Setup 0.11.2.exe' -Destination ../electron-installer/
+          "ELECTRON_BUILD=built in $seconds s (npm ci $npmSeconds s, build:electron $($seconds - $npmSeconds) s)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Describe the installer
+        run: |
+          $setup = Get-Item -LiteralPath 'electron-installer/ClipBoard Manager Setup 0.11.2.exe'
+          $sha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $build = if ($env:ELECTRON_BUILD) { $env:ELECTRON_BUILD } else { 'restored from the cache (key electron-installer-0.11.2-<commit>)' }
+          @(
+            "### Electron 0.11.2 installer (built from main $($env:ELECTRON_COMMIT.Substring(0, 7)), unsigned)"
+            ""
+            "| File | Size | SHA-256 | Build |"
+            "| --- | --- | --- | --- |"
+            "| ``$($setup.Name)`` | $($setup.Length) bytes | ``$sha256`` | $build |"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          Write-Host "$($setup.FullName) $($setup.Length) bytes SHA-256 $sha256; $build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer/*.exe
+          if-no-files-found: error
+
+  # Upgrade from the Electron app on a clean runner (tests/windows/electron-upgrade.ps1): Electron
+  # 0.11.2 installed and given data through the app, the Tauri installer run beside it, the Tauri
+  # first start on that profile, autostart, both uninstall orders. The summary phase is the gate.
+  windows-electron-upgrade:
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [plain, encrypted]
+        electron-at-install: [closed, running]
+    env:
+      UPGRADE_PROFILE_MODE: ${{ matrix.profile }}
+      UPGRADE_ELECTRON_AT_INSTALL: ${{ matrix.electron-at-install }}
+      UPGRADE_TAURI_INSTALLER_DIR: tauri-installer
+      UPGRADE_ELECTRON_INSTALLER_DIR: electron-installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner, baseline and expectations
+        run: ./tests/windows/electron-upgrade.ps1 -Phase environment
+      - name: Install Electron 0.11.2
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-install
+      - name: Electron first run and data
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-data
+      - name: Install the Tauri app over it
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-install
+      - name: Tauri first start on the Electron profile
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-first-start
+      - name: Autostart at logon
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase autostart
+      - name: Uninstall Tauri, Electron keeps working
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase uninstall-tauri
+      - name: Uninstall Electron, Tauri keeps working
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase uninstall-electron
+      - name: Findings and criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-electron-upgrade-${{ matrix.profile }}-${{ matrix.electron-at-install }}
+          path: ${{ runner.temp }}/electron-upgrade
+          if-no-files-found: warn
+
+  # Upgrade from the Electron app with a realistic profile (WIN14; same script, UPGRADE_PROFILE_SIZE
+  # =large): 3000 texts and 100 images created by Electron 0.11.2, every item hashed through
+  # getPayload in Electron and compared in the Tauri app; Tauri writes, Electron 0.11.2 and Tauri
+  # read them back; encrypted: the passphrase path with the DPAPI key unusable, in both apps.
+  # Manual (workflow_dispatch, or a push to ci/upgrade*): seeding 3000 texts and 100 images through
+  # Electron 0.11.2 takes 55 min on a plain profile (run 48509136398). Encrypted, Electron imported
+  # 1340 clips in 34 min and then needed over 30 min for the next 651, so that leg seeds 1000 texts
+  # and 50 images to fit in the timeout.
+  windows-electron-upgrade-large:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/ci/upgrade') }}
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { profile: plain, texts: '3000', images: '100' }
+          - { profile: encrypted, texts: '1000', images: '50' }
+    env:
+      UPGRADE_PROFILE_MODE: ${{ matrix.profile }}
+      UPGRADE_PROFILE_SIZE: large
+      UPGRADE_ELECTRON_AT_INSTALL: closed
+      UPGRADE_TAURI_INSTALLER_DIR: tauri-installer
+      UPGRADE_ELECTRON_INSTALLER_DIR: electron-installer
+      UPGRADE_LARGE_TEXTS: ${{ matrix.texts }}
+      UPGRADE_LARGE_IMAGES: ${{ matrix.images }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner, baseline and expectations
+        run: ./tests/windows/electron-upgrade.ps1 -Phase environment
+      - name: Install Electron 0.11.2
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-install
+      - name: Electron first run and data
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-data
+      - name: Large profile through Electron, reference digest
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-seed
+      - name: Electron with the DPAPI key unusable (encrypted)
+        if: ${{ !cancelled() && matrix.profile == 'encrypted' }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase electron-passphrase
+      - name: Install the Tauri app
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-install
+      - name: Tauri first start on the large profile
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-first-start
+      - name: Tauri writes, Electron 0.11.2 and Tauri read them back
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase large-round-trip
+      - name: Tauri with the DPAPI key unusable (encrypted)
+        if: ${{ !cancelled() && matrix.profile == 'encrypted' }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase tauri-passphrase
+      - name: Findings and criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/electron-upgrade.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-electron-upgrade-large-${{ matrix.profile }}
+          path: ${{ runner.temp }}/electron-upgrade
+          if-no-files-found: warn
+
+  # First start of that installer on a clean runner (tests/windows/first-start-smoke.ps1):
+  # silent install, first run, ready signal, process-creation audit, Defender scans,
+  # cold/warm start-up and idle memory, silent uninstall. The summary phase is the gate.
+  windows-first-start:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      FIRST_START_INSTALLER_DIR: installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner environment
+        run: ./tests/windows/first-start-smoke.ps1 -Phase environment
+      - name: Process-creation audit
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-setup
+      - name: Defender definitions and installer scan
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installer
+      - name: Silent install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase install
+      - name: First start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase first-start
+      - name: Cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase timed-starts
+      - name: Registry errors at start
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase registry-errors
+      - name: Defender scan of the installed folder
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed
+      - name: Silent uninstall with the app running
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase uninstall
+      - name: Defender detection history after the last launch
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-history
+      - name: Shells and script hosts started by the app
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-check
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase summary
+      - name: Diagnostics
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase diagnostics
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-first-start-diagnostics
+          path: ${{ runner.temp }}/first-start
+          if-no-files-found: warn
+
+  windows-standard-user:
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      FIRST_START_INSTALLER_DIR: installer
+      FIRST_START_STANDARD_USER: clipuser
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Runner environment
+        run: ./tests/windows/first-start-smoke.ps1 -Phase environment
+      - name: Standard user
+        run: ./tests/windows/first-start-smoke.ps1 -Phase standard-user
+      - name: Process-creation and write audit
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-setup
+      - name: Defender definitions and installer scan
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installer
+      - name: Silent per-user install as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase install
+      - name: First start and first run as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase first-start
+      - name: Second start, token and windows
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase second-start
+      - name: Defender scan of the installed folder
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-installed
+      - name: Silent uninstall as the standard user
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase uninstall
+      - name: Defender detection history after the last launch
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase defender-history
+      - name: Processes started by the app and their accounts
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase audit-check
+      - name: Writes outside the profile and HKCU
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase write-audit
+      - name: Criteria
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase summary
+      - name: Diagnostics
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/first-start-smoke.ps1 -Phase diagnostics
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-standard-user-diagnostics
+          path: ${{ runner.temp }}/first-start
+          if-no-files-found: warn
+
+  # Memory and start time of the Electron app (0.11.2) and the Tauri app measured the same way on
+  # one runner (tests/windows/app-footprint.ps1, driver app-footprint-cdp.mjs): each app installed,
+  # measured and uninstalled with its leftovers deleted before the other is installed (they share
+  # %APPDATA%\ClipBoard Manager), in both orders, one runner per order. The summary phase fails only
+  # when a measurement could not be taken, never on a threshold.
+  windows-app-footprint:
+    needs: [windows-installer, windows-electron-installer]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - order: electron-first
+            first: electron
+            second: tauri
+          - order: tauri-first
+            first: tauri
+            second: electron
+    env:
+      FOOTPRINT_APPS: ${{ matrix.first }},${{ matrix.second }}
+      FOOTPRINT_TAURI_INSTALLER_DIR: tauri-installer
+      FOOTPRINT_ELECTRON_INSTALLER_DIR: electron-installer
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-unsigned
+          path: tauri-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-electron-installer-0.11.2
+          path: electron-installer
+      - name: Runner hardware and software
+        run: ./tests/windows/app-footprint.ps1 -Phase environment
+      - name: ${{ matrix.first }} install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase install -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} first start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase first-start -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase timed-starts -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} history import
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase seed -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} starts and idle memory with history
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase history-idle -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} Tooltip opens and process breakdown
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase tooltip -App ${{ matrix.first }}
+      - name: ${{ matrix.first }} uninstall and clean-up
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase uninstall -App ${{ matrix.first }}
+      - name: ${{ matrix.second }} install
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase install -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} first start and first run
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase first-start -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} cold and warm starts, idle memory
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase timed-starts -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} history import
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase seed -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} starts and idle memory with history
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase history-idle -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} Tooltip opens and process breakdown
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase tooltip -App ${{ matrix.second }}
+      - name: ${{ matrix.second }} uninstall and clean-up
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase uninstall -App ${{ matrix.second }}
+      - name: Comparison table
+        if: ${{ !cancelled() }}
+        run: ./tests/windows/app-footprint.ps1 -Phase summary
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-app-footprint-${{ matrix.order }}
+          path: ${{ runner.temp }}/app-footprint
+          if-no-files-found: warn

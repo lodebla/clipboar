@@ -1,0 +1,4784 @@
+{
+  "schemaVersion": 1,
+  "runtime": "electron",
+  "environment": {
+    "host": {
+      "capturedAt": "2026-11-05T12:37:02.127Z",
+      "os": "Ubuntu 24.04.4 LTS",
+      "kernel": "6.8.0-117-generic",
+      "arch": "x64",
+      "cpuModel": "AMD Ryzen 7 9700X 8-Core Processor",
+      "cpuCount": 4,
+      "totalMemoryKiB": 8131944,
+      "swapTotalKiB": 2097148,
+      "cgroup": {
+        "cpuMax": null,
+        "memoryMax": null
+      },
+      "display": ":0",
+      "load": {
+        "at": "2026-11-05T12:37:02.127Z",
+        "loadAverage": [
+          2.84,
+          2.27,
+          1.87
+        ],
+        "runnable": "4/441",
+        "memAvailableKiB": 7084444,
+        "swapTotalKiB": 2097148,
+        "swapFreeKiB": 1832476,
+        "pressureSomeAvg10": {
+          "cpu": 6.79,
+          "memory": 0,
+          "io": 17.37
+        },
+        "vm": {
+          "pswpin": 1090,
+          "pswpout": 66861,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 112780
+        }
+      }
+    },
+    "versions": {
+      "electron": "39.8.10",
+      "electronRuntimeFile": "39.8.10",
+      "playwright": "1.63.0",
+      "tsx": "4.23.13",
+      "launcherNode": "v24.22.1",
+      "xvfbPackage": "2:21.1.12-1ubuntu1.9",
+      "xorgServerPackage": "2:21.1.12-1ubuntu1.9"
+    },
+    "xvfb": {
+      "command": "xvfb-run -a (default server args)",
+      "defaultServerArgs": "-screen 0 1280x1024x24"
+    },
+    "oomScoreAdj": "800",
+    "baselineCheckout": {
+      "root": "/home/user/wt-electron-baseline",
+      "commit": "",
+      "subject": "",
+      "committedAt": "",
+      "dirtyFiles": []
+    },
+    "toolingCheckout": {
+      "root": "/home/user/wt-tauri",
+      "head": "",
+      "note": "scripts/perf and docs/perf are new, uncommitted files of the tooling worktree"
+    }
+  },
+  "build": {
+    "measuredCheckout": {
+      "root": "/home/user/wt-electron-baseline",
+      "commit": "",
+      "subject": "",
+      "committedAt": "",
+      "dirtyFiles": []
+    },
+    "checkoutAfterBuild": {
+      "root": "/home/user/wt-electron-baseline",
+      "commit": "",
+      "subject": "",
+      "committedAt": "",
+      "dirtyFiles": []
+    },
+    "wallSeconds": [
+      2.412225392,
+      7.479838047
+    ],
+    "runs": [
+      {
+        "run": 1,
+        "command": "node scripts/build-electron.mjs --skip-pkg",
+        "wallSeconds": 2.412225392,
+        "exitCode": 0,
+        "loadBefore": {
+          "at": "2026-11-05T12:37:02.432Z",
+          "loadAverage": [
+            2.84,
+            2.27,
+            1.87
+          ],
+          "runnable": "1/430",
+          "memAvailableKiB": 7106784,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1832476,
+          "pressureSomeAvg10": {
+            "cpu": 6.79,
+            "memory": 0,
+            "io": 17.37
+          },
+          "vm": {
+            "pswpin": 1090,
+            "pswpout": 66861,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 112784
+          }
+        },
+        "vm": {
+          "pswpin": 0,
+          "pswpout": 0,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 0
+        },
+        "outputTail": "vite v7.3.6 building client environment for production...\ntransforming...\n✓ 6362 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/desktop-ui/armory.html                               0.73 kB │ gzip:  0.38 kB\ndist/desktop-ui/first-run.html                            0.82 kB │ gzip:  0.40 kB\ndist/desktop-ui/tooltip.html                              0.82 kB │ gzip:  0.41 kB\ndist/desktop-ui/settings.html                             1.06 kB │ gzip:  0.45 kB\ndist/desktop-ui/assets/app-CJeULOMP.css                   1.02 kB │ gzip:  0.44 kB\ndist/desktop-ui/assets/first-run-iSgoUR1l.css             1.38 kB │ gzip:  0.51 kB\ndist/desktop-ui/assets/SurfaceRoot-D6A8AfFu.css           8.01 kB │ gzip:  1.95 kB\ndist/desktop-ui/assets/settings-InuXunZJ.css             20.59 kB │ gzip:  3.73 kB\ndist/desktop-ui/assets/IconLink-D0WUte86.js               0.31 kB │ gzip:  0.23 kB\ndist/desktop-ui/assets/history-date-Bz0f6s90.js           1.98 kB │ gzip:  0.91 kB\ndist/desktop-ui/assets/executable-identity-CGDh1Ddm.js    2.10 kB │ gzip:  0.69 kB\ndist/desktop-ui/assets/first-run-BBtvXqOv.js              5.19 kB │ gzip:  2.18 kB\ndist/desktop-ui/assets/SurfaceRoot-AjzEeNuK.js            7.94 kB │ gzip:  3.29 kB\ndist/desktop-ui/assets/paste-diagnostics-D5EgXziv.js     11.96 kB │ gzip:  4.54 kB\ndist/desktop-ui/assets/app-Dy5hs2ha.js                   22.38 kB │ gzip:  8.67 kB\ndist/desktop-ui/assets/SegmentedControl-CR-vh0x-.js      24.15 kB │ gzip:  7.87 kB\ndist/desktop-ui/assets/armory-wnLnLHDt.js                36.55 kB │ gzip: 10.50 kB\ndist/desktop-ui/assets/settings-By0cxQJI.js              59.41 kB │ gzip: 18.14 kB\ndist/desktop-ui/assets/tooltip-BuH370De.js              150.45 kB │ gzip: 38.35 kB\n✓ built in 1.65s\n\n  dist/electron/UnPackaged/electron-main.js  623.8kb\n\n⚡ Done in 32ms\n\n  dist/electron/UnPackaged/preload/electron-preload.cjs  75.8kb\n\n⚡ Done in 5ms\nElectron built: /home/user/wt-electron-baseline/dist/electron/UnPackaged\n"
+      },
+      {
+        "run": 2,
+        "command": "node scripts/build-electron.mjs --skip-pkg",
+        "wallSeconds": 7.479838047,
+        "exitCode": 0,
+        "loadBefore": {
+          "at": "2026-11-05T12:37:04.845Z",
+          "loadAverage": [
+            2.84,
+            2.27,
+            1.87
+          ],
+          "runnable": "1/430",
+          "memAvailableKiB": 6926180,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1832476,
+          "pressureSomeAvg10": {
+            "cpu": 6.27,
+            "memory": 0,
+            "io": 15.06
+          },
+          "vm": {
+            "pswpin": 1090,
+            "pswpout": 66861,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 112784
+          }
+        },
+        "vm": {
+          "pswpin": 0,
+          "pswpout": 0,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 0
+        },
+        "outputTail": "vite v7.3.6 building client environment for production...\ntransforming...\n✓ 6362 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/desktop-ui/armory.html                               0.73 kB │ gzip:  0.38 kB\ndist/desktop-ui/first-run.html                            0.82 kB │ gzip:  0.40 kB\ndist/desktop-ui/tooltip.html                              0.82 kB │ gzip:  0.41 kB\ndist/desktop-ui/settings.html                             1.06 kB │ gzip:  0.45 kB\ndist/desktop-ui/assets/app-CJeULOMP.css                   1.02 kB │ gzip:  0.44 kB\ndist/desktop-ui/assets/first-run-iSgoUR1l.css             1.38 kB │ gzip:  0.51 kB\ndist/desktop-ui/assets/SurfaceRoot-D6A8AfFu.css           8.01 kB │ gzip:  1.95 kB\ndist/desktop-ui/assets/settings-InuXunZJ.css             20.59 kB │ gzip:  3.73 kB\ndist/desktop-ui/assets/IconLink-D0WUte86.js               0.31 kB │ gzip:  0.23 kB\ndist/desktop-ui/assets/history-date-Bz0f6s90.js           1.98 kB │ gzip:  0.91 kB\ndist/desktop-ui/assets/executable-identity-CGDh1Ddm.js    2.10 kB │ gzip:  0.69 kB\ndist/desktop-ui/assets/first-run-BBtvXqOv.js              5.19 kB │ gzip:  2.18 kB\ndist/desktop-ui/assets/SurfaceRoot-AjzEeNuK.js            7.94 kB │ gzip:  3.29 kB\ndist/desktop-ui/assets/paste-diagnostics-D5EgXziv.js     11.96 kB │ gzip:  4.54 kB\ndist/desktop-ui/assets/app-Dy5hs2ha.js                   22.38 kB │ gzip:  8.67 kB\ndist/desktop-ui/assets/SegmentedControl-CR-vh0x-.js      24.15 kB │ gzip:  7.87 kB\ndist/desktop-ui/assets/armory-wnLnLHDt.js                36.55 kB │ gzip: 10.50 kB\ndist/desktop-ui/assets/settings-By0cxQJI.js              59.41 kB │ gzip: 18.14 kB\ndist/desktop-ui/assets/tooltip-BuH370De.js              150.45 kB │ gzip: 38.35 kB\n✓ built in 1.54s\n\n  dist/electron/UnPackaged/electron-main.js  623.8kb\n\n⚡ Done in 117ms\n\n  dist/electron/UnPackaged/preload/electron-preload.cjs  75.8kb\n\n⚡ Done in 6ms\nElectron built: /home/user/wt-electron-baseline/dist/electron/UnPackaged\n"
+      }
+    ],
+    "note": "Run 1 is the first build in the fresh worktree; the app directory of the last run is the one measured."
+  },
+  "bundle": {
+    "unpackagedApp": {
+      "path": "/home/user/wt-electron-baseline/dist/electron/UnPackaged",
+      "apparentBytes": 8061162,
+      "diskBytes": 8130560,
+      "files": 35,
+      "directories": 5,
+      "symlinks": 0,
+      "largest": [
+        {
+          "name": "ocr",
+          "apparentBytes": 6616577
+        },
+        {
+          "name": "electron-main.js",
+          "apparentBytes": 638812
+        },
+        {
+          "name": "assets",
+          "apparentBytes": 357496
+        },
+        {
+          "name": "icons",
+          "apparentBytes": 357390
+        },
+        {
+          "name": "preload",
+          "apparentBytes": 81737
+        },
+        {
+          "name": "LICENSE",
+          "apparentBytes": 1080
+        }
+      ]
+    },
+    "electronRuntime": {
+      "path": "/home/user/wt-electron-baseline/node_modules/electron/dist",
+      "apparentBytes": 297131556,
+      "diskBytes": 297304064,
+      "files": 74,
+      "directories": 3,
+      "symlinks": 0,
+      "largest": [
+        {
+          "name": "electron",
+          "apparentBytes": 199949528
+        },
+        {
+          "name": "locales",
+          "apparentBytes": 45595590
+        },
+        {
+          "name": "LICENSES.chromium.html",
+          "apparentBytes": 15104326
+        },
+        {
+          "name": "icudtl.dat",
+          "apparentBytes": 10467680
+        },
+        {
+          "name": "resources.pak",
+          "apparentBytes": 6490942
+        },
+        {
+          "name": "libGLESv2.so",
+          "apparentBytes": 6344512
+        },
+        {
+          "name": "libvk_swiftshader.so",
+          "apparentBytes": 4702944
+        },
+        {
+          "name": "libffmpeg.so",
+          "apparentBytes": 2681824
+        }
+      ]
+    },
+    "combinedApparentBytes": 305192718,
+    "combinedDiskBytes": 305434624,
+    "compressedEstimates": [
+      {
+        "tool": "gzip -9",
+        "command": "tar -cf - -C '/home/user/wt-electron-baseline/dist/electron' 'UnPackaged' -C '/home/user/wt-electron-baseline/node_modules/electron' 'dist' | gzip -9 | wc -c",
+        "bytes": 118125148,
+        "seconds": 17.84403977
+      },
+      {
+        "tool": "xz -6 -T2",
+        "command": "tar -cf - -C '/home/user/wt-electron-baseline/dist/electron' 'UnPackaged' -C '/home/user/wt-electron-baseline/node_modules/electron' 'dist' | xz -6 -T2 | wc -c",
+        "bytes": 86829332,
+        "seconds": 45.790499303000004
+      }
+    ],
+    "zstd": "not installed on this box (`zstd` missing): gzip -9 is the required estimate, xz -6 a closer proxy for NSIS/LZMA",
+    "nativeHost": {
+      "dir": "/home/user/wt-electron-baseline/dist/native-host",
+      "files": [
+        {
+          "name": "clipboard-manager-host",
+          "bytes": 621656
+        }
+      ],
+      "note": "Linux host binary built earlier by scripts/build-native-host.mjs and copied from the tooling worktree; not rebuilt by this baseline"
+    },
+    "windowsInstaller": {
+      "buildable": false,
+      "reason": "The NSIS installer needs the Windows packaging step (wine/signing); `build-electron.mjs --skip-pkg` stops before it.",
+      "recordedBySourceControl": [
+        {
+          "version": "0.7.21",
+          "bytes": 122000000,
+          "precision": "approximate (stated in MB)",
+          "source": "docs/plans/desktop-app-implementation-plan.md:2630"
+        },
+        {
+          "version": "0.7.24",
+          "bytes": 122205658,
+          "precision": "exact",
+          "source": "docs/plans/desktop-app-implementation-plan.md:2720"
+        },
+        {
+          "version": "0.7.26",
+          "bytes": 122216341,
+          "precision": "exact",
+          "source": "docs/plans/desktop-app-implementation-plan.md:2729"
+        }
+      ],
+      "currentPackageVersion": "0.12.1"
+    }
+  },
+  "startup": {
+    "measuredAt": "2026-11-05T12:39:46.439Z",
+    "definition": "spawn of the Electron binary -> first launcher poll (every trayPollIntervalMs) that finds __clipboardDesktopE2E.runtime.trayMenu() non-empty; inspector (--inspect=0) attached; seeded = one profile reused by all launches, empty = fresh empty profile per launch",
+    "protocol": {
+      "launchesPerProfile": 5,
+      "trayPollIntervalMs": 10
+    },
+    "smoke": false,
+    "seededProfile": {
+      "userData": "/dev/shm/kb-perf-electron-WGE4VH",
+      "textClips": 10000,
+      "imageClips": 500,
+      "seedSeconds": 21.639806419,
+      "apparentBytes": 102380532,
+      "files": 21517
+    },
+    "seeded": {
+      "profile": "seeded",
+      "launches": [
+        {
+          "launch": 1,
+          "trayReadyMs": 1863.4315519999982,
+          "previousPollMs": 1853.1132399999988,
+          "polls": 125,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 1829.810596,
+            "nativeInitMs": 33.8740234375,
+            "wallClockFromSpawnMs": 1863
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 100.89975100000083
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2002.0546160000013,
+            "idlePct": 99.625
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:16.499Z",
+            "loadAverage": [
+              1.13,
+              1.94,
+              1.82
+            ],
+            "runnable": "1/440",
+            "memAvailableKiB": 6698776,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 0.82,
+              "memory": 0,
+              "io": 0.68
+            },
+            "vm": {
+              "pswpin": 1118,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113033
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 22
+          }
+        },
+        {
+          "launch": 2,
+          "trayReadyMs": 1858.7774239999999,
+          "previousPollMs": 1848.1171020000002,
+          "polls": 136,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 1843.587095,
+            "nativeInitMs": 15.77490234375,
+            "wallClockFromSpawnMs": 1859
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 109.81174499999906
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2001.0740770000011,
+            "idlePct": 99.49937421777221
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:20.466Z",
+            "loadAverage": [
+              1.2,
+              1.94,
+              1.82
+            ],
+            "runnable": "1/439",
+            "memAvailableKiB": 6707496,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 1.82,
+              "memory": 0,
+              "io": 1
+            },
+            "vm": {
+              "pswpin": 1118,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113056
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 3,
+          "trayReadyMs": 1902.6374939999987,
+          "previousPollMs": 1890.8117590000002,
+          "polls": 133,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 1889.077911,
+            "nativeInitMs": 13.27099609375,
+            "wallClockFromSpawnMs": 1902
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 146.74177200000122
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2001.0200159999986,
+            "idlePct": 99.62453066332917
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:24.436Z",
+            "loadAverage": [
+              1.2,
+              1.94,
+              1.82
+            ],
+            "runnable": "1/439",
+            "memAvailableKiB": 6718936,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 2.48,
+              "memory": 0,
+              "io": 1.47
+            },
+            "vm": {
+              "pswpin": 1118,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113056
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 4,
+          "trayReadyMs": 2049.9901910000044,
+          "previousPollMs": 2039.1958579999991,
+          "polls": 147,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 2034.692232,
+            "nativeInitMs": 16.008056640625,
+            "wallClockFromSpawnMs": 2050
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 97.8356780000031
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2000.6900000000023,
+            "idlePct": 99.24906132665832
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:28.487Z",
+            "loadAverage": [
+              1.19,
+              1.93,
+              1.81
+            ],
+            "runnable": "1/439",
+            "memAvailableKiB": 6752864,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 2.93,
+              "memory": 0,
+              "io": 1.79
+            },
+            "vm": {
+              "pswpin": 1118,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113056
+            }
+          },
+          "vm": {
+            "pswpin": 1,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 25
+          }
+        },
+        {
+          "launch": 5,
+          "trayReadyMs": 1840.0864789999978,
+          "previousPollMs": 1827.9301239999986,
+          "polls": 136,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 1824.461476,
+            "nativeInitMs": 15.555908203125,
+            "wallClockFromSpawnMs": 1840
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 99.75500500000635
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2000.2417700000005,
+            "idlePct": 99.24906132665832
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:32.636Z",
+            "loadAverage": [
+              1.17,
+              1.91,
+              1.81
+            ],
+            "runnable": "3/450",
+            "memAvailableKiB": 6597116,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 3.68,
+              "memory": 0,
+              "io": 2.84
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113081
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        }
+      ],
+      "trayReadyMs": {
+        "count": 5,
+        "median": 1863.4315519999982,
+        "min": 1840.0864789999978,
+        "max": 2049.9901910000044,
+        "mean": 1902.9846279999997
+      }
+    },
+    "empty": {
+      "profile": "empty",
+      "launches": [
+        {
+          "launch": 1,
+          "trayReadyMs": 281.1625520000016,
+          "previousPollMs": 265.9251860000004,
+          "polls": 11,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 264.086021,
+            "nativeInitMs": 16.262939453125,
+            "wallClockFromSpawnMs": 280
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 106.26104399999895
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2002.410914,
+            "idlePct": 99.12390488110138
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:36.579Z",
+            "loadAverage": [
+              1.08,
+              1.88,
+              1.8
+            ],
+            "runnable": "1/450",
+            "memAvailableKiB": 6580036,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 4.28,
+              "memory": 0,
+              "io": 2.69
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113081
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 2,
+          "trayReadyMs": 259.78235599999607,
+          "previousPollMs": 247.6265929999936,
+          "polls": 11,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 244.816209,
+            "nativeInitMs": 14.6298828125,
+            "wallClockFromSpawnMs": 259
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 93.42906299999595
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 1999.6636199999994,
+            "idlePct": 99.49874686716792
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:38.968Z",
+            "loadAverage": [
+              1.08,
+              1.88,
+              1.8
+            ],
+            "runnable": "1/441",
+            "memAvailableKiB": 6582056,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 3.05,
+              "memory": 0,
+              "io": 3.3
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113082
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 3,
+          "trayReadyMs": 286.5141889999941,
+          "previousPollMs": 275.5756760000004,
+          "polls": 11,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 271.044206,
+            "nativeInitMs": 15.39501953125,
+            "wallClockFromSpawnMs": 286
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 87.20688700000028
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2001.1208380000025,
+            "idlePct": 99.25
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:41.323Z",
+            "loadAverage": [
+              0.99,
+              1.85,
+              1.79
+            ],
+            "runnable": "1/438",
+            "memAvailableKiB": 6556004,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 2.86,
+              "memory": 0,
+              "io": 3.43
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113082
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 4,
+          "trayReadyMs": 287.830504000005,
+          "previousPollMs": 277.0767879999985,
+          "polls": 12,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 270.919823,
+            "nativeInitMs": 17.35009765625,
+            "wallClockFromSpawnMs": 288
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 84.61679399999412
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2001.421331999998,
+            "idlePct": 99.625
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:43.700Z",
+            "loadAverage": [
+              0.99,
+              1.85,
+              1.79
+            ],
+            "runnable": "1/435",
+            "memAvailableKiB": 6575628,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 2.7,
+              "memory": 0,
+              "io": 3.53
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113082
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        },
+        {
+          "launch": 5,
+          "trayReadyMs": 275.7377699999997,
+          "previousPollMs": 261.021811000006,
+          "polls": 12,
+          "readyOnFirstPoll": false,
+          "inApp": {
+            "sinceTimeOriginMs": 260.297382,
+            "nativeInitMs": 15.674072265625,
+            "wallClockFromSpawnMs": 275
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 87.37865900000179
+          },
+          "quietBefore": {
+            "reached": true,
+            "waitedMs": 2001.349055999999,
+            "idlePct": 98.49812265331664
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:39:46.075Z",
+            "loadAverage": [
+              0.91,
+              1.82,
+              1.78
+            ],
+            "runnable": "1/435",
+            "memAvailableKiB": 6582768,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 2.57,
+              "memory": 0,
+              "io": 3.43
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113082
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 0
+          }
+        }
+      ],
+      "trayReadyMs": {
+        "count": 5,
+        "median": 281.1625520000016,
+        "min": 259.78235599999607,
+        "max": 287.830504000005,
+        "mean": 278.2054741999993
+      }
+    }
+  },
+  "memory": {
+    "measuredAt": "2026-11-05T12:45:20.303Z",
+    "definition": "sum over the process tree of the launched pid of VmRSS (/proc/<pid>/status) and Pss (/proc/<pid>/smaps_rollup); idle = idleAfterTrayReadyMs after tray-ready with all overlays hidden, afterOverlays = idleAfterOverlaysMs after the Tooltip and the Armory were opened (cards rendered) and closed once; each reading is the median of memorySampleOffsetsMs snapshots; no inspector client attached during a reading",
+    "protocol": {
+      "idleAfterTrayReadyMs": 20000,
+      "idleAfterOverlaysMs": 60000,
+      "memorySampleOffsetsMs": [
+        0,
+        1000,
+        2000
+      ],
+      "memoryRepetitions": 3,
+      "unattendedAfterSpawnMs": 30000
+    },
+    "smoke": false,
+    "seededProfile": {
+      "userData": "/dev/shm/kb-perf-electron-P0WPjz",
+      "textClips": 10000,
+      "imageClips": 500,
+      "seedSeconds": 23.556351215,
+      "apparentBytes": 102376858,
+      "files": 21517
+    },
+    "result": {
+      "runs": [
+        {
+          "run": 1,
+          "trayReadyMs": 1960.362594000002,
+          "idle": {
+            "afterMs": 20000,
+            "actualAfterMs": 20025.46874,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 47741.659669,
+                "processCount": 8,
+                "rssKiB": 1014756,
+                "pssKiB": 484055,
+                "ussKiB": 315436,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 593636,
+                    "pssKiB": 221056
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79452,
+                    "pssKiB": 27926
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073,
+                    "ussKiB": 198264,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13212,
+                    "ussKiB": 920,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10585,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79452,
+                    "pssKiB": 27926,
+                    "ussKiB": 14652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117484,
+                    "pssKiB": 55945,
+                    "ussKiB": 31652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125536,
+                    "pssKiB": 49411,
+                    "ussKiB": 25596,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 119040,
+                    "pssKiB": 43118,
+                    "ussKiB": 19320,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 125768,
+                    "pssKiB": 48785,
+                    "ussKiB": 24272,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 48730.66032,
+                "processCount": 8,
+                "rssKiB": 1014896,
+                "pssKiB": 484195,
+                "ussKiB": 315576,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 593776,
+                    "pssKiB": 221196
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79452,
+                    "pssKiB": 27926
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073,
+                    "ussKiB": 198264,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13212,
+                    "ussKiB": 920,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10585,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79452,
+                    "pssKiB": 27926,
+                    "ussKiB": 14652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117484,
+                    "pssKiB": 55945,
+                    "ussKiB": 31652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125592,
+                    "pssKiB": 49467,
+                    "ussKiB": 25652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 119124,
+                    "pssKiB": 43202,
+                    "ussKiB": 19404,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 125768,
+                    "pssKiB": 48785,
+                    "ussKiB": 24272,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 49737.066589,
+                "processCount": 8,
+                "rssKiB": 1015080,
+                "pssKiB": 484314,
+                "ussKiB": 315696,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 593960,
+                    "pssKiB": 221321
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79452,
+                    "pssKiB": 27920
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 341668,
+                    "pssKiB": 235073,
+                    "ussKiB": 198264,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13210,
+                    "ussKiB": 920,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10585,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79452,
+                    "pssKiB": 27920,
+                    "ussKiB": 14652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117484,
+                    "pssKiB": 55943,
+                    "ussKiB": 31652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125636,
+                    "pssKiB": 49505,
+                    "ussKiB": 25696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 119264,
+                    "pssKiB": 43293,
+                    "ussKiB": 19480,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 125768,
+                    "pssKiB": 48785,
+                    "ussKiB": 24272,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 1014896,
+              "pssKiB": 484195,
+              "ussKiB": 315576,
+              "swapKiB": 0
+            }
+          },
+          "idleWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 338084
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 338073
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 338067
+            }
+          ],
+          "tooltip": {
+            "visible": true,
+            "rendered": true,
+            "ms": 8.733221999998932
+          },
+          "armory": {
+            "visible": true,
+            "rendered": true,
+            "ms": 4.958629000000656
+          },
+          "afterOverlays": {
+            "afterMs": 60000,
+            "actualAfterMs": 60011.282602,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 113816.871203,
+                "processCount": 8,
+                "rssKiB": 933816,
+                "pssKiB": 389144,
+                "ussKiB": 208956,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 249840,
+                    "pssKiB": 141369
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 604272,
+                    "pssKiB": 219934
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 249840,
+                    "pssKiB": 141369,
+                    "ussKiB": 103336,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13206,
+                    "ussKiB": 932,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10569,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841,
+                    "ussKiB": 14472,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 127880,
+                    "pssKiB": 59630,
+                    "ussKiB": 28904,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125380,
+                    "pssKiB": 46182,
+                    "ussKiB": 19776,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 121704,
+                    "pssKiB": 44612,
+                    "ussKiB": 19860,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123500,
+                    "pssKiB": 45735,
+                    "ussKiB": 20916,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 114815.82825,
+                "processCount": 8,
+                "rssKiB": 933868,
+                "pssKiB": 389196,
+                "ussKiB": 209008,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 249920,
+                    "pssKiB": 141449
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 604244,
+                    "pssKiB": 219906
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 249920,
+                    "pssKiB": 141449,
+                    "ussKiB": 103416,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13206,
+                    "ussKiB": 932,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10569,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841,
+                    "ussKiB": 14472,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 127880,
+                    "pssKiB": 59630,
+                    "ussKiB": 28904,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125380,
+                    "pssKiB": 46182,
+                    "ussKiB": 19776,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 121672,
+                    "pssKiB": 44580,
+                    "ussKiB": 19828,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123504,
+                    "pssKiB": 45739,
+                    "ussKiB": 20920,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 115819.785625,
+                "processCount": 8,
+                "rssKiB": 933872,
+                "pssKiB": 389200,
+                "ussKiB": 209012,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 249920,
+                    "pssKiB": 141449
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 604248,
+                    "pssKiB": 219910
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 337953,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 44,
+                    "rssKiB": 249920,
+                    "pssKiB": 141449,
+                    "ussKiB": 103416,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337955,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 53224,
+                    "pssKiB": 13206,
+                    "ussKiB": 932,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337956,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 52584,
+                    "pssKiB": 10569,
+                    "ussKiB": 760,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 337991,
+                    "ppid": 337953,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 79704,
+                    "pssKiB": 27841,
+                    "ussKiB": 14472,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338045,
+                    "ppid": 337955,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 127880,
+                    "pssKiB": 59630,
+                    "ussKiB": 28904,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338067,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 125380,
+                    "pssKiB": 46182,
+                    "ussKiB": 19776,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338073,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 121672,
+                    "pssKiB": 44580,
+                    "ussKiB": 19828,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 338084,
+                    "ppid": 337956,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123508,
+                    "pssKiB": 45743,
+                    "ussKiB": 20924,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 933868,
+              "pssKiB": 389196,
+              "ussKiB": 209008,
+              "swapKiB": 0
+            }
+          },
+          "afterOverlaysWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 338084
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 338073
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 338067
+            }
+          ],
+          "appInfo": {
+            "versions": {
+              "node": "22.22.1",
+              "acorn": "8.15.0",
+              "ada": "2.9.2",
+              "amaro": "1.1.5",
+              "ares": "1.34.6",
+              "brotli": "1.0.9",
+              "cjs_module_lexer": "2.2.0",
+              "cldr": "44.1",
+              "icu": "74.2",
+              "llhttp": "9.3.0",
+              "modules": "140",
+              "napi": "10",
+              "nbytes": "0.1.1",
+              "ncrypto": "0.0.1",
+              "nghttp2": "1.64.0",
+              "openssl": "0.0.0",
+              "simdjson": "4.2.4",
+              "simdutf": "7.3.3",
+              "sqlite": "3.51.2",
+              "tz": "2025b",
+              "undici": "6.23.0",
+              "unicode": "15.1",
+              "uv": "1.51.0",
+              "uvwasi": "0.0.23",
+              "v8": "14.2.231.22-electron.0",
+              "zlib": "1.3.1",
+              "zstd": "1.5.8",
+              "electron": "39.8.10",
+              "chrome": "142.0.7444.265"
+            },
+            "platform": "linux",
+            "arch": "x64",
+            "isPackaged": false,
+            "argv": [
+              "/home/user/wt-electron-baseline/node_modules/electron/dist/electron",
+              "--no-sandbox",
+              "--inspect=0",
+              "/home/user/wt-electron-baseline/dist/electron/UnPackaged"
+            ],
+            "gpuFeatureStatus": {
+              "2d_canvas": "unavailable_software",
+              "direct_rendering_display_compositor": "disabled_off_ok",
+              "gpu_compositing": "disabled_software",
+              "multiple_raster_threads": "enabled_on",
+              "opengl": "disabled_off",
+              "rasterization": "disabled_software",
+              "raw_draw": "disabled_off_ok",
+              "skia_graphite": "disabled_off",
+              "trees_in_viz": "disabled_off",
+              "video_decode": "disabled_software",
+              "video_encode": "disabled_software",
+              "vulkan": "disabled_off",
+              "webgl": "unavailable_software",
+              "webgl2": "unavailable_software",
+              "webgpu": "disabled_off",
+              "webnn": "unavailable_software"
+            },
+            "metrics": [
+              {
+                "pid": 337953,
+                "type": "Browser",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 337991,
+                "type": "Utility",
+                "name": "Network Service",
+                "serviceName": "network.mojom.NetworkService"
+              },
+              {
+                "pid": 338045,
+                "type": "GPU",
+                "name": null,
+                "serviceName": "GPU"
+              },
+              {
+                "pid": 338067,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 338073,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 338084,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              }
+            ]
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 83.29347699999926
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:40:12.715Z",
+            "loadAverage": [
+              0.94,
+              1.75,
+              1.76
+            ],
+            "runnable": "1/440",
+            "memAvailableKiB": 6748428,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 1.12,
+              "memory": 0,
+              "io": 0.25
+            },
+            "vm": {
+              "pswpin": 1119,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113082
+            }
+          },
+          "vm": {
+            "pswpin": 7,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 7
+          }
+        },
+        {
+          "run": 2,
+          "trayReadyMs": 1573.4005500000058,
+          "idle": {
+            "afterMs": 20000,
+            "actualAfterMs": 20016.613243999993,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 139541.808203,
+                "processCount": 8,
+                "rssKiB": 995472,
+                "pssKiB": 471647,
+                "ussKiB": 305316,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 587240,
+                    "pssKiB": 216558
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020,
+                    "ussKiB": 194988,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12806,
+                    "ussKiB": 836,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10315,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069,
+                    "ussKiB": 12520,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117740,
+                    "pssKiB": 55845,
+                    "ussKiB": 31504,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 11,
+                    "rssKiB": 123824,
+                    "pssKiB": 47756,
+                    "ussKiB": 23652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 117444,
+                    "pssKiB": 41564,
+                    "ussKiB": 17552,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 11,
+                    "rssKiB": 125096,
+                    "pssKiB": 48272,
+                    "ussKiB": 23568,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 140538.634821,
+                "processCount": 8,
+                "rssKiB": 995472,
+                "pssKiB": 471647,
+                "ussKiB": 305316,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 587240,
+                    "pssKiB": 216558
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020,
+                    "ussKiB": 194988,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12806,
+                    "ussKiB": 836,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10315,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069,
+                    "ussKiB": 12520,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117740,
+                    "pssKiB": 55845,
+                    "ussKiB": 31504,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 11,
+                    "rssKiB": 123824,
+                    "pssKiB": 47756,
+                    "ussKiB": 23652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 117444,
+                    "pssKiB": 41564,
+                    "ussKiB": 17552,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 11,
+                    "rssKiB": 125096,
+                    "pssKiB": 48272,
+                    "ussKiB": 23568,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 141537.430015,
+                "processCount": 8,
+                "rssKiB": 995472,
+                "pssKiB": 471647,
+                "ussKiB": 305316,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 587240,
+                    "pssKiB": 216558
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 336088,
+                    "pssKiB": 231020,
+                    "ussKiB": 194988,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12806,
+                    "ussKiB": 836,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10315,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72144,
+                    "pssKiB": 24069,
+                    "ussKiB": 12520,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117740,
+                    "pssKiB": 55845,
+                    "ussKiB": 31504,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 11,
+                    "rssKiB": 123824,
+                    "pssKiB": 47756,
+                    "ussKiB": 23652,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 117444,
+                    "pssKiB": 41564,
+                    "ussKiB": 17552,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 11,
+                    "rssKiB": 125096,
+                    "pssKiB": 48272,
+                    "ussKiB": 23568,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 995472,
+              "pssKiB": 471647,
+              "ussKiB": 305316,
+              "swapKiB": 0
+            }
+          },
+          "idleWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 339590
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 339579
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 339574
+            }
+          ],
+          "tooltip": {
+            "visible": true,
+            "rendered": true,
+            "ms": 6.33480899999995
+          },
+          "armory": {
+            "visible": true,
+            "rendered": true,
+            "ms": 4.303392000001622
+          },
+          "afterOverlays": {
+            "afterMs": 60000,
+            "actualAfterMs": 60012.032007,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 205609.862519,
+                "processCount": 8,
+                "rssKiB": 915836,
+                "pssKiB": 379030,
+                "ussKiB": 201916,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 246104,
+                    "pssKiB": 139239
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597584,
+                    "pssKiB": 215794
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 246104,
+                    "pssKiB": 139239,
+                    "ussKiB": 102080,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12804,
+                    "ussKiB": 848,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10306,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997,
+                    "ussKiB": 12460,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128092,
+                    "pssKiB": 59651,
+                    "ussKiB": 29096,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123976,
+                    "pssKiB": 45007,
+                    "ussKiB": 18452,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 118388,
+                    "pssKiB": 41331,
+                    "ussKiB": 16460,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123992,
+                    "pssKiB": 46695,
+                    "ussKiB": 21824,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 206607.807251,
+                "processCount": 8,
+                "rssKiB": 915448,
+                "pssKiB": 378642,
+                "ussKiB": 201528,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 246012,
+                    "pssKiB": 139147
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597288,
+                    "pssKiB": 215498
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 246012,
+                    "pssKiB": 139147,
+                    "ussKiB": 101988,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12804,
+                    "ussKiB": 848,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10306,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997,
+                    "ussKiB": 12460,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128092,
+                    "pssKiB": 59651,
+                    "ussKiB": 29096,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123976,
+                    "pssKiB": 45007,
+                    "ussKiB": 18452,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 118092,
+                    "pssKiB": 41035,
+                    "ussKiB": 16164,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123992,
+                    "pssKiB": 46695,
+                    "ussKiB": 21824,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 207609.096573,
+                "processCount": 8,
+                "rssKiB": 915448,
+                "pssKiB": 378642,
+                "ussKiB": 201528,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 246012,
+                    "pssKiB": 139147
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597288,
+                    "pssKiB": 215498
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 339426,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 46,
+                    "rssKiB": 246012,
+                    "pssKiB": 139147,
+                    "ussKiB": 101988,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339428,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51716,
+                    "pssKiB": 12804,
+                    "ussKiB": 848,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339429,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51420,
+                    "pssKiB": 10306,
+                    "ussKiB": 696,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339461,
+                    "ppid": 339426,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72148,
+                    "pssKiB": 23997,
+                    "ussKiB": 12460,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339547,
+                    "ppid": 339428,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128092,
+                    "pssKiB": 59651,
+                    "ussKiB": 29096,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339574,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123976,
+                    "pssKiB": 45007,
+                    "ussKiB": 18452,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339579,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 118092,
+                    "pssKiB": 41035,
+                    "ussKiB": 16164,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 339590,
+                    "ppid": 339429,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 123992,
+                    "pssKiB": 46695,
+                    "ussKiB": 21824,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 915448,
+              "pssKiB": 378642,
+              "ussKiB": 201528,
+              "swapKiB": 0
+            }
+          },
+          "afterOverlaysWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 339590
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 339579
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 339574
+            }
+          ],
+          "appInfo": {
+            "versions": {
+              "node": "22.22.1",
+              "acorn": "8.15.0",
+              "ada": "2.9.2",
+              "amaro": "1.1.5",
+              "ares": "1.34.6",
+              "brotli": "1.0.9",
+              "cjs_module_lexer": "2.2.0",
+              "cldr": "44.1",
+              "icu": "74.2",
+              "llhttp": "9.3.0",
+              "modules": "140",
+              "napi": "10",
+              "nbytes": "0.1.1",
+              "ncrypto": "0.0.1",
+              "nghttp2": "1.64.0",
+              "openssl": "0.0.0",
+              "simdjson": "4.2.4",
+              "simdutf": "7.3.3",
+              "sqlite": "3.51.2",
+              "tz": "2025b",
+              "undici": "6.23.0",
+              "unicode": "15.1",
+              "uv": "1.51.0",
+              "uvwasi": "0.0.23",
+              "v8": "14.2.231.22-electron.0",
+              "zlib": "1.3.1",
+              "zstd": "1.5.8",
+              "electron": "39.8.10",
+              "chrome": "142.0.7444.265"
+            },
+            "platform": "linux",
+            "arch": "x64",
+            "isPackaged": false,
+            "argv": [
+              "/home/user/wt-electron-baseline/node_modules/electron/dist/electron",
+              "--no-sandbox",
+              "--inspect=0",
+              "/home/user/wt-electron-baseline/dist/electron/UnPackaged"
+            ],
+            "gpuFeatureStatus": {
+              "2d_canvas": "unavailable_software",
+              "direct_rendering_display_compositor": "disabled_off_ok",
+              "gpu_compositing": "disabled_software",
+              "multiple_raster_threads": "enabled_on",
+              "opengl": "disabled_off",
+              "rasterization": "disabled_software",
+              "raw_draw": "disabled_off_ok",
+              "skia_graphite": "disabled_off",
+              "trees_in_viz": "disabled_off",
+              "video_decode": "disabled_software",
+              "video_encode": "disabled_software",
+              "vulkan": "disabled_off",
+              "webgl": "unavailable_software",
+              "webgl2": "unavailable_software",
+              "webgpu": "disabled_off",
+              "webnn": "unavailable_software"
+            },
+            "metrics": [
+              {
+                "pid": 339426,
+                "type": "Browser",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 339461,
+                "type": "Utility",
+                "name": "Network Service",
+                "serviceName": "network.mojom.NetworkService"
+              },
+              {
+                "pid": 339547,
+                "type": "GPU",
+                "name": null,
+                "serviceName": "GPU"
+              },
+              {
+                "pid": 339574,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 339579,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 339590,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              }
+            ]
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 70.563107999973
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:41:44.912Z",
+            "loadAverage": [
+              0.4,
+              1.35,
+              1.61
+            ],
+            "runnable": "1/436",
+            "memAvailableKiB": 6632364,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 0.08,
+              "memory": 0,
+              "io": 1.1
+            },
+            "vm": {
+              "pswpin": 1126,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113089
+            }
+          },
+          "vm": {
+            "pswpin": 2,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 11
+          }
+        },
+        {
+          "run": 3,
+          "trayReadyMs": 1381.1543829999864,
+          "idle": {
+            "afterMs": 20000,
+            "actualAfterMs": 20020.325889,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 231128.008607,
+                "processCount": 8,
+                "rssKiB": 994568,
+                "pssKiB": 473983,
+                "ussKiB": 308224,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 583964,
+                    "pssKiB": 215079
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623,
+                    "ussKiB": 198908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12521,
+                    "ussKiB": 744,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10247,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281,
+                    "ussKiB": 12624,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117972,
+                    "pssKiB": 55647,
+                    "ussKiB": 31224,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123004,
+                    "pssKiB": 47377,
+                    "ussKiB": 23280,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 116372,
+                    "pssKiB": 40990,
+                    "ussKiB": 17036,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 124596,
+                    "pssKiB": 48297,
+                    "ussKiB": 23704,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 232118.338315,
+                "processCount": 8,
+                "rssKiB": 994576,
+                "pssKiB": 473991,
+                "ussKiB": 308232,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 583972,
+                    "pssKiB": 215087
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623,
+                    "ussKiB": 198908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12521,
+                    "ussKiB": 744,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10247,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281,
+                    "ussKiB": 12624,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117972,
+                    "pssKiB": 55647,
+                    "ussKiB": 31224,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123004,
+                    "pssKiB": 47377,
+                    "ussKiB": 23280,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 116372,
+                    "pssKiB": 40990,
+                    "ussKiB": 17036,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 124604,
+                    "pssKiB": 48305,
+                    "ussKiB": 23712,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 233118.807751,
+                "processCount": 8,
+                "rssKiB": 994580,
+                "pssKiB": 473995,
+                "ussKiB": 308236,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 583976,
+                    "pssKiB": 215091
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 338328,
+                    "pssKiB": 234623,
+                    "ussKiB": 198908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12521,
+                    "ussKiB": 744,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10247,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24281,
+                    "ussKiB": 12624,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 117972,
+                    "pssKiB": 55647,
+                    "ussKiB": 31224,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 123004,
+                    "pssKiB": 47377,
+                    "ussKiB": 23280,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 11,
+                    "rssKiB": 116372,
+                    "pssKiB": 40990,
+                    "ussKiB": 17036,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 10,
+                    "rssKiB": 124608,
+                    "pssKiB": 48309,
+                    "ussKiB": 23716,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 994576,
+              "pssKiB": 473991,
+              "ussKiB": 308232,
+              "swapKiB": 0
+            }
+          },
+          "idleWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 340652
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 340637
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 340636
+            }
+          ],
+          "tooltip": {
+            "visible": true,
+            "rendered": true,
+            "ms": 4.774414999999863
+          },
+          "armory": {
+            "visible": true,
+            "rendered": true,
+            "ms": 4.945765999997093
+          },
+          "afterOverlays": {
+            "afterMs": 60000,
+            "actualAfterMs": 60016.90437000003,
+            "snapshots": [
+              {
+                "takenAtPerfMs": 297196.587943,
+                "processCount": 8,
+                "rssKiB": 915348,
+                "pssKiB": 381043,
+                "ussKiB": 203944,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 245560,
+                    "pssKiB": 140326
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597512,
+                    "pssKiB": 216520
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 245560,
+                    "pssKiB": 140326,
+                    "ussKiB": 103628,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12514,
+                    "ussKiB": 756,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10235,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197,
+                    "ussKiB": 12556,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128872,
+                    "pssKiB": 59482,
+                    "ussKiB": 28448,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 124976,
+                    "pssKiB": 46457,
+                    "ussKiB": 19908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 119152,
+                    "pssKiB": 42333,
+                    "ussKiB": 17276,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 122492,
+                    "pssKiB": 45499,
+                    "ussKiB": 20668,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 298192.14624,
+                "processCount": 8,
+                "rssKiB": 914992,
+                "pssKiB": 380687,
+                "ussKiB": 203588,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 245460,
+                    "pssKiB": 140226
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597256,
+                    "pssKiB": 216264
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 245460,
+                    "pssKiB": 140226,
+                    "ussKiB": 103528,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12514,
+                    "ussKiB": 756,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10235,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197,
+                    "ussKiB": 12556,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128872,
+                    "pssKiB": 59482,
+                    "ussKiB": 28448,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 124976,
+                    "pssKiB": 46457,
+                    "ussKiB": 19908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 118892,
+                    "pssKiB": 42073,
+                    "ussKiB": 17016,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 122496,
+                    "pssKiB": 45503,
+                    "ussKiB": 20672,
+                    "swapKiB": 0
+                  }
+                ]
+              },
+              {
+                "takenAtPerfMs": 299188.181497,
+                "processCount": 8,
+                "rssKiB": 915000,
+                "pssKiB": 380695,
+                "ussKiB": 203596,
+                "swapKiB": 0,
+                "byType": {
+                  "browser": {
+                    "count": 1,
+                    "rssKiB": 245460,
+                    "pssKiB": 140226
+                  },
+                  "zygote": {
+                    "count": 6,
+                    "rssKiB": 597264,
+                    "pssKiB": 216272
+                  },
+                  "utility": {
+                    "count": 1,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197
+                  }
+                },
+                "processes": [
+                  {
+                    "pid": 340506,
+                    "ppid": 337817,
+                    "name": "electron",
+                    "type": "browser",
+                    "subType": null,
+                    "label": "Browser",
+                    "threads": 43,
+                    "rssKiB": 245460,
+                    "pssKiB": 140226,
+                    "ussKiB": 103528,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340508,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 51092,
+                    "pssKiB": 12514,
+                    "ussKiB": 756,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340509,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": null,
+                    "threads": 1,
+                    "rssKiB": 50928,
+                    "pssKiB": 10235,
+                    "ussKiB": 704,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340541,
+                    "ppid": 340506,
+                    "name": "electron",
+                    "type": "utility",
+                    "subType": "network.mojom.NetworkService",
+                    "label": "Utility Network Service",
+                    "threads": 8,
+                    "rssKiB": 72276,
+                    "pssKiB": 24197,
+                    "ussKiB": 12556,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340610,
+                    "ppid": 340508,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "GPU GPU",
+                    "threads": 14,
+                    "rssKiB": 128872,
+                    "pssKiB": 59482,
+                    "ussKiB": 28448,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340636,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (tooltip window)",
+                    "threads": 10,
+                    "rssKiB": 124976,
+                    "pssKiB": 46457,
+                    "ussKiB": 19908,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340637,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (armory window)",
+                    "threads": 9,
+                    "rssKiB": 118892,
+                    "pssKiB": 42073,
+                    "ussKiB": 17016,
+                    "swapKiB": 0
+                  },
+                  {
+                    "pid": 340652,
+                    "ppid": 340509,
+                    "name": "electron",
+                    "type": "zygote",
+                    "subType": null,
+                    "label": "Tab (settings window)",
+                    "threads": 9,
+                    "rssKiB": 122504,
+                    "pssKiB": 45511,
+                    "ussKiB": 20680,
+                    "swapKiB": 0
+                  }
+                ]
+              }
+            ],
+            "median": {
+              "processCount": 8,
+              "rssKiB": 915000,
+              "pssKiB": 380695,
+              "ussKiB": 203596,
+              "swapKiB": 0
+            }
+          },
+          "afterOverlaysWindows": [
+            {
+              "name": "settings",
+              "visible": false,
+              "osProcessId": 340652
+            },
+            {
+              "name": "armory",
+              "visible": false,
+              "osProcessId": 340637
+            },
+            {
+              "name": "tooltip",
+              "visible": false,
+              "osProcessId": 340636
+            }
+          ],
+          "appInfo": {
+            "versions": {
+              "node": "22.22.1",
+              "acorn": "8.15.0",
+              "ada": "2.9.2",
+              "amaro": "1.1.5",
+              "ares": "1.34.6",
+              "brotli": "1.0.9",
+              "cjs_module_lexer": "2.2.0",
+              "cldr": "44.1",
+              "icu": "74.2",
+              "llhttp": "9.3.0",
+              "modules": "140",
+              "napi": "10",
+              "nbytes": "0.1.1",
+              "ncrypto": "0.0.1",
+              "nghttp2": "1.64.0",
+              "openssl": "0.0.0",
+              "simdjson": "4.2.4",
+              "simdutf": "7.3.3",
+              "sqlite": "3.51.2",
+              "tz": "2025b",
+              "undici": "6.23.0",
+              "unicode": "15.1",
+              "uv": "1.51.0",
+              "uvwasi": "0.0.23",
+              "v8": "14.2.231.22-electron.0",
+              "zlib": "1.3.1",
+              "zstd": "1.5.8",
+              "electron": "39.8.10",
+              "chrome": "142.0.7444.265"
+            },
+            "platform": "linux",
+            "arch": "x64",
+            "isPackaged": false,
+            "argv": [
+              "/home/user/wt-electron-baseline/node_modules/electron/dist/electron",
+              "--no-sandbox",
+              "--inspect=0",
+              "/home/user/wt-electron-baseline/dist/electron/UnPackaged"
+            ],
+            "gpuFeatureStatus": {
+              "2d_canvas": "unavailable_software",
+              "direct_rendering_display_compositor": "disabled_off_ok",
+              "gpu_compositing": "disabled_software",
+              "multiple_raster_threads": "enabled_on",
+              "opengl": "disabled_off",
+              "rasterization": "disabled_software",
+              "raw_draw": "disabled_off_ok",
+              "skia_graphite": "disabled_off",
+              "trees_in_viz": "disabled_off",
+              "video_decode": "disabled_software",
+              "video_encode": "disabled_software",
+              "vulkan": "disabled_off",
+              "webgl": "unavailable_software",
+              "webgl2": "unavailable_software",
+              "webgpu": "disabled_off",
+              "webnn": "unavailable_software"
+            },
+            "metrics": [
+              {
+                "pid": 340506,
+                "type": "Browser",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 340541,
+                "type": "Utility",
+                "name": "Network Service",
+                "serviceName": "network.mojom.NetworkService"
+              },
+              {
+                "pid": 340610,
+                "type": "GPU",
+                "name": null,
+                "serviceName": "GPU"
+              },
+              {
+                "pid": 340636,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 340637,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              },
+              {
+                "pid": 340652,
+                "type": "Tab",
+                "name": null,
+                "serviceName": null
+              }
+            ]
+          },
+          "quit": {
+            "graceful": true,
+            "exitCode": 0,
+            "signal": null,
+            "durationMs": 69.33932700002333
+          },
+          "loadBefore": {
+            "at": "2026-11-05T12:43:16.686Z",
+            "loadAverage": [
+              0.1,
+              0.99,
+              1.46
+            ],
+            "runnable": "1/435",
+            "memAvailableKiB": 6873344,
+            "swapTotalKiB": 2097148,
+            "swapFreeKiB": 1831452,
+            "pressureSomeAvg10": {
+              "cpu": 0,
+              "memory": 0,
+              "io": 0.33
+            },
+            "vm": {
+              "pswpin": 1128,
+              "pswpout": 67098,
+              "zswpin": 0,
+              "zswpout": 0,
+              "pgmajfault": 113100
+            }
+          },
+          "vm": {
+            "pswpin": 0,
+            "pswpout": 0,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 3
+          }
+        }
+      ],
+      "idle": {
+        "processCount": 8,
+        "rssKiB": 995472,
+        "pssKiB": 473991,
+        "ussKiB": 308232,
+        "swapKiB": 0
+      },
+      "afterOverlays": {
+        "processCount": 8,
+        "rssKiB": 915448,
+        "pssKiB": 380695,
+        "ussKiB": 203596,
+        "swapKiB": 0
+      }
+    },
+    "unattendedControl": {
+      "afterSpawnMs": 30000,
+      "reading": {
+        "afterMs": 30000,
+        "actualAfterMs": 30016.767559,
+        "snapshots": [
+          {
+            "takenAtPerfMs": 331320.074179,
+            "processCount": 8,
+            "rssKiB": 998536,
+            "pssKiB": 473429,
+            "ussKiB": 305876,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 1,
+                "rssKiB": 337652,
+                "pssKiB": 231889
+              },
+              "zygote": {
+                "count": 6,
+                "rssKiB": 588948,
+                "pssKiB": 217546
+              },
+              "utility": {
+                "count": 1,
+                "rssKiB": 71936,
+                "pssKiB": 23994
+              }
+            },
+            "processes": [
+              {
+                "pid": 341991,
+                "ppid": 337817,
+                "name": "electron",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 43,
+                "rssKiB": 337652,
+                "pssKiB": 231889,
+                "ussKiB": 195212,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341993,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52424,
+                "pssKiB": 13149,
+                "ussKiB": 1000,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341994,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52448,
+                "pssKiB": 10495,
+                "ussKiB": 696,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342027,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "utility",
+                "subType": "network.mojom.NetworkService",
+                "label": null,
+                "threads": 8,
+                "rssKiB": 71936,
+                "pssKiB": 23994,
+                "ussKiB": 12348,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342086,
+                "ppid": 341993,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 14,
+                "rssKiB": 117588,
+                "pssKiB": 56052,
+                "ussKiB": 31484,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342111,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 11,
+                "rssKiB": 123700,
+                "pssKiB": 47702,
+                "ussKiB": 23632,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342117,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 9,
+                "rssKiB": 116328,
+                "pssKiB": 40571,
+                "ussKiB": 16644,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342127,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 10,
+                "rssKiB": 126460,
+                "pssKiB": 49577,
+                "ussKiB": 24860,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 332312.24519,
+            "processCount": 8,
+            "rssKiB": 906536,
+            "pssKiB": 381365,
+            "ussKiB": 213812,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 1,
+                "rssKiB": 246168,
+                "pssKiB": 140402
+              },
+              "zygote": {
+                "count": 6,
+                "rssKiB": 588432,
+                "pssKiB": 216969
+              },
+              "utility": {
+                "count": 1,
+                "rssKiB": 71936,
+                "pssKiB": 23994
+              }
+            },
+            "processes": [
+              {
+                "pid": 341991,
+                "ppid": 337817,
+                "name": "electron",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 43,
+                "rssKiB": 246168,
+                "pssKiB": 140402,
+                "ussKiB": 103728,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341993,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52424,
+                "pssKiB": 13149,
+                "ussKiB": 1000,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341994,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52448,
+                "pssKiB": 10495,
+                "ussKiB": 696,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342027,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "utility",
+                "subType": "network.mojom.NetworkService",
+                "label": null,
+                "threads": 8,
+                "rssKiB": 71936,
+                "pssKiB": 23994,
+                "ussKiB": 12348,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342086,
+                "ppid": 341993,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 14,
+                "rssKiB": 117652,
+                "pssKiB": 56065,
+                "ussKiB": 31484,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342111,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 11,
+                "rssKiB": 123700,
+                "pssKiB": 47698,
+                "ussKiB": 23632,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342117,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 9,
+                "rssKiB": 116328,
+                "pssKiB": 40568,
+                "ussKiB": 16644,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342127,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 10,
+                "rssKiB": 125880,
+                "pssKiB": 48994,
+                "ussKiB": 24280,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 333313.271082,
+            "processCount": 8,
+            "rssKiB": 906572,
+            "pssKiB": 381401,
+            "ussKiB": 213848,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 1,
+                "rssKiB": 246200,
+                "pssKiB": 140434
+              },
+              "zygote": {
+                "count": 6,
+                "rssKiB": 588436,
+                "pssKiB": 216973
+              },
+              "utility": {
+                "count": 1,
+                "rssKiB": 71936,
+                "pssKiB": 23994
+              }
+            },
+            "processes": [
+              {
+                "pid": 341991,
+                "ppid": 337817,
+                "name": "electron",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 43,
+                "rssKiB": 246200,
+                "pssKiB": 140434,
+                "ussKiB": 103760,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341993,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52424,
+                "pssKiB": 13149,
+                "ussKiB": 1000,
+                "swapKiB": 0
+              },
+              {
+                "pid": 341994,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 1,
+                "rssKiB": 52448,
+                "pssKiB": 10495,
+                "ussKiB": 696,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342027,
+                "ppid": 341991,
+                "name": "electron",
+                "type": "utility",
+                "subType": "network.mojom.NetworkService",
+                "label": null,
+                "threads": 8,
+                "rssKiB": 71936,
+                "pssKiB": 23994,
+                "ussKiB": 12348,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342086,
+                "ppid": 341993,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 14,
+                "rssKiB": 117652,
+                "pssKiB": 56065,
+                "ussKiB": 31484,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342111,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 11,
+                "rssKiB": 123700,
+                "pssKiB": 47698,
+                "ussKiB": 23632,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342117,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 9,
+                "rssKiB": 116328,
+                "pssKiB": 40568,
+                "ussKiB": 16644,
+                "swapKiB": 0
+              },
+              {
+                "pid": 342127,
+                "ppid": 341994,
+                "name": "electron",
+                "type": "zygote",
+                "subType": null,
+                "label": null,
+                "threads": 10,
+                "rssKiB": 125884,
+                "pssKiB": 48998,
+                "ussKiB": 24284,
+                "swapKiB": 0
+              }
+            ]
+          }
+        ],
+        "median": {
+          "processCount": 8,
+          "rssKiB": 906572,
+          "pssKiB": 381401,
+          "ussKiB": 213848,
+          "swapKiB": 0
+        }
+      },
+      "quit": {
+        "graceful": true,
+        "exitCode": 0,
+        "signal": null,
+        "durationMs": 29.596136999956798
+      },
+      "loadBefore": {
+        "at": "2026-11-05T12:44:48.263Z",
+        "loadAverage": [
+          0.2,
+          0.79,
+          1.34
+        ],
+        "runnable": "1/439",
+        "memAvailableKiB": 6827188,
+        "swapTotalKiB": 2097148,
+        "swapFreeKiB": 1831452,
+        "pressureSomeAvg10": {
+          "cpu": 0.03,
+          "memory": 0,
+          "io": 0.45
+        },
+        "vm": {
+          "pswpin": 1128,
+          "pswpout": 67098,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 113103
+        }
+      },
+      "vm": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "zswpin": 0,
+        "zswpout": 0,
+        "pgmajfault": 0
+      }
+    }
+  },
+  "spec": {
+    "spec": "tests/e2e-electron/desktop-performance.spec.ts",
+    "status": "complete",
+    "attempts": [],
+    "runs": [
+      {
+        "run": 1,
+        "startedAt": "2026-11-05T12:45:22.607Z",
+        "command": "xvfb-run -a npx playwright test --config playwright.electron.config.ts tests/e2e-electron/desktop-performance.spec.ts (ELECTRON_E2E_SKIP_BUILD=1, cwd=baseline checkout)",
+        "exitCode": 0,
+        "passedAllSpecAssertions": true,
+        "timedOut": false,
+        "wallSeconds": 26.152629096000002,
+        "playwrightSummary": "1 passed (25.7s)",
+        "quietBefore": {
+          "reached": true,
+          "waitedMs": 2002.443106,
+          "idlePct": 99.75031210986268
+        },
+        "loadBefore": {
+          "at": "2026-11-05T12:45:22.606Z",
+          "loadAverage": [
+            0.19,
+            0.72,
+            1.29
+          ],
+          "runnable": "1/426",
+          "memAvailableKiB": 7088480,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1831452,
+          "pressureSomeAvg10": {
+            "cpu": 0.04,
+            "memory": 0,
+            "io": 0.33
+          },
+          "vm": {
+            "pswpin": 1128,
+            "pswpout": 67098,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 113103
+          }
+        },
+        "uptimeBefore": "12:45:48 up  3:16,  1 user,  load average: 0.72, 0.80, 1.31",
+        "vm": {
+          "pswpin": 5,
+          "pswpout": 77,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 428
+        },
+        "reportFile": "docs/perf/electron-spec-run-1.json",
+        "report": {
+          "environment": {
+            "platform": "linux",
+            "arch": "x64",
+            "cpus": 4,
+            "display": ":99",
+            "clips": 10500
+          },
+          "tooltipOpen": {
+            "count": 30,
+            "p50": 27.199999999254942,
+            "p95": 28.199999999254942,
+            "max": 30.300000000745058
+          },
+          "historyQuery": {
+            "count": 60,
+            "p50": 4.699999999254942,
+            "p95": 9.599999999627471,
+            "max": 68.19999999925494
+          },
+          "searchQuery": {
+            "count": 30,
+            "p50": 7.5,
+            "p95": 11.099999999627471,
+            "max": 68.19999999925494
+          },
+          "browseQuery": {
+            "count": 30,
+            "p50": 2.5,
+            "p95": 3.199999999254942,
+            "max": 4.699999999254942
+          },
+          "tabSwitchToRender": {
+            "count": 45,
+            "p50": 31.200000001117587,
+            "p95": 32.5,
+            "max": 33.59999999962747
+          },
+          "typedSearchToRender": {
+            "count": 15,
+            "p50": 148.09999999962747,
+            "p95": 153,
+            "max": 153,
+            "debounceMs": 120
+          },
+          "armoryOpen": {
+            "count": 30,
+            "p50": 11.699999999254942,
+            "p95": 18.59999999962747,
+            "max": 18.899999998509884
+          },
+          "maxRenderedCards": 15,
+          "maxLongTaskMs": 0,
+          "longTaskCount": 0,
+          "renderer": {
+            "longTasks": [],
+            "responses": [
+              {
+                "count": 30,
+                "previewCharacters": 1228,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              },
+              {
+                "count": 30,
+                "previewCharacters": 0,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              }
+            ],
+            "cardCharacters": 934,
+            "renderedCards": 12,
+            "domHasFullBody": false,
+            "maxPreviewCharacters": 1228
+          }
+        },
+        "outputTail": "\nRunning 1 test using 1 worker\n\n  ✓  1 [electron] › tests/e2e-electron/desktop-performance.spec.ts:255:5 › gates warm overlays, history queries, renderer memory, and long tasks at scale (25.0s)\n\n  1 passed (25.7s)\n"
+      },
+      {
+        "run": 2,
+        "startedAt": "2026-11-05T12:45:50.978Z",
+        "command": "xvfb-run -a npx playwright test --config playwright.electron.config.ts tests/e2e-electron/desktop-performance.spec.ts (ELECTRON_E2E_SKIP_BUILD=1, cwd=baseline checkout)",
+        "exitCode": 0,
+        "passedAllSpecAssertions": true,
+        "timedOut": false,
+        "wallSeconds": 26.640839050000004,
+        "playwrightSummary": "1 passed (26.3s)",
+        "quietBefore": {
+          "reached": true,
+          "waitedMs": 2002.0976999999998,
+          "idlePct": 98.99874843554443
+        },
+        "loadBefore": {
+          "at": "2026-11-05T12:45:50.978Z",
+          "loadAverage": [
+            0.66,
+            0.79,
+            1.3
+          ],
+          "runnable": "1/431",
+          "memAvailableKiB": 7104920,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1831452,
+          "pressureSomeAvg10": {
+            "cpu": 2.23,
+            "memory": 0,
+            "io": 0.75
+          },
+          "vm": {
+            "pswpin": 1133,
+            "pswpout": 67175,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 113531
+          }
+        },
+        "uptimeBefore": "12:46:17 up  3:17,  1 user,  load average: 0.79, 0.81, 1.29",
+        "vm": {
+          "pswpin": 0,
+          "pswpout": 0,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 411
+        },
+        "reportFile": "docs/perf/electron-spec-run-2.json",
+        "report": {
+          "environment": {
+            "platform": "linux",
+            "arch": "x64",
+            "cpus": 4,
+            "display": ":99",
+            "clips": 10500
+          },
+          "tooltipOpen": {
+            "count": 30,
+            "p50": 26.40000000037253,
+            "p95": 28.09999999962747,
+            "max": 29.200000001117587
+          },
+          "historyQuery": {
+            "count": 60,
+            "p50": 3.599999999627471,
+            "p95": 9,
+            "max": 65.5
+          },
+          "searchQuery": {
+            "count": 30,
+            "p50": 7.099999999627471,
+            "p95": 9.199999999254942,
+            "max": 65.5
+          },
+          "browseQuery": {
+            "count": 30,
+            "p50": 2.5,
+            "p95": 3.200000001117587,
+            "max": 3.599999999627471
+          },
+          "tabSwitchToRender": {
+            "count": 45,
+            "p50": 31.100000001490116,
+            "p95": 32.09999999962747,
+            "max": 32.80000000074506
+          },
+          "typedSearchToRender": {
+            "count": 15,
+            "p50": 149,
+            "p95": 151.7000000011176,
+            "max": 151.7000000011176,
+            "debounceMs": 120
+          },
+          "armoryOpen": {
+            "count": 30,
+            "p50": 16.5,
+            "p95": 18.800000000745058,
+            "max": 19.200000001117587
+          },
+          "maxRenderedCards": 15,
+          "maxLongTaskMs": 0,
+          "longTaskCount": 0,
+          "renderer": {
+            "longTasks": [],
+            "responses": [
+              {
+                "count": 30,
+                "previewCharacters": 1228,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              },
+              {
+                "count": 30,
+                "previewCharacters": 0,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              }
+            ],
+            "cardCharacters": 934,
+            "renderedCards": 12,
+            "domHasFullBody": false,
+            "maxPreviewCharacters": 1228
+          }
+        },
+        "outputTail": "\nRunning 1 test using 1 worker\n\n  ✓  1 [electron] › tests/e2e-electron/desktop-performance.spec.ts:255:5 › gates warm overlays, history queries, renderer memory, and long tasks at scale (26.0s)\n\n  1 passed (26.3s)\n"
+      },
+      {
+        "run": 3,
+        "startedAt": "2026-11-05T12:46:19.832Z",
+        "command": "xvfb-run -a npx playwright test --config playwright.electron.config.ts tests/e2e-electron/desktop-performance.spec.ts (ELECTRON_E2E_SKIP_BUILD=1, cwd=baseline checkout)",
+        "exitCode": 0,
+        "passedAllSpecAssertions": true,
+        "timedOut": false,
+        "wallSeconds": 26.53048094,
+        "playwrightSummary": "1 passed (26.1s)",
+        "quietBefore": {
+          "reached": true,
+          "waitedMs": 2002.637193,
+          "idlePct": 100
+        },
+        "loadBefore": {
+          "at": "2026-11-05T12:46:19.831Z",
+          "loadAverage": [
+            0.79,
+            0.81,
+            1.29
+          ],
+          "runnable": "2/424",
+          "memAvailableKiB": 7115892,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1831452,
+          "pressureSomeAvg10": {
+            "cpu": 2.49,
+            "memory": 0,
+            "io": 0.04
+          },
+          "vm": {
+            "pswpin": 1133,
+            "pswpout": 67175,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 113942
+          }
+        },
+        "uptimeBefore": "12:46:46 up  3:17,  1 user,  load average: 0.80, 0.81, 1.27",
+        "vm": {
+          "pswpin": 4,
+          "pswpout": 0,
+          "zswpin": 0,
+          "zswpout": 0,
+          "pgmajfault": 421
+        },
+        "reportFile": "docs/perf/electron-spec-run-3.json",
+        "report": {
+          "environment": {
+            "platform": "linux",
+            "arch": "x64",
+            "cpus": 4,
+            "display": ":99",
+            "clips": 10500
+          },
+          "tooltipOpen": {
+            "count": 30,
+            "p50": 27.100000001490116,
+            "p95": 28.5,
+            "max": 28.5
+          },
+          "historyQuery": {
+            "count": 60,
+            "p50": 3.400000000372529,
+            "p95": 8,
+            "max": 69.40000000037253
+          },
+          "searchQuery": {
+            "count": 30,
+            "p50": 7.300000000745058,
+            "p95": 8.5,
+            "max": 69.40000000037253
+          },
+          "browseQuery": {
+            "count": 30,
+            "p50": 2.5,
+            "p95": 2.800000000745058,
+            "max": 3.400000000372529
+          },
+          "tabSwitchToRender": {
+            "count": 45,
+            "p50": 31.40000000037253,
+            "p95": 32.600000001490116,
+            "max": 32.80000000074506
+          },
+          "typedSearchToRender": {
+            "count": 15,
+            "p50": 148,
+            "p95": 150.2999999988824,
+            "max": 150.2999999988824,
+            "debounceMs": 120
+          },
+          "armoryOpen": {
+            "count": 30,
+            "p50": 4.099999999627471,
+            "p95": 18.59999999962747,
+            "max": 18.699999999254942
+          },
+          "maxRenderedCards": 15,
+          "maxLongTaskMs": 0,
+          "longTaskCount": 0,
+          "renderer": {
+            "longTasks": [],
+            "responses": [
+              {
+                "count": 30,
+                "previewCharacters": 1228,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              },
+              {
+                "count": 30,
+                "previewCharacters": 0,
+                "hasContent": false,
+                "hasFullBody": false,
+                "hasImageData": false
+              }
+            ],
+            "cardCharacters": 934,
+            "renderedCards": 12,
+            "domHasFullBody": false,
+            "maxPreviewCharacters": 1228
+          }
+        },
+        "outputTail": "\nRunning 1 test using 1 worker\n\n  ✓  1 [electron] › tests/e2e-electron/desktop-performance.spec.ts:255:5 › gates warm overlays, history queries, renderer memory, and long tasks at scale (25.8s)\n\n  1 passed (26.1s)\n"
+      }
+    ],
+    "failedAttempts": [],
+    "reportsUsedForMedians": 3,
+    "medianOfRuns": {
+      "tooltipOpen": {
+        "p50": 27.100000001490116,
+        "p95": 28.199999999254942,
+        "max": 29.200000001117587
+      },
+      "historyQuery": {
+        "p50": 3.599999999627471,
+        "p95": 9,
+        "max": 68.19999999925494
+      },
+      "searchQuery": {
+        "p50": 7.300000000745058,
+        "p95": 9.199999999254942,
+        "max": 68.19999999925494
+      },
+      "browseQuery": {
+        "p50": 2.5,
+        "p95": 3.199999999254942,
+        "max": 3.599999999627471
+      },
+      "tabSwitchToRender": {
+        "p50": 31.200000001117587,
+        "p95": 32.5,
+        "max": 32.80000000074506
+      },
+      "typedSearchToRender": {
+        "p50": 148.09999999962747,
+        "p95": 151.7000000011176,
+        "max": 151.7000000011176
+      },
+      "armoryOpen": {
+        "p50": 11.699999999254942,
+        "p95": 18.59999999962747,
+        "max": 18.899999998509884
+      },
+      "maxRenderedCards": 15,
+      "maxLongTaskMs": 0,
+      "longTaskCount": 0
+    }
+  }
+}

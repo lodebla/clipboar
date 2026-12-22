@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
+import { useState } from "preact/hooks";
 import { Select } from "../../../src-bex/ui/Select";
 import { SegmentedControl } from "../../../src-bex/ui/SegmentedControl";
 
@@ -54,10 +55,10 @@ describe("SegmentedControl", () => {
     expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1]);
 
     radios[0]!.focus();
-    await act(async () => key(radios[0]!, "ArrowRight"));
+    await act(async () => { key(radios[0]!, "ArrowRight"); });
     expect(onChange).toHaveBeenLastCalledWith("absolute", radios[1]);
     expect(document.activeElement).toBe(radios[1]);
-    await act(async () => key(radios[1]!, "Home"));
+    await act(async () => { key(radios[1]!, "Home"); });
     expect(onChange).toHaveBeenLastCalledWith("relative", radios[0]);
     expect(document.activeElement).toBe(radios[0]);
   });
@@ -91,7 +92,7 @@ describe("Select", () => {
     expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
 
-    await act(async () => key(trigger, "ArrowDown"));
+    await act(async () => { key(trigger, "ArrowDown"); });
     await settle();
     const listbox = document.querySelector<HTMLElement>('[role="listbox"][aria-label="Filtro fissaggio"]')!;
     expect(listbox).not.toBeNull();
@@ -101,12 +102,12 @@ describe("Select", () => {
     );
     expect(document.activeElement).toBe(listbox);
 
-    await act(async () => key(listbox, "n"));
+    await act(async () => { key(listbox, "n"); });
     const active = listbox.querySelector(`[id="${listbox.getAttribute("aria-activedescendant")}"]`);
     expect(onChange).not.toHaveBeenCalled();
     expect(active?.textContent).toContain("Clip senza fissaggio");
 
-    await act(async () => key(listbox, "Enter"));
+    await act(async () => { key(listbox, "Enter"); });
     expect(onChange).toHaveBeenCalledWith("unpinned", trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
@@ -118,7 +119,7 @@ describe("Select", () => {
     await settle();
     const listbox = document.querySelector<HTMLElement>('[role="listbox"][aria-label="Filtro fissaggio"]')!;
 
-    await act(async () => key(listbox, "Escape"));
+    await act(async () => { key(listbox, "Escape"); });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
 
@@ -128,6 +129,42 @@ describe("Select", () => {
       document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("requests default results every time a searchable select opens", async () => {
+    const onSearch = vi.fn();
+    function SearchableSelect() {
+      const [results, setResults] = useState(options);
+      return h(Select, {
+        "aria-label": "Cerca clip",
+        value: null,
+        options: results,
+        onChange: vi.fn(),
+        searchable: true,
+        instantClose: true,
+        onSearch: query => {
+          onSearch(query);
+          setResults(options.filter(option => option.label.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
+        },
+      });
+    }
+    render(h(SearchableSelect, {}), container);
+    const trigger = container.querySelector<HTMLButtonElement>('[aria-label="Cerca clip"]')!;
+    await act(async () => trigger.click());
+    await settle();
+    const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => {
+      search.value = "non";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(Array.from(document.querySelectorAll('[role="option"]'), option => option.textContent)).toEqual(["Non fissatiClip senza fissaggio"]);
+    await act(async () => { key(search, "Escape"); });
+    await act(async () => trigger.click());
+    await settle();
+
+    expect(document.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("");
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(options.length);
+    expect(onSearch.mock.calls).toEqual([[""], ["non"], [""]]);
   });
 
   it("flips the popover above a trigger near the viewport bottom", async () => {

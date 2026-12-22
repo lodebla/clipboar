@@ -1,5 +1,4 @@
 import { createQuickPasteCommandHandler } from "./quick-paste-commands";
-import { createBridge } from "#q-app/bex/background";
 import browser, { type Storage, type Runtime } from "webextension-polyfill";
 import { BrowserHistoryRepository } from "./browser-history-repository";
 import { BrowserQuickSlotRepository } from "./browser-quick-slot-repository";
@@ -35,7 +34,6 @@ import {
   type StoredDesktopPairing,
 } from "./key-session";
 
-const bridge = createBridge({ debug: false });
 const historySubscribers = new Set<number>();
 const quickArmorySubscribers = new Set<number>();
 const historyPanelPorts = new Set<Runtime.Port>();

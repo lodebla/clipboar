@@ -1,0 +1,1 @@
+{"schemaVersion":1,"operationId":"operation-2","actorId":"desktop-Actor-🍃","clock":{"wallTime":1700000000000,"counter":1,"actorId":"desktop-Actor-🍃"},"kind":"clip-upsert","targetId":"exact-a","encryptedBody":{"mode":"none","body":{"item":{"timestamp":1700000000000,"isPinned":false,"source":"desktop","id":"exact-a","type":"text","content":"alphabet quick brown fox"}}}}

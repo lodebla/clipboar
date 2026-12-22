@@ -3,7 +3,7 @@
  * fingerprints are SHA-256 digests of public keys for the user to compare.
  */
 
-/** Desktop Settings view (Electron IPC `pairing:*`). */
+/** Desktop Settings view exposed through typed Tauri commands. */
 export interface DesktopPairingState {
   /** False when the Windows key store cannot protect the desktop identity. */
   available: boolean;

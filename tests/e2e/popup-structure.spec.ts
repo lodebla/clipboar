@@ -42,7 +42,7 @@ test("popup shows tab bar with categories", async () => {
   await page.goto(getPopupUrl(ctx.extensionId));
   await page.waitForLoadState("networkidle");
 
-  const tabBar = page.locator('.q-tabs, [role="tablist"]');
+  const tabBar = page.getByRole("tablist");
   await expect(tabBar).toBeVisible({ timeout: 5000 });
 });
 

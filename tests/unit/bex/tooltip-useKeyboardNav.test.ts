@@ -208,6 +208,17 @@ describe("useKeyboardNav (Preact tooltip)", () => {
     expect(onPaste).toHaveBeenCalledWith(items[1]);
   });
 
+  it("never deletes or pastes on key repeat, IME confirmation or modified shortcuts", async () => {
+    mount();
+    await tick();
+    fireKey("d", { ctrlKey: true });
+    fireKey("Delete", { repeat: true });
+    fireKey("Enter", { isComposing: true });
+    fireKey("Enter", { repeat: true });
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onPaste).not.toHaveBeenCalled();
+  });
+
   it("Enter safety net: when selectedIndex === -1 selects first and calls onPaste", async () => {
     const nav = mount();
     await tick();

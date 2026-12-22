@@ -1,0 +1,277 @@
+{
+  "snapshot": {
+    "generation": "generation-1",
+    "revision": 0,
+    "revisionVector": {}
+  },
+  "catalog": {
+    "schemaVersion": 2,
+    "revision": 0,
+    "mediaRevision": 0,
+    "entries": []
+  },
+  "settings": {
+    "historyLimit": 0,
+    "retentionDays": 30,
+    "tooltipDensity": "compact",
+    "themeName": "midnight",
+    "categoryRules": [],
+    "armoryMode": "chronological",
+    "armoryHistoryLimit": 20,
+    "armorySize": "standard",
+    "dateFormat": "relative",
+    "showAbsoluteDateInDetail": true,
+    "linkPreviews": false,
+    "ocrEnabled": true,
+    "colorCategory": false,
+    "multiPasteSeparator": "newline"
+  },
+  "slots": [],
+  "payloads": [],
+  "thumbnails": [],
+  "previews": [],
+  "operations": [],
+  "pages": [
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 3,
+        "query": "needle",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 2
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 3,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 4,
+        "query": "Ｎｅｅｄｌｅ",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 4,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 5,
+        "query": "needel",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 5,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 6,
+        "query": "",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 4,
+        "limit": 2,
+        "expectedRevision": -1
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 6,
+        "hasMore": false,
+        "reset": true,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 7,
+        "query": "",
+        "category": "Work",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 7,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    },
+    {
+      "query": {
+        "clientId": "fixture",
+        "token": 8,
+        "query": "",
+        "category": "all",
+        "filters": {
+          "date": "all",
+          "pin": "all",
+          "source": "all",
+          "language": "",
+          "app": "c:/apps/editor.exe",
+          "format": ""
+        },
+        "offset": 0,
+        "limit": 30
+      },
+      "page": {
+        "success": true,
+        "items": [],
+        "revision": 0,
+        "token": 8,
+        "hasMore": false,
+        "reset": false,
+        "facets": {
+          "apps": [],
+          "formats": [],
+          "tabCounts": {
+            "all": 0,
+            "text": 0,
+            "link": 0,
+            "code": 0,
+            "image": 0,
+            "file": 0,
+            "color": 0
+          },
+          "languages": []
+        }
+      }
+    }
+  ]
+}

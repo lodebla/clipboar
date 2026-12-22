@@ -35,9 +35,15 @@ export function TabBar(props: TabBarProps) {
     .join("\u0001");
 
   const updateOverflow = useCallback(() => {
-    if (viewportRef.current) {
-      setOverflow(getHorizontalOverflowState(viewportRef.current));
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const next = getHorizontalOverflowState(viewport);
+    if (!next.canScrollBack && viewport.previousElementSibling?.matches(":focus")) {
+      viewport.querySelector<HTMLElement>('[role="tab"]:first-child')?.focus({ preventScroll: true });
+    } else if (!next.canScrollForward && viewport.nextElementSibling?.matches(":focus")) {
+      viewport.querySelector<HTMLElement>('[role="tab"]:last-child')?.focus({ preventScroll: true });
     }
+    setOverflow(next);
   }, []);
 
   useLayoutEffect(() => {

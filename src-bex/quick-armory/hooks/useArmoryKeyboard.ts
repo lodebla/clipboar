@@ -24,6 +24,7 @@ export function useArmoryKeyboard(options: ArmoryKeyboardOptions): void {
 
   useLayoutEffect(() => {
     const handleKeydown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       const {
         entryCount,
         selectedIndex,
@@ -60,7 +61,7 @@ export function useArmoryKeyboard(options: ArmoryKeyboardOptions): void {
       } else if (event.key === "Enter") {
         event.preventDefault();
         event.stopPropagation();
-        onConfirm();
+        if (!event.repeat) onConfirm();
       } else if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

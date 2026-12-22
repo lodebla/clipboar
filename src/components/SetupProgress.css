@@ -1,0 +1,16 @@
+.setup-progress {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.setup-progress > span {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--cb-border);
+}
+
+.setup-progress > span.active {
+  background: var(--cb-primary);
+}

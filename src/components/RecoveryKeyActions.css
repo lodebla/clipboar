@@ -1,0 +1,25 @@
+.key-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.key-actions button {
+  padding: 10px 20px;
+  border: 1px solid var(--cb-border);
+  border-radius: 999px;
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.key-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.key-actions span {
+  color: var(--cb-danger);
+  background: var(--cb-elevated);
+}

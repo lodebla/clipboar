@@ -190,7 +190,7 @@ test.describe("Tooltip keyboard navigation", () => {
     const seedPage = await ctx.context.newPage();
     await seedPage.goto(`chrome-extension://${ctx.extensionId}/www/index.html`);
     const seedResponse = await seedPage.evaluate(() =>
-      chrome.runtime.sendMessage({
+      chrome.runtime.sendMessage<{ success: boolean }>({
         type: "clipboard:replace-history",
         data: {
           items: [
@@ -403,7 +403,7 @@ test.describe("Tooltip keyboard navigation", () => {
         const viewport = shadow?.querySelector<HTMLElement>(
           ".tooltip-item-viewport",
         );
-        if (!viewport) return [];
+        if (!shadow || !viewport) return [];
         const viewportRect = viewport.getBoundingClientRect();
         return Array.from(
           shadow.querySelectorAll<HTMLElement>(".clipboard-item"),

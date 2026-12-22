@@ -37,11 +37,11 @@ import type { QuickSlotView } from "../../../src/shared/quick-armory";
 const client = createBexSurfaceClient();
 
 const actions: HistoryActions = {
-  paste: vi.fn(async () => "handled"),
-  copy: vi.fn(async () => "handled"),
-  copyMany: vi.fn(async () => "handled"),
-  pasteMany: vi.fn(async () => "handled"),
-  openLink: vi.fn(async () => "handled"),
+  paste: vi.fn<HistoryActions["paste"]>(async () => "handled"),
+  copy: vi.fn<HistoryActions["copy"]>(async () => "handled"),
+  copyMany: vi.fn<HistoryActions["copyMany"]>(async () => "handled"),
+  pasteMany: vi.fn<HistoryActions["pasteMany"]>(async () => "handled"),
+  openLink: vi.fn<HistoryActions["openLink"]>(async () => "handled"),
 };
 
 type PanelExtras = Partial<Omit<
@@ -49,7 +49,7 @@ type PanelExtras = Partial<Omit<
   "client" | "actions" | "onDensityChange"
 >>;
 
-function TooltipWithClient(props: PanelExtras = {}) {
+function TooltipWithClient(props: PanelExtras) {
   return h(HistoryPanel, {
     ...props,
     client,
@@ -190,7 +190,7 @@ describe("HistoryPanel Quick Armory slot picker", () => {
   it("reports a successful assignment after closing the picker", async () => {
     installMessageHandler(async () => ({ success: true, slots: [] }));
     historyFixture.items = [item("item-1")];
-    render(h(TooltipWithClient, {}), shadowRoot as unknown as Element);
+    render(h<PanelExtras>(TooltipWithClient, {}), shadowRoot as unknown as Element);
 
     await openPicker("item-1");
     await click('[aria-label="Slot 1"]');
@@ -212,7 +212,7 @@ describe("HistoryPanel Quick Armory slot picker", () => {
       return { success: true };
     });
     historyFixture.items = [item("item-1")];
-    render(h(TooltipWithClient, {}), shadowRoot as unknown as Element);
+    render(h<PanelExtras>(TooltipWithClient, {}), shadowRoot as unknown as Element);
 
     await click('[data-item-id="item-1"] [aria-label="Fissa in alto"]');
     expect(shadowRoot.querySelector('.tooltip-toast[role="alert"]')?.textContent)
@@ -234,7 +234,7 @@ describe("HistoryPanel Quick Armory slot picker", () => {
           deletionAttempt++;
           return deletionAttempt === 1
             ? { success: false, error: "offline" }
-            : { success: true, mutation: { ids: ["item-1"], undoToken: "undo-1" } };
+            : { success: true, mutation: { ids: ["item-1"], undoToken: "undo-1", expiresAt: Date.now() + 6000 } };
         }
         if (message.type === CLIPBOARD_MESSAGES.restore)
           return { success: false, error: "offline" };
@@ -242,7 +242,7 @@ describe("HistoryPanel Quick Armory slot picker", () => {
       return { success: true };
     });
     historyFixture.items = [item("item-1")];
-    render(h(TooltipWithClient, {}), shadowRoot as unknown as Element);
+    render(h<PanelExtras>(TooltipWithClient, {}), shadowRoot as unknown as Element);
 
     await click('[data-item-id="item-1"] [aria-label="Elimina"]');
     expect(shadowRoot.querySelector('.tooltip-toast[role="alert"]')?.textContent)

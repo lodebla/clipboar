@@ -1,21 +1,20 @@
-import { route } from 'quasar/wrappers'
-import { createRouter, createMemoryHistory, createWebHistory, createWebHashHistory } from 'vue-router'
-import routes from './routes'
+import { useEffect, useState } from "preact/hooks";
 
-export default route(function (/* { store, ssrContext } */) {
-  const createHistory = process.env.SERVER
-    ? createMemoryHistory
-    : (process.env.VUE_ROUTER_MODE === 'history' ? createWebHistory : createWebHashHistory)
+/** View switches stay local to each HTML entry; native windows remain independent. */
+export function navigate(path: string, { replace = false }: { replace?: boolean } = {}) {
+  const hash = `#${path}`;
+  if (replace) {
+    window.history.replaceState(null, "", hash);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  } else window.location.hash = path;
+}
 
-  const Router = createRouter({
-    scrollBehavior: () => ({ left: 0, top: 0 }),
-    routes,
-
-    // Leave this as is and make changes in quasar.config.js instead!
-    // quasar.config.js -> build -> vueRouterMode
-    // quasar.config.js -> build -> vueRouterBase
-    history: createHistory(process.env.VUE_ROUTER_BASE)
-  })
-
-  return Router
-})
+export function useHashView(fallback = "/") {
+  const [view, setView] = useState(() => window.location.hash.slice(1) || fallback);
+  useEffect(() => {
+    const changed = () => setView(window.location.hash.slice(1) || fallback);
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, [fallback]);
+  return view;
+}

@@ -10,7 +10,7 @@ import {
 } from "../../src/shared/quick-armory";
 import type { ArmorySize } from "../../src/shared/types";
 import { isTextInputElement } from "../tooltip/targeting";
-import { QuickArmoryApp } from "./App";
+import { QuickArmoryApp, type ArmoryFeedback } from "./App";
 import {
   quickArmoryClient,
   type QuickArmoryClient,
@@ -336,11 +336,11 @@ export class QuickArmoryController {
   private async confirm(
     entry: QuickArmoryEntry,
     confirmationGeneration: number,
-  ): Promise<string | void> {
+  ): Promise<ArmoryFeedback | void> {
     if (!this.isCurrentOpen(confirmationGeneration)) return;
     const response = await this.client.getPayload(entry.id);
     if (!response.success || !response.payload) {
-      return response.error || "Clip non disponibile.";
+      return { kind: "error", message: response.error || "Clip non disponibile." };
     }
     const payload: HistoryPayload = response.payload;
     if (!this.isCurrentOpen(confirmationGeneration)) return;

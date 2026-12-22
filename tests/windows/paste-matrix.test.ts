@@ -1,8 +1,8 @@
-import { runMatrix, withPreparedMatrixAdapter } from "./paste-matrix";
+import { runMatrix } from "./paste-matrix";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   aggregateResults,
   evaluateGate,
@@ -250,8 +250,8 @@ describe("paste matrix contract", () => {
   });
 });
 
-describe("transaction-backed dry run", () => {
-  it("exercises every text case through capture, coordinator, and the real transaction service", async () => {
+describe("simulated paste matrix dry run", () => {
+  it("runs every text case against the deterministic simulated target", async () => {
     const directory = mkdtempSync(join(tmpdir(), "paste-matrix-test-"));
     try {
       const reduced = {
@@ -292,7 +292,7 @@ describe("transaction-backed dry run", () => {
     }
   });
 
-  it("exercises image injection in an accepting app", async () => {
+  it("simulates image paste outcomes for an accepting app", async () => {
     const directory = mkdtempSync(join(tmpdir(), "paste-matrix-test-"));
     try {
       const report = await runMatrix(
@@ -401,59 +401,3 @@ describe("transaction-backed dry run", () => {
   });
 });
 
-describe("native adapter matrix lifecycle", () => {
-  it("warms one adapter before sharing it across repetitions and disposes it", async () => {
-    let ready = false;
-    const adapter = {
-      async warm() {
-        await Promise.resolve();
-        ready = true;
-      },
-      dispose: async () => undefined,
-      capture: async () => null,
-      isValid: async () => false,
-      reactivate: async () => false,
-      injectPaste: async () => "failed" as const,
-    };
-    const createAdapter = vi.fn(() => adapter);
-    const warm = vi.spyOn(adapter, "warm");
-    const dispose = vi.spyOn(adapter, "dispose");
-
-    const repetitions = await withPreparedMatrixAdapter(
-      createAdapter,
-      async (sharedAdapter) => {
-        expect(ready).toBe(true);
-        await sharedAdapter.capture();
-        await sharedAdapter.capture();
-        return 2;
-      },
-    );
-
-    expect(repetitions).toBe(2);
-    expect(createAdapter).toHaveBeenCalledOnce();
-    expect(warm).toHaveBeenCalledOnce();
-    expect(dispose).toHaveBeenCalledOnce();
-  });
-
-  it("disposes the warmed adapter when a matrix attempt throws", async () => {
-    const adapter = {
-      warm: async () => undefined,
-      dispose: vi.fn(async () => undefined),
-      capture: async () => null,
-      isValid: async () => false,
-      reactivate: async () => false,
-      injectPaste: async () => "failed" as const,
-    };
-
-    await expect(
-      withPreparedMatrixAdapter(
-        () => adapter,
-        async () => {
-          throw new Error("fixture attempt failed");
-        },
-      ),
-    ).rejects.toThrow("fixture attempt failed");
-
-    expect(adapter.dispose).toHaveBeenCalledOnce();
-  });
-});

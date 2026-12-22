@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "counting": "Behavioral cases, expanding it.each tables; several related cases share one parameterized Rust test. Counts describe coverage written, not execution results.",
+  "sources": [
+    { "file": "clipboard-watcher.test.ts", "cases": 34, "ported": 33, "rust": ["tests/clipboard.rs", "tests/paste.rs"], "obsolete": ["Electron/Pinia import canary: Rust has no renderer or Pinia dependency"] },
+    { "file": "windows-clipboard-reader.test.ts", "cases": 8, "ported": 6, "rust": ["tests/clipboard.rs", "src/windows/sta.rs"], "obsolete": ["Missing helper executable: the native implementation is statically linked", "Child-process argv/stdin assertions: native calls execute in-process on a dedicated STA"], "notes": "The two deadline/lifecycle cases are replaced by dedicated STA request budgets, a separate startup budget and a no-overlap timeout test; native STA tests compile only on Windows." },
+    { "file": "file-capture.test.ts", "cases": 5, "ported": 5, "rust": ["tests/clipboard.rs"] },
+    { "file": "file-paste.test.ts", "cases": 5, "ported": 5, "rust": ["tests/paste.rs"] },
+    { "file": "file-clipboard.test.ts", "cases": 6, "ported": 6, "rust": ["tests/clipboard.rs", "tests/native_windows.rs"], "notes": "The exact-path and symbolic-failure outcomes use an injected native writer, not child-process mocks; unavailable, denied, broken-I/O and generic native failures share a four-case matrix." },
+    { "file": "source-app.test.ts", "cases": 3, "ported": 3, "rust": ["tests/clipboard.rs"] },
+    { "file": "paste-transaction-service.test.ts", "cases": 7, "ported": 7, "rust": ["tests/paste.rs"] },
+    { "file": "paste-transaction-restore-type.test.ts", "cases": 4, "ported": 4, "rust": ["tests/paste.rs"] },
+    { "file": "paste-runtime-lifecycle.test.ts", "cases": 3, "ported": 3, "rust": ["tests/paste.rs"] },
+    { "file": "paste-runtime-fallbacks.test.ts", "cases": 19, "ported": 19, "rust": ["tests/paste.rs"] },
+    { "file": "paste-runtime-composition.test.ts", "cases": 1, "ported": 1, "rust": ["tests/paste.rs"] },
+    { "file": "overlay-lease-coordinator.test.ts", "cases": 4, "ported": 4, "rust": ["tests/paste.rs"] },
+    { "file": "overlay-toggle.test.ts", "cases": 3, "ported": 3, "rust": ["tests/paste.rs"] },
+    { "file": "image-drag-service.test.ts", "cases": 12, "ported": 12, "rust": ["tests/drag.rs"] },
+    { "file": "app-icon-service.test.ts", "cases": 7, "ported": 7, "rust": ["tests/app_icons.rs"] },
+    { "file": "thumbnail-generator.test.ts", "cases": 5, "ported": 5, "rust": ["tests/images.rs"] },
+    { "file": "link-preview-service.test.ts", "cases": 16, "ported": 16, "rust": ["tests/link_preview.rs"], "mapping": "link-preview/test-mapping.json" },
+    { "file": "windows-key-store.test.ts", "cases": 4, "ported": 4, "rust": ["tests/windows_key_store.rs"] }
+  ],
+  "nativeVerificationRequired": [
+    "Windows clipboard text/image/CF_HDROP ownership and GDI physical-image representation",
+    "STA startup/timeout behavior, real foreground capture, focus restoration, modifier release and SendInput/UIPI behavior",
+    "Windows shell icon extraction and alpha/AND-mask rasterization",
+    "CurrentUser DPAPI, inherited Windows ACLs and Local State replace semantics",
+    "Same-user Electron-to-Rust and Rust-to-Electron SafeStorage cross-read",
+    "Application-supplied native drag completion callback and interactive Windows/Linux drag loop"
+  ]
+}

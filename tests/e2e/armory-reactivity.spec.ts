@@ -222,7 +222,7 @@ test.describe("Quick Armory reactivity", () => {
     await hudPage.keyboard.press("4");
     await expect(centerCard(hudPage).locator('[aria-label="Slot 4"]')).toHaveText("4");
 
-    await popup.locator('button:has-text("Settings")').click();
+    await popup.getByRole("button", { name: "Impostazioni", exact: true }).click();
     await expect(popup.getByLabel("Cancella slot 3")).toBeVisible();
     await popup.getByLabel("Cancella slot 3").click();
     await expect(

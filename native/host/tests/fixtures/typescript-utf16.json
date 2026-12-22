@@ -1,0 +1,9 @@
+[
+  {"json":"\"\\ud800\"","segment":"%UD800","sealedName":"jwyIVwqzfz7miv5kQOgwoXy_L03jLcZC3A7__gJ7wXI.sealed"},
+  {"json":"\"\\udc00\"","segment":"%UDC00","sealedName":"jwyIVwqzfz7miv5kQOgwoXy_L03jLcZC3A7__gJ7wXI.sealed"},
+  {"json":"\"😀\"","segment":"%F0%9F%98%80","sealedName":"VXx9NA1oYAqwIRsa8qk0XwJIB1v7jveQyW3AWbzpi7k.sealed"},
+  {"json":"\"﷐D800\"","segment":"%EF%B7%90%44800","sealedName":"9u2b4HXjYKugcwmNU9chvG3qBdTiJDw4mNP2UYBhfTg.sealed"},
+  {"json":"\"﷐\\ud800\"","segment":"%EF%B7%90%UD800","sealedName":"0vMkWL0vcpf5qC-mrkEmVZQkCOTGD3ROoxjDyOy5qdI.sealed"},
+  {"json":"\"A/.. \"","segment":"%41%2F..%20","sealedName":"DpveUhZDGQgrCO3zzfzT0QJ-7mCG2W8wM_lBkgqUX0w.sealed"},
+  {"json":"\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\udfff\"","segment":"%H33b789b1b3532d12b9360f500a0a82560372c62bf8bb9a31329476ba989aae86","sealedName":"fJxyNlbgpTEjabJh9o2ghwhsllIEGQL-cQSbHfhDCfE.sealed"}
+]

@@ -1,0 +1,128 @@
+.theme-picker {
+  display: grid;
+  gap: var(--cb-space-2, 8px);
+  color: var(--cb-text, inherit);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.theme-picker__label,
+.theme-picker__preview-label {
+  margin: 0;
+  color: var(--cb-text-muted, currentColor);
+  font-size: var(--cb-font-sm, 0.875rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.theme-picker__label {
+  margin-bottom: 2px;
+}
+
+.theme-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--cb-space-2, 8px);
+}
+
+.theme-picker__option {
+  min-width: 0;
+  padding: var(--cb-space-1, 4px);
+  border: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  appearance: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: border-color var(--cb-motion-base, 160ms) var(--cb-ease, ease);
+}
+
+.theme-picker__option--selected {
+  border-color: var(--theme-accent);
+  box-shadow: var(--theme-glow);
+}
+
+.theme-picker__option:focus-visible {
+  outline-color: var(--cb-primary, currentColor);
+}
+
+.theme-picker__option:disabled {
+  cursor: default;
+}
+
+.theme-picker__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--cb-space-2, 8px);
+}
+
+.theme-picker__swatch-bar {
+  display: block;
+  height: 4px;
+  border-radius: var(--cb-radius-sm, 4px);
+}
+
+.theme-picker__name {
+  display: block;
+  margin-top: var(--cb-space-1, 4px);
+  font-size: var(--cb-font-xs, 0.75rem);
+}
+
+.theme-picker__preview-label {
+  margin-top: var(--cb-space-2, 8px);
+}
+
+.theme-picker__preview {
+  min-width: 0;
+  padding: var(--cb-space-3, 12px);
+  border: 1px solid;
+  box-shadow: var(--cb-shadow-sm, none);
+}
+
+.theme-picker__preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cb-space-2, 8px);
+  font-size: var(--cb-font-md, 1rem);
+  font-weight: 600;
+}
+
+.theme-picker__category {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  font-size: var(--cb-font-xs, 0.75rem);
+}
+
+.theme-picker__sample {
+  margin: var(--cb-space-1, 4px) 0 0;
+  overflow-wrap: anywhere;
+  font-size: var(--cb-font-sm, 0.875rem);
+}
+
+.theme-picker__palette {
+  display: flex;
+  gap: var(--cb-space-1, 4px);
+  margin-top: var(--cb-space-2, 8px);
+}
+
+.theme-picker__color {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--cb-radius-sm, 4px);
+}
+
+@media (max-width: 600px) {
+  .theme-picker__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .theme-picker__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

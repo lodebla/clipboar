@@ -25,6 +25,8 @@ export interface HistoryCatalogEntry {
   hasPayload: boolean;
   thumbnailState: HistoryThumbnailState;
   thumbnailRetryAt?: number;
+  /** Optional per-item media generation on summary adapters. */
+  mediaRevision?: number;
 }
 
 export interface HistoryCatalogSnapshot {
@@ -76,6 +78,18 @@ export interface HistoryMutation {
   retentionDroppedIds?: string[];
   /** Atomic replacement identity, also present on replacement Undo. */
   replacement?: { from: string; to: string };
+}
+
+export interface HistoryUndo {
+  token: string;
+  expiresAt: number;
+}
+
+/** Transport and refresh time have already spent part of the store's undo window. */
+export function historyUndo({ undoToken, expiresAt }: HistoryMutation): HistoryUndo | null {
+  return undoToken && expiresAt !== undefined && expiresAt > Date.now()
+    ? { token: undoToken, expiresAt }
+    : null;
 }
 
 export interface HistorySearchPayload {

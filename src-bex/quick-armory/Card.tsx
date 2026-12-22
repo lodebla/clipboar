@@ -22,7 +22,7 @@ export interface QuickArmoryCardProps {
   colorCategory?: boolean;
   opacity?: number;
   scale?: number;
-  wrapJump?: boolean;
+  enterFrom?: number;
   getThumbnail?(id: string): Promise<string | null>;
   getLinkPreview?: LinkPreviewLoader;
   getAppIcon?(executable: string): Promise<string | null>;
@@ -51,7 +51,7 @@ export function QuickArmoryCard({
   colorCategory = false,
   opacity = offset === 0 ? 1 : 0.64,
   scale = offset === 0 ? 1 : 0.96,
-  wrapJump = false,
+  enterFrom,
   visible = true,
   interactive = true,
   getThumbnail,
@@ -127,7 +127,8 @@ export function QuickArmoryCard({
   const Icon = TYPE_ICONS[entry.type];
   const position = !visible ? "hidden" : offset === 0 ? "center" : offset < 0 ? "left" : "right";
   const secondaryLabel = entry.customCategory || (entry.type === "code" ? entry.language : undefined);
-  const cardStyle = `--offset:${offset};--card-opacity:${opacity};--card-scale:${scale}`;
+  const cardStyle = `--offset:${offset};--card-opacity:${opacity};--card-scale:${scale}` +
+    (enterFrom === undefined ? "" : `;--enter-from:${enterFrom}`);
   const fileDetails = firstFile && (
     <div className="quick-armory-card__file-details">
       <div className="quick-armory-card__file-summary">
@@ -148,7 +149,7 @@ export function QuickArmoryCard({
       data-position={position}
       data-offset={offset}
       data-visible={visible ? "true" : "false"}
-      data-wrap-jump={wrapJump ? "true" : undefined}
+      data-entering={enterFrom === undefined ? undefined : enterFrom < 0 ? "left" : "right"}
       // Keyboard selection is global (arrows, numbers, Enter): cards are
       // options of the ring, never separate tab stops that Enter could misfire on.
       role="option"

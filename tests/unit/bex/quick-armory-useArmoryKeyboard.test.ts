@@ -87,6 +87,7 @@ describe("useArmoryKeyboard", () => {
       cancelable: true,
     });
     window.dispatchEvent(event);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true }));
 
     expect(event.defaultPrevented).toBe(true);
     expect(onConfirm).toHaveBeenCalledOnce();

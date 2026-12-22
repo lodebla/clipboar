@@ -1,0 +1,429 @@
+{
+  "input": "{\"format\":\"clipboard-manager-history\",\"version\":1,\"items\":[{\"type\":\"text\",\"content\":\"Imported TS text\",\"timestamp\":1700000000000,\"source\":\"extension\",\"snippetTag\":\"import-tag\"},{\"type\":\"image\",\"content\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=\",\"timestamp\":1699999999999,\"ocrText\":\"Import OCR\"},{\"type\":\"text\",\"content\":\"bad\",\"timestamp\":1700000000000,\"snippetTag\":\"UpperCase\"},{\"type\":\"file\",\"content\":\"C:/bad\",\"timestamp\":1700000000000}]}",
+  "parsed": [
+    {
+      "type": "text",
+      "content": "Imported TS text",
+      "timestamp": 1700000000000,
+      "isPinned": false,
+      "source": "extension",
+      "snippetTag": "import-tag"
+    },
+    {
+      "type": "image",
+      "content": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=",
+      "timestamp": 1699999999999,
+      "isPinned": false,
+      "source": "desktop",
+      "ocrText": "Import OCR"
+    },
+    null,
+    null
+  ],
+  "result": {
+    "imported": 2,
+    "skipped": 2
+  },
+  "expected": {
+    "snapshot": {
+      "generation": "generation-3",
+      "revision": 2,
+      "revisionVector": {
+        "desktop-Actor-🍃": {
+          "wallTime": 1700000000000,
+          "counter": 1
+        }
+      }
+    },
+    "catalog": {
+      "schemaVersion": 2,
+      "revision": 2,
+      "mediaRevision": 1,
+      "entries": [
+        {
+          "id": "c-E3HaK98MyHxzE8Q6Wmnecg",
+          "timestamp": 1700000000000,
+          "type": "text",
+          "isPinned": false,
+          "source": "extension",
+          "snippetTag": "import-tag",
+          "preview": "Imported TS text",
+          "hasPayload": true,
+          "thumbnailState": "missing"
+        },
+        {
+          "id": "c-szzuul_Fcs9h3Op9i7CKow",
+          "timestamp": 1699999999999,
+          "type": "image",
+          "isPinned": false,
+          "source": "desktop",
+          "ocrText": "Import OCR",
+          "preview": "",
+          "hasPayload": true,
+          "thumbnailState": "ready"
+        }
+      ]
+    },
+    "settings": {
+      "historyLimit": 0,
+      "retentionDays": 30,
+      "tooltipDensity": "compact",
+      "themeName": "midnight",
+      "categoryRules": [],
+      "armoryMode": "chronological",
+      "armoryHistoryLimit": 20,
+      "armorySize": "standard",
+      "dateFormat": "relative",
+      "showAbsoluteDateInDetail": true,
+      "linkPreviews": false,
+      "ocrEnabled": true,
+      "colorCategory": false,
+      "multiPasteSeparator": "newline"
+    },
+    "slots": [],
+    "payloads": [
+      {
+        "id": "c-E3HaK98MyHxzE8Q6Wmnecg",
+        "type": "text",
+        "content": "Imported TS text"
+      },
+      {
+        "id": "c-szzuul_Fcs9h3Op9i7CKow",
+        "type": "image",
+        "content": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII="
+      }
+    ],
+    "thumbnails": [
+      {
+        "id": "c-szzuul_Fcs9h3Op9i7CKow",
+        "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "width": 1,
+        "height": 1,
+        "format": "image/png",
+        "byteLength": 114,
+        "mediaRevision": 1
+      }
+    ],
+    "previews": [],
+    "operations": [
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-1",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 0,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "c-E3HaK98MyHxzE8Q6Wmnecg",
+        "encryptedBody": {
+          "mode": "none",
+          "body": {
+            "item": {
+              "type": "text",
+              "content": "Imported TS text",
+              "timestamp": 1700000000000,
+              "isPinned": false,
+              "source": "extension",
+              "snippetTag": "import-tag",
+              "id": "c-E3HaK98MyHxzE8Q6Wmnecg"
+            }
+          }
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "operationId": "operation-3",
+        "actorId": "desktop-Actor-🍃",
+        "clock": {
+          "wallTime": 1700000000000,
+          "counter": 1,
+          "actorId": "desktop-Actor-🍃"
+        },
+        "kind": "clip-upsert",
+        "targetId": "c-szzuul_Fcs9h3Op9i7CKow",
+        "encryptedBody": {
+          "mode": "none",
+          "body": {
+            "item": {
+              "type": "image",
+              "content": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=",
+              "timestamp": 1699999999999,
+              "isPinned": false,
+              "source": "desktop",
+              "ocrText": "Import OCR",
+              "id": "c-szzuul_Fcs9h3Op9i7CKow"
+            }
+          }
+        }
+      }
+    ],
+    "pages": [
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 3,
+          "query": "needle",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 2
+        },
+        "page": {
+          "success": true,
+          "items": [],
+          "revision": 2,
+          "token": 3,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 2,
+              "text": 1,
+              "link": 0,
+              "code": 0,
+              "image": 1,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 4,
+          "query": "Ｎｅｅｄｌｅ",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [],
+          "revision": 2,
+          "token": 4,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 2,
+              "text": 1,
+              "link": 0,
+              "code": 0,
+              "image": 1,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 5,
+          "query": "needel",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [],
+          "revision": 2,
+          "token": 5,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 2,
+              "text": 1,
+              "link": 0,
+              "code": 0,
+              "image": 1,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 6,
+          "query": "",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 4,
+          "limit": 2,
+          "expectedRevision": -1
+        },
+        "page": {
+          "success": true,
+          "items": [
+            {
+              "id": "c-E3HaK98MyHxzE8Q6Wmnecg",
+              "timestamp": 1700000000000,
+              "type": "text",
+              "isPinned": false,
+              "source": "extension",
+              "snippetTag": "import-tag",
+              "preview": "Imported TS text",
+              "hasPayload": true,
+              "thumbnailState": "missing"
+            },
+            {
+              "id": "c-szzuul_Fcs9h3Op9i7CKow",
+              "timestamp": 1699999999999,
+              "type": "image",
+              "isPinned": false,
+              "source": "desktop",
+              "ocrText": "Import OCR",
+              "preview": "",
+              "hasPayload": true,
+              "thumbnailState": "ready"
+            }
+          ],
+          "revision": 2,
+          "token": 6,
+          "hasMore": false,
+          "reset": true,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 2,
+              "text": 1,
+              "link": 0,
+              "code": 0,
+              "image": 1,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 7,
+          "query": "",
+          "category": "Work",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [],
+          "revision": 2,
+          "token": 7,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 2,
+              "text": 1,
+              "link": 0,
+              "code": 0,
+              "image": 1,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      },
+      {
+        "query": {
+          "clientId": "fixture",
+          "token": 8,
+          "query": "",
+          "category": "all",
+          "filters": {
+            "date": "all",
+            "pin": "all",
+            "source": "all",
+            "language": "",
+            "app": "c:/apps/editor.exe",
+            "format": ""
+          },
+          "offset": 0,
+          "limit": 30
+        },
+        "page": {
+          "success": true,
+          "items": [],
+          "revision": 2,
+          "token": 8,
+          "hasMore": false,
+          "reset": false,
+          "facets": {
+            "apps": [],
+            "formats": [],
+            "tabCounts": {
+              "all": 0,
+              "text": 0,
+              "link": 0,
+              "code": 0,
+              "image": 0,
+              "file": 0,
+              "color": 0
+            },
+            "languages": []
+          }
+        }
+      }
+    ]
+  }
+}

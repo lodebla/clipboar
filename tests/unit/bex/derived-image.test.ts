@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isDerivedImageDataUrl, MAX_DERIVED_IMAGE_CHARS } from '../../../src/shared/derived-image';
-import { parseAddDerivedImageRequest } from '../../../src-electron/ipc/validate';
+import { parseAddDerivedImageRequest } from '../../../src/desktop-bridge/validation';
 describe('derived-image capture boundary', () => {
   it('accepts only bounded base64 PNG, JPEG and WebP', () => {
     for (const format of ['png', 'jpeg', 'webp']) expect(isDerivedImageDataUrl(`data:image/${format};base64,YQ==`)).toBe(true);

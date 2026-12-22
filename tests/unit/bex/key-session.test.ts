@@ -1,25 +1,17 @@
 // @vitest-environment node
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NATIVE_PROTOCOL_VERSION, type NativeMessage } from "../../../src/shared/native-protocol";
-import { createPairingService, type PairingService } from "../../../src-electron/crypto/pairing-service";
-import { MemoryWindowsKeyStore } from "../../../src-electron/crypto/windows-key-store";
+import { NATIVE_PROTOCOL_VERSION, parseNativeMessage, type NativeMessage } from "../../../src/shared/native-protocol";
 import {
   createKeySessionManager,
   type KeyValueSlot,
   type StoredDesktopPairing,
 } from "../../../src-bex/key-session";
 import { NativeRequestError, type NativeBridgeStatus, type NativeRequestBody } from "../../../src-bex/native-host-bridge";
+import { createRustSyncInterop, RustInteropError, type RustSyncInterop } from "../../helpers/rust-sync-interop";
 
-const roots: string[] = [];
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-
-const masterKey = new Uint8Array(32).fill(5);
 
 function slot<T>(): KeyValueSlot<T> & { value: T | null } {
   const box = {
@@ -38,32 +30,32 @@ function slot<T>(): KeyValueSlot<T> & { value: T | null } {
 let ids = 0;
 const reply = (body: object) => ({ protocolVersion: NATIVE_PROTOCOL_VERSION, id: `rep-${String(++ids).padStart(6, "0")}`, ...body }) as NativeMessage;
 
-/** A bridge that relays straight into a real desktop pairing service. */
-async function setup(options: { locked?: () => boolean; profileId?: string } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), "kb-key-session-"));
-  roots.push(directory);
-  const desktop: PairingService = createPairingService({
-    directory,
-    keyStore: new MemoryWindowsKeyStore(new Uint8Array(32).fill(4)),
-    profileId: () => options.profileId ?? "profile-1",
-    isEncrypted: () => true,
-    isLocked: () => options.locked?.() ?? false,
-    exportMasterKey: () => {
-      if (options.locked?.()) throw new Error("PROFILE_LOCKED");
-      return new Uint8Array(masterKey);
-    },
-  });
+/** A browser whose pairing and key-session requests reach the Rust sync service. */
+async function setup() {
+  const rust: RustSyncInterop = await createRustSyncInterop({ profileId: "profile-1", encrypted: true });
   let link: NativeBridgeStatus = { sync: "live", desktop: "live", mailbox: "available", profile: "encrypted" };
   let tamper: ((message: NativeMessage) => NativeMessage) | null = null;
   const request = vi.fn(async (body: NativeRequestBody): Promise<NativeMessage> => {
     if (body.type === "PAIR_REQUEST") {
-      return reply({ type: "PAIR_RESULT", result: await desktop.handlePairRequest(body.pairing) });
+      return reply({ type: "PAIR_RESULT", result: await rust.handlePairRequest(body.pairing) });
     }
     if (body.type === "OPEN_KEY_SESSION") {
-      const outcome = await desktop.handleKeySession(body.session);
-      if (!outcome.ok) throw new NativeRequestError(outcome.code, false);
-      const message = reply({ type: "OPEN_KEY_SESSION", session: { ...body.session, ...outcome.reply } });
-      return tamper ? tamper(message) : message;
+      try {
+        const outcome = await rust.handleKeySession(body.session);
+        const message = reply({ type: "OPEN_KEY_SESSION", session: { ...body.session, ...outcome } });
+        return tamper ? tamper(message) : message;
+      } catch (error) {
+        if (error instanceof RustInteropError) {
+          const parsed = parseNativeMessage(reply({
+            type: "ERROR",
+            error: { code: error.code, message: "Rust key-session request failed", retryable: false },
+          }), "to-browser");
+          if (parsed.ok && parsed.message.type === "ERROR") {
+            throw new NativeRequestError(parsed.message.error.code, false);
+          }
+        }
+        throw error;
+      }
     }
     throw new Error("unexpected");
   });
@@ -76,10 +68,18 @@ async function setup(options: { locked?: () => boolean; profileId?: string } = {
     browserLabel: "Chrome",
   });
   return {
-    desktop,
+    desktop: {
+      startPairing: () => rust.startPairing(),
+      state: () => rust.pairingState(),
+      approve: (pairingId: string) => rust.approvePairing(pairingId),
+      revoke: (pairingId: string) => rust.revokePairing(pairingId),
+      lock: () => rust.lockProfile(),
+      unlock: () => rust.unlockProfile(),
+    },
     manager,
     pairing,
     request,
+    masterKey: rust.masterKey!,
     setLink: (next: NativeBridgeStatus) => (link = next),
     setTamper: (fn: typeof tamper) => (tamper = fn),
   };
@@ -109,9 +109,9 @@ describe("browser key session", () => {
     const ctx = await setup();
     const paired = await pairAndConfirm(ctx);
     expect(paired).toMatchObject({ status: "paired", session: "open" });
-    expect(ctx.manager.sessionKey()).toEqual(masterKey);
+    expect(ctx.manager.sessionKey()).toEqual(ctx.masterKey);
     expect(Object.keys(ctx.pairing.value!).sort()).toEqual(["desktopFingerprint", "desktopIdentityKey", "pairingId", "profileId"]);
-    expect(JSON.stringify(ctx.pairing.value)).not.toContain(Buffer.from(masterKey).toString("base64url"));
+    expect(JSON.stringify(ctx.pairing.value)).not.toContain(Buffer.from(ctx.masterKey).toString("base64url"));
   });
 
   it("refuses a reply the relay tampered with", async () => {
@@ -147,7 +147,7 @@ describe("browser key session", () => {
 
     ctx.request.mockImplementation(genuine);
     await expect(ctx.manager.refreshSession()).resolves.toBe("open");
-    expect(ctx.manager.sessionKey()).toEqual(masterKey);
+    expect(ctx.manager.sessionKey()).toEqual(ctx.masterKey);
   });
 
   it("gives up when the desktop never approves before the code expires", async () => {
@@ -155,21 +155,21 @@ describe("browser key session", () => {
     const ctx = await setup();
     const { code } = await ctx.desktop.startPairing();
     expect((await ctx.manager.pair(code)).status).toBe("awaiting-desktop");
-    await vi.advanceTimersByTimeAsync(5 * 60_000 + 4_000);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     await vi.waitFor(async () => expect(await ctx.manager.state()).toMatchObject({ status: "error", error: "EXPIRED" }));
     expect(ctx.pairing.value).toBeNull();
   });
 
   it("drops the session on desktop lock and forgets a pairing revoked on the desktop", async () => {
-    let locked = false;
-    const ctx = await setup({ locked: () => locked });
+    const ctx = await setup();
     await pairAndConfirm(ctx);
     await ctx.manager.clearSession(); // LOCK event from the desktop
     expect(ctx.manager.sessionKey()).toBeNull();
-    locked = true;
+    await ctx.desktop.lock();
     await expect(ctx.manager.openSession()).resolves.toBe("none");
     expect(ctx.pairing.value).not.toBeNull();
-    locked = false;
+    expect(await ctx.desktop.unlock()).toMatchObject({ success: true });
 
     await ctx.desktop.revoke((await ctx.desktop.state()).paired[0]!.pairingId);
     await expect(ctx.manager.openSession()).resolves.toBe("none");
@@ -178,7 +178,7 @@ describe("browser key session", () => {
   });
 
   it("does not open a session for another profile or while the desktop is unreachable or plain", async () => {
-    const ctx = await setup({ profileId: "profile-1" });
+    const ctx = await setup();
     await pairAndConfirm(ctx);
     await ctx.manager.clearSession();
     const handoffs = () => ctx.request.mock.calls.filter(([body]) => body.type === "OPEN_KEY_SESSION").length;

@@ -54,6 +54,8 @@ import {
 } from "../tooltip/loadItems";
 import { TooltipPayloadCache } from "../tooltip/payloadCache";
 import { HistoryThumbnailClient } from "../../src/shared/history-thumbnail-client";
+import { HISTORY_QUERY_DEFAULT_LIMIT } from "../../src/shared/history-query";
+import { prioritizeSuggestions } from "../../src/shared/paste-suggestions";
 import { useTooltipHistoryQuery } from "../tooltip/hooks/useTooltipHistoryQuery";
 import {
   createHistoryTabs,
@@ -80,7 +82,7 @@ import type {
   TooltipItem,
 } from "./actions";
 import { PreviewOverlay } from "./preview/PreviewOverlay";
-import type { HistoryMutation } from "../../src/shared/history-repository";
+import { historyUndo, type HistoryMutation, type HistoryUndo } from "../../src/shared/history-repository";
 
 type HistoryAction = "paste" | "copy" | "openLink";
 type Toast = {
@@ -114,6 +116,8 @@ export interface HistoryPanelProps {
   density: HistoryViewDensity;
   onDensityChange: (density: HistoryViewDensity) => void;
   multiPasteSeparator?: MultiPasteSeparator;
+  suggestedIds?: readonly string[];
+  inert?: boolean;
   /** Extra controls placed next to the density toggle in the toolbar. */
   headerSlot?: ComponentChildren;
   categoryRules?: readonly CategoryRule[];
@@ -205,11 +209,25 @@ function HistoryPanel(props: HistoryPanelProps) {
     filters: activeFilters,
     requester: historyRequester,
   });
-  const filteredItems = useMemo<TooltipItem[]>(
-    () =>
-      historyQuery.items.map((item) => ({ ...item, content: item.preview })),
-    [historyQuery.items],
-  );
+  const activeFilterCount = [
+    activeDateFilter !== DEFAULT_HISTORY_FILTERS.date,
+    activePinFilter !== DEFAULT_HISTORY_FILTERS.pin,
+    activeSourceFilter !== DEFAULT_HISTORY_FILTERS.source,
+    activeTab === "code" && Boolean(activeLanguage),
+    Boolean(activeApp),
+    activeTab === "file" && Boolean(activeFormat),
+  ].filter(Boolean).length;
+  const suggestions = activeTab === "all" && !searchQuery && !activeFilterCount
+    ? props.suggestedIds
+    : undefined;
+  const filteredItems = useMemo<TooltipItem[]>(() => {
+    const ranked = prioritizeSuggestions(historyQuery.items, suggestions, HISTORY_QUERY_DEFAULT_LIMIT);
+    return ranked.map((item, index) => ({
+      ...item,
+      content: item.preview,
+      suggested: index < HISTORY_QUERY_DEFAULT_LIMIT && !item.isPinned && suggestions?.includes(item.id),
+    }));
+  }, [historyQuery.items, suggestions]);
   const tabCounts = historyQuery.facets.tabCounts;
   const tabs = useMemo(
     () => createHistoryTabs(props.categoryRules || [], { colorCategory: props.colorCategory, counts: tabCounts }),
@@ -220,20 +238,22 @@ function HistoryPanel(props: HistoryPanelProps) {
     if (!tabOrder.includes(activeTab)) setActiveTab("all");
   }, [activeTab, tabOrder]);
   const codeLanguages = historyQuery.facets.languages;
-  const [undoState, setUndoState] = useState<{
-    token: string;
-    count: number;
-    message: string;
-  } | null>(null);
+  const undoRef = useRef<(HistoryUndo & { message: string }) | null>(null);
 
   const [toast, setToast] = useState<{ message: string; kind: "success" | "error" | "info" | "undo"; leaving?: boolean } | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
   const toastExitRef = useRef<number | undefined>(undefined);
   const undoTimerRef = useRef<number | undefined>(undefined);
-  const undoExitRef = useRef<number | undefined>(undefined);
+  const undoButtonRef = useRef<HTMLButtonElement>(null);
+  const focusResults = useCallback(() => {
+    const panel = resultContainerRef.current;
+    (panel?.querySelector<HTMLElement>(".tooltip-item-viewport") ??
+      panel?.querySelector<HTMLElement>(".tooltip-search-input"))?.focus();
+  }, []);
   const showToast = useCallback((message: string, kind: "success" | "error" | "info") => {
     if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
     if (toastExitRef.current !== undefined) window.clearTimeout(toastExitRef.current);
+    if (undoButtonRef.current?.matches(":focus")) focusResults();
     setToast({ message, kind });
     const lifetime = kind === "error" ? 5000 : 1600;
     const exit = motionDurationMs("base");
@@ -242,13 +262,14 @@ function HistoryPanel(props: HistoryPanelProps) {
     }, lifetime - exit);
     toastTimerRef.current = window.setTimeout(() => {
       toastTimerRef.current = undefined;
+      const undo = undoRef.current;
       setToast((current) => current?.kind === kind && current.message === message
-        ? (undoTimerRef.current !== undefined && undoState
-          ? { message: undoState.message, kind: "undo" }
+        ? (undo && undo.expiresAt > Date.now()
+          ? { message: undo.message, kind: "undo" }
           : null)
         : current);
     }, lifetime);
-  }, [undoState]);
+  }, [focusResults]);
 
   const payloadCache = useMemo(
     () =>
@@ -382,40 +403,45 @@ function HistoryPanel(props: HistoryPanelProps) {
     [client, filteredItems, historyQuery.refresh, showToast],
   );
 
-  const clearUndo = useCallback(() => {
+  const clearUndo = useCallback((expired = false) => {
+    if (undoButtonRef.current?.matches(":focus")) {
+      // Enter intended for an expired Undo must not paste the first result.
+      if (expired) resultContainerRef.current?.querySelector<HTMLElement>(".tooltip-search-input")?.focus();
+      else focusResults();
+    }
     if (undoTimerRef.current !== undefined) window.clearTimeout(undoTimerRef.current);
     undoTimerRef.current = undefined;
-    setUndoState(null);
+    undoRef.current = null;
     setToast((current) => current?.kind === "undo" ? null : current);
-    if (undoExitRef.current !== undefined) window.clearTimeout(undoExitRef.current);
-  }, []);
+  }, [focusResults]);
 
   const showUndo = useCallback(
-    (token: string, count: number, message = count === 1 ? "Elemento eliminato" : `${count} elementi eliminati`) => {
-      if (!token || count === 0) return;
+    (mutation: HistoryMutation, message?: string) => {
+      const count = mutation.ids.length;
+      if (count === 0) return;
+      const label = message ?? (count === 1 ? "Elemento eliminato" : `${count} elementi eliminati`);
+      const undo = historyUndo(mutation);
+      if (!undo) return showToast(label, "success");
       if (undoTimerRef.current !== undefined) window.clearTimeout(undoTimerRef.current);
       if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
       if (toastExitRef.current !== undefined) window.clearTimeout(toastExitRef.current);
-      setUndoState({ token, count, message });
-      setToast({ message, kind: "undo" });
-      const exit = motionDurationMs("base");
-      if (exit) undoExitRef.current = window.setTimeout(() => {
-        setToast((current) => current?.kind === "undo" ? { ...current, leaving: true } : current);
-      }, 6000 - exit);
-      undoTimerRef.current = window.setTimeout(clearUndo, 6000);
+      undoRef.current = { ...undo, message: label };
+      setToast({ message: label, kind: "undo" });
+      undoTimerRef.current = window.setTimeout(() => clearUndo(true), undo.expiresAt - Date.now());
     },
-    [clearUndo],
+    [clearUndo, showToast],
   );
   const undoInFlightRef = useRef(false);
 
   const restoreUndo = useCallback(async () => {
-    const token = undoState?.token;
-    if (!token || undoInFlightRef.current) return;
+    const undo = undoRef.current;
+    if (!undo || undoInFlightRef.current) return;
+    if (undo.expiresAt <= Date.now()) return clearUndo(true);
     undoInFlightRef.current = true;
     try {
-      const mutation = await client.restoreDelete(token);
+      const mutation = await client.restoreDelete(undo.token);
       if (mutation.replacement) pendingSelectionRef.current = mutation.replacement.to;
-      clearUndo();
+      if (undoRef.current === undo) clearUndo();
       historyQuery.refresh();
       showToast("Elemento ripristinato", "success");
     } catch {
@@ -423,7 +449,7 @@ function HistoryPanel(props: HistoryPanelProps) {
     } finally {
       undoInFlightRef.current = false;
     }
-  }, [clearUndo, client, historyQuery.refresh, undoState, showToast]);
+  }, [clearUndo, client, historyQuery.refresh, showToast]);
 
   const deleteInFlightRef = useRef(new Set<string>());
   const deleteItems = useCallback(
@@ -433,7 +459,7 @@ function HistoryPanel(props: HistoryPanelProps) {
       try {
         const mutation = await client.deleteItems(ids);
         historyQuery.refresh();
-        showUndo(mutation.undoToken || "", mutation.ids.length);
+        showUndo(mutation);
         return true;
       } catch {
         showToast("Impossibile eliminare. Riprova.", "error");
@@ -704,13 +730,15 @@ function HistoryPanel(props: HistoryPanelProps) {
     onPaste: handleBulkPaste,
   });
 
-  // Auto-exit select mode when the active tab changes (not when entering it).
-  const selectModeTabRef = useRef(activeTab);
+  // Never leave hidden clips selected for a destructive action after a query change.
+  const selectionScope = useRef({ activeTab, searchQuery, activeFilters });
   useEffect(() => {
-    if (selectModeTabRef.current === activeTab) return;
-    selectModeTabRef.current = activeTab;
+    const previous = selectionScope.current;
+    if (previous.activeTab === activeTab && previous.searchQuery === searchQuery &&
+        previous.activeFilters === activeFilters) return;
+    selectionScope.current = { activeTab, searchQuery, activeFilters };
     if (isSelectMode) toggleSelectMode();
-  }, [activeTab, isSelectMode, toggleSelectMode]);
+  }, [activeTab, activeFilters, searchQuery, isSelectMode, toggleSelectMode]);
 
   useEffect(() => {
     if (activeTab !== "code" && activeLanguage) setActiveLanguage("");
@@ -734,7 +762,7 @@ function HistoryPanel(props: HistoryPanelProps) {
     if (mutation.replacement) pendingSelectionRef.current = mutation.replacement.to;
     payloadCache.clear();
     historyQuery.refresh();
-    showUndo(mutation.undoToken || "", 1, "Modifiche salvate");
+    showUndo(mutation, "Modifiche salvate");
     closeLargePreview();
   }, [payloadCache, historyQuery.refresh, showUndo, closeLargePreview]);
   const addPreviewImage = useCallback((mutation: HistoryMutation) => {
@@ -751,9 +779,6 @@ function HistoryPanel(props: HistoryPanelProps) {
     closeLargePreview();
     showToast("Nuova immagine aggiunta", "success");
   }, [historyQuery.refresh, closeLargePreview, showToast]);
-  const focusResults = useCallback(() => {
-    resultContainerRef.current?.querySelector<HTMLElement>(".tooltip-item-viewport")?.focus();
-  }, []);
   const handleKeyboardHighlight = useCallback(() => {
     setPointerPreviewIndex(null);
     setKeyboardPreviewActive(true);
@@ -763,15 +788,17 @@ function HistoryPanel(props: HistoryPanelProps) {
     if (!focused) setKeyboardPreviewActive(false);
   }, []);
 
+  const selectRow = (item: TooltipItem) => toggleItem(item.id);
   const { selectedIndex, setSelectedIndex } = useKeyboardNav({
     items: filteredItems,
+    disabled: props.inert,
     gridColumns: props.density === "cards" ? gridColumns : undefined,
-    onPaste: handlePaste,
+    onPaste: isSelectMode ? selectRow : handlePaste,
     onCopy: handleCopy,
     onTogglePin: handleTogglePin,
     onDelete: handleDelete,
     onOpenLink: handleOpenLink,
-    onPreview: openLargePreview,
+    onPreview: isSelectMode ? selectRow : openLargePreview,
     isPreviewOpen: Boolean(largePreview),
     activeTab,
     tabOrder,
@@ -918,18 +945,17 @@ function HistoryPanel(props: HistoryPanelProps) {
   const quickSlotOpen = quickSlotPicker !== null;
   useLayoutEffect(() => {
     const dialog = quickSlotDialogRef.current;
-    if (!quickSlotOpen || !dialog) return;
+    if (props.inert || !quickSlotOpen || !dialog) return;
     dialog.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => trapTab(event, dialog);
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [quickSlotOpen]);
+  }, [quickSlotOpen, props.inert]);
 
   useEffect(() => () => {
     if (undoTimerRef.current !== undefined) window.clearTimeout(undoTimerRef.current);
     if (toastTimerRef.current !== undefined) window.clearTimeout(toastTimerRef.current);
     if (toastExitRef.current !== undefined) window.clearTimeout(toastExitRef.current);
-    if (undoExitRef.current !== undefined) window.clearTimeout(undoExitRef.current);
   }, []);
 
   const refreshHistory = historyQuery.refresh;
@@ -948,14 +974,6 @@ function HistoryPanel(props: HistoryPanelProps) {
     setPointerPreviewIndex(null);
     setKeyboardPreviewActive(false);
   }, []);
-  const activeFilterCount = [
-    activeDateFilter !== DEFAULT_HISTORY_FILTERS.date,
-    activePinFilter !== DEFAULT_HISTORY_FILTERS.pin,
-    activeSourceFilter !== DEFAULT_HISTORY_FILTERS.source,
-    activeTab === "code" && Boolean(activeLanguage),
-    Boolean(activeApp),
-    activeTab === "file" && Boolean(activeFormat),
-  ].filter(Boolean).length;
   const clearFilters = useCallback(() => {
     setActiveDateFilter(DEFAULT_HISTORY_FILTERS.date);
     setActivePinFilter(DEFAULT_HISTORY_FILTERS.pin);
@@ -1423,7 +1441,9 @@ function HistoryPanel(props: HistoryPanelProps) {
         <BulkActions
           selectedCount={selectedIds.size}
           onPasteAll={pasteSelected}
-          hasImages={filteredItems.some(item => item.type === "image" && selectedIds.has(item.id))}
+          transferableCount={filteredItems.reduce((count, item) =>
+            count + Number(item.type !== "image" && selectedIds.has(item.id)), 0)}
+          canSelectAll={selectedIds.size < filteredItems.length}
           onCopyAll={copySelected}
           onDeleteAll={deleteSelected}
           onSelectAll={selectAll}
@@ -1450,7 +1470,7 @@ function HistoryPanel(props: HistoryPanelProps) {
             </span>
           )}
           <span>{toast.message}</span>
-          {toast.kind === "undo" && <button type="button" onClick={restoreUndo}>Annulla</button>}
+          {toast.kind === "undo" && <button ref={undoButtonRef} type="button" onClick={restoreUndo}>Annulla</button>}
         </div>
       )}
     </div>

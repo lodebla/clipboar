@@ -1,0 +1,27 @@
+{
+  "storageId": "locked-storage",
+  "operation": {
+    "schemaVersion": 1,
+    "operationId": "locked-operation",
+    "actorId": "browser-locked",
+    "clock": {
+      "wallTime": 1700000000005,
+      "counter": 0,
+      "actorId": "browser-locked"
+    },
+    "kind": "pin-set",
+    "targetId": "link-1",
+    "encryptedBody": {
+      "mode": "aes-256-gcm",
+      "keyVersion": 1,
+      "nonce": "Z2dnZ2dnZ2dnZ2dn",
+      "ciphertext": "OhSsaJrSzLueA-C1jS4vLDttES2jFUBE8LXiiR6fYwhy",
+      "aad": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "clip",
+        "recordId": "link-1",
+        "schemaVersion": 1
+      }
+    }
+  }
+}

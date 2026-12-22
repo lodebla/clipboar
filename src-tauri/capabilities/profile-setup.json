@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "profile-setup",
+  "description": "The first-run profile window: the two setup channels and nothing else (no events, no window or plugin permissions).",
+  "local": true,
+  "windows": ["profile-setup"],
+  "permissions": [
+    "allow-setup-generate-recovery-key",
+    "allow-setup-create-profile"
+  ]
+}

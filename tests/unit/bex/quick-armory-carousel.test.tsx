@@ -88,7 +88,7 @@ function catalog(entries: HistoryCatalogEntry[]): HistoryCatalogSnapshot {
 
 function client(): Pick<QuickArmoryClient, "getPayload"> {
   return {
-    getPayload: vi.fn(async (id: string) => ({
+    getPayload: vi.fn<QuickArmoryClient["getPayload"]>(async (id: string) => ({
       success: true,
       payload: { id, type: "text", content: `original-${id}` },
     })),
@@ -96,7 +96,7 @@ function client(): Pick<QuickArmoryClient, "getPayload"> {
 }
 
 function ControlledApp(
-  props: Omit<QuickArmoryAppProps, "selectedIndex" | "onSelectIndex"> & {
+  props: Omit<QuickArmoryAppProps, "selectedIndex" | "onSelectIndex" | "size" | "dateDisplay"> & Partial<Pick<QuickArmoryAppProps, "size" | "dateDisplay">> & {
     initialIndex?: number;
   },
 ) {
@@ -188,7 +188,7 @@ describe("QuickArmoryCarousel", () => {
   it("positions a bounded standard ring by circular offset with one hidden card per side", () => {
     const entries = Array.from({ length: 8 }, (_, index) => entry(`clip-${index}`));
 
-    render(h(QuickArmoryCarousel, { entries, selectedIndex: 0, size: "standard" }), container);
+    render(h(QuickArmoryCarousel, { entries, selectedIndex: 0, size: "standard", dateDisplay: DEFAULT_HISTORY_DATE_DISPLAY }), container);
 
     const cards = [...container.querySelectorAll<HTMLElement>('[data-testid="quick-armory-card"]')];
     expect(cards).toHaveLength(5);
@@ -230,12 +230,13 @@ describe("QuickArmoryCarousel", () => {
       entries: [entry("only")],
       selectedIndex: 0,
       size: "large",
+      dateDisplay: DEFAULT_HISTORY_DATE_DISPLAY,
     }), container);
     expect([...container.querySelectorAll<HTMLElement>('[data-testid="quick-armory-card"]')]
       .map((card) => [card.dataset.offset, card.dataset.position])).toEqual([["0", "center"]]);
 
     const entries = [entry("latest"), entry("older")];
-    render(h(QuickArmoryCarousel, { entries, selectedIndex: 0, size: "large" }), container);
+    render(h(QuickArmoryCarousel, { entries, selectedIndex: 0, size: "large", dateDisplay: DEFAULT_HISTORY_DATE_DISPLAY }), container);
     const cards = [...container.querySelectorAll<HTMLElement>('[data-testid="quick-armory-card"]')];
     expect(cards).toHaveLength(2);
     expect(new Set(cards.map((card) => card.dataset.entryId)).size).toBe(2);
@@ -243,7 +244,7 @@ describe("QuickArmoryCarousel", () => {
 
   it("keeps card nodes keyed by entry id as the visible offsets shift", () => {
     const entries = Array.from({ length: 8 }, (_, index) => entry(`clip-${index}`));
-    render(h(QuickArmoryCarousel, { entries, selectedIndex: 2, size: "standard" }), container);
+    render(h(QuickArmoryCarousel, { entries, selectedIndex: 2, size: "standard", dateDisplay: DEFAULT_HISTORY_DATE_DISPLAY }), container);
     const retained = new Map(
       [...container.querySelectorAll<HTMLElement>('[data-testid="quick-armory-card"]')]
         .map((card) => [card.dataset.entryId, card]),
@@ -253,10 +254,11 @@ describe("QuickArmoryCarousel", () => {
       entries,
       selectedIndex: 3,
       size: "standard",
+      dateDisplay: DEFAULT_HISTORY_DATE_DISPLAY,
       lastMovement: "advance",
     }), container);
 
-    expect(container.querySelector('[data-position="center"]')?.dataset.entryId).toBe("clip-3");
+    expect(container.querySelector<HTMLElement>('[data-position="center"]')?.dataset.entryId).toBe("clip-3");
     for (const card of container.querySelectorAll<HTMLElement>('[data-testid="quick-armory-card"]')) {
       const previous = retained.get(card.dataset.entryId!);
       if (previous) expect(card).toBe(previous);
@@ -344,6 +346,33 @@ describe("QuickArmoryCarousel", () => {
     expect(container.querySelector('[data-entry-id="clip-1"]')?.getAttribute("data-offset"))
       .toBe("1");
   });
+  it("navigates once per wheel notch and keeps pixel inertia within one gesture", async () => {
+    const onConfirm = vi.fn();
+    render(h(ControlledApp, {
+      session: session([entry("a"), entry("b"), entry("c")], [
+        { key: "image", label: "Immagini", entries: [entry("photo", { type: "image" })] },
+      ]),
+      onConfirm, onClose: vi.fn(),
+    }), container);
+    await flushEffects();
+    const app = container.querySelector(".quick-armory-app")!;
+    const wheel = (deltaX: number, deltaY: number, deltaMode: number) => act(async () => {
+      app.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, bubbles: true, cancelable: true }));
+    });
+    const center = () => app.querySelector<HTMLElement>('.quick-armory-stage__row--active [data-position="center"]')?.dataset.entryId;
+    await wheel(1, 0, 1);
+    expect(center()).toBe("b");
+    await wheel(1, 0, 1);
+    expect(center()).toBe("c");
+    await wheel(-21, 0, 0);
+    await wheel(-25, 0, 0);
+    await wheel(-45, 0, 0);
+    expect(center()).toBe("b");
+    await wheel(0, 1, 2);
+    expect(center()).toBe("photo");
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it("switches lanes vertically while preserving each lane selection and primary slots", async () => {
     render(h(ControlledApp, {
       session: session(
@@ -386,13 +415,13 @@ describe("QuickArmoryCarousel", () => {
     await flushEffects();
 
     const sideCard = container.querySelector<HTMLElement>('[data-offset="1"][data-visible="true"]')!;
-    await act(async () => sideCard.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await act(async () => { sideCard.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(container.querySelector('[data-position="center"]')?.getAttribute("data-entry-id"))
       .toBe("older");
     expect(onConfirm).not.toHaveBeenCalled();
 
     const centerCard = container.querySelector<HTMLElement>('[data-position="center"]')!;
-    await act(async () => centerCard.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await act(async () => { centerCard.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: "older" }));
   });
 
@@ -407,7 +436,7 @@ describe("QuickArmoryCarousel", () => {
     await press("ArrowRight");
     await press("ArrowRight");
     await press("ArrowRight");
-    expect(container.querySelector('[data-position="center"]')?.dataset.entryId).toBe("clip-3");
+    expect(container.querySelector<HTMLElement>('[data-position="center"]')?.dataset.entryId).toBe("clip-3");
     expect(container.querySelectorAll('[data-testid="quick-armory-card"]')).toHaveLength(5);
   });
 
@@ -454,7 +483,7 @@ describe("QuickArmoryCarousel", () => {
     }), container);
     await flushEffects();
 
-    expect(container.querySelector('[data-position="center"]')?.dataset.entryId).toBe("latest");
+    expect(container.querySelector<HTMLElement>('[data-position="center"]')?.dataset.entryId).toBe("latest");
     await press("Enter");
     await flushEffects();
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: "latest" }));
@@ -469,7 +498,7 @@ describe("QuickArmoryCarousel", () => {
     await flushEffects();
 
     await press("2");
-    expect(container.querySelector('[data-position="center"]')?.dataset.entryId).toBe("latest");
+    expect(container.querySelector<HTMLElement>('[data-position="center"]')?.dataset.entryId).toBe("latest");
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Lo slot 2 è vuoto");
   });
 
@@ -492,7 +521,7 @@ describe("QuickArmoryCarousel", () => {
     await flushEffects();
 
     await press("1");
-    expect(container.querySelector('[data-position="center"]')?.dataset.entryId).toBe("slot-one");
+    expect(container.querySelector<HTMLElement>('[data-position="center"]')?.dataset.entryId).toBe("slot-one");
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
 

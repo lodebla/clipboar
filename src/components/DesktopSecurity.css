@@ -1,0 +1,114 @@
+.security {
+  padding: 28px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-family: var(--cb-font-body);
+}
+
+.security > h2 {
+  margin: 0;
+  font-family: var(--cb-font-display);
+  font-size: var(--cb-font-sm);
+  font-weight: 600;
+  color: var(--cb-text-muted);
+  line-height: 1.4;
+}
+
+.security form > h3 {
+  margin: 0;
+  line-height: 1.4;
+  font-size: 18px;
+}
+
+.security > p,
+.security form > p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--cb-text-muted);
+}
+
+.security > form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  margin: 16px 0;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  background: var(--cb-bg);
+}
+
+.security form > input {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font: inherit;
+}
+
+.security form > input:focus-visible {
+  outline: 2px solid var(--cb-primary);
+  outline-offset: 2px;
+}
+
+.security form > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.security > button,
+.security form > button {
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--cb-border);
+  background: var(--cb-elevated);
+  color: var(--cb-text);
+  font: inherit;
+  cursor: pointer;
+  margin: 4px 6px 4px 0;
+}
+
+.security > button:disabled,
+.security form > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.security > button.primary,
+.security form > button.primary {
+  background: var(--cb-primary);
+  color: var(--cb-on-primary);
+  border-color: var(--cb-primary);
+}
+
+.security form > button.text-action {
+  background: transparent;
+  border: 0;
+  color: var(--cb-text-muted);
+}
+
+.security form > pre {
+  padding: 20px;
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-elevated);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-family: var(--cb-font-mono);
+  color: var(--cb-text);
+}
+
+.security p.error {
+  color: var(--cb-danger);
+  background: var(--cb-elevated);
+  border-radius: var(--cb-radius-sm);
+  padding: 8px 10px;
+}
+
+.security p.success {
+  color: var(--cb-success);
+}

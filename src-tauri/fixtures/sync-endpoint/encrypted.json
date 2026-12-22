@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "profileId": "fixture-profile",
+  "profileRoot": "/fixture/profile",
+  "profileMode": "encrypted",
+  "endpoint": "/fixture/cfg/desktop-fixture.sock",
+  "mailboxPublicKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+  "mailboxQuotaBytes": 536870912
+}

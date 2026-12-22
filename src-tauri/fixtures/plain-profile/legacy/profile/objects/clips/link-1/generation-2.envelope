@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "clip",
+    "recordId": "link-1",
+    "objectRevision": "generation-2"
+  },
+  "body": {
+    "id": "link-1",
+    "type": "link",
+    "content": "https://example.com/article"
+  }
+}

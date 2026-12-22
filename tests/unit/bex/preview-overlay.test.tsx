@@ -12,6 +12,19 @@ async function settle() { await act(async () => { await Promise.resolve(); await
 async function click(label: string) { await act(async () => { const button = [...root.querySelectorAll('button')].find(b => b.textContent === label); if (!button) throw Error(label); button.click(); }); }
 afterEach(() => { render(null, root); vi.clearAllMocks(); });
 describe('large preview', () => {
+  it('does not paste through Enter after the original failed to load', async () => {
+    const onPaste = vi.fn();
+    vi.mocked(client.getPayload).mockRejectedValueOnce(new Error('offline'));
+    act(() => render(h(PreviewOverlay, { item, client, onClose: vi.fn(), onSaved: vi.fn(), onCopy: vi.fn(), onPaste }), root));
+    await settle();
+    expect(root.textContent).toContain('Impossibile caricare');
+    await click('Incolla');
+    await act(async () => {
+      root.querySelector('[role=dialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(onPaste).not.toHaveBeenCalled();
+  });
+
   it('loads original content, transforms and saves replacement with Undo receipt', async () => {
     const onSaved = vi.fn(); act(() => render(h(PreviewOverlay, { item, client, onClose: vi.fn(), onSaved, onCopy: vi.fn(), onPaste: vi.fn() }), root)); await settle();
     expect(root.querySelector('textarea')?.value).toBe('ciao mondo');
@@ -23,6 +36,12 @@ describe('large preview', () => {
     const close = vi.fn(); act(() => render(h(PreviewOverlay, { item, client, onClose: close, onSaved: vi.fn(), onCopy: vi.fn(), onPaste: vi.fn() }), root)); await settle(); await click('MAIUSCOLO');
     await act(async () => { root.querySelector('[role=dialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     expect(close).not.toHaveBeenCalled(); expect(root.textContent).toContain('Scartare le modifiche');
+    expect(document.activeElement?.textContent).toBe('Continua a modificare');
+    await click('Continua a modificare');
+    const editor = root.querySelector('textarea')!;
+    expect(document.activeElement).toBe(editor);
+    expect(editor.value).toBe('CIAO MONDO');
+    await act(async () => { editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await click('Scarta modifiche'); expect(close).toHaveBeenCalledOnce();
   });
   it('validates a tag live and reports conflicts without overwriting it', async () => {

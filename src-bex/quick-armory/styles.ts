@@ -3,6 +3,15 @@ import { HISTORY_TIME_CSS } from "../ui/HistoryTime";
 import { LINK_VISUAL_CSS } from "../ui/LinkVisual";
 import { COLOR_SWATCH_CSS } from "../ui/ColorSwatch";
 
+// A card can wrap twice in a row. Changing the animation name restarts it without remounting the image.
+const EDGE_ENTRANCE = `
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--enter-from) * var(--step)))
+      translate(-50%, -50%) scale(0.96);
+  }
+`;
+
 export function generateQuickArmoryCSS(themeName: string): string {
   return `
     :host {
@@ -217,10 +226,18 @@ export function generateQuickArmoryCSS(themeName: string): string {
     .quick-armory-card[data-visible="false"] {
       pointer-events: none;
     }
-    .quick-armory-card[data-wrap-jump="true"] {
-      opacity: 0;
-      transition-property: opacity;
+    .quick-armory-carousel:not([data-moving]) .quick-armory-card,
+    .quick-armory-card[data-entering] {
+      transition: none;
     }
+    .quick-armory-card[data-entering][data-visible="true"] {
+      animation: armory-enter-left var(--cb-motion-slide) var(--cb-ease-out);
+    }
+    .quick-armory-card[data-entering="right"][data-visible="true"] {
+      animation-name: armory-enter-right;
+    }
+    @keyframes armory-enter-left { ${EDGE_ENTRANCE} }
+    @keyframes armory-enter-right { ${EDGE_ENTRANCE} }
     .quick-armory-card__header {
       display: flex;
       align-items: center;
@@ -434,6 +451,7 @@ export function generateQuickArmoryCSS(themeName: string): string {
       .quick-armory-lane-tab {
         transition: none;
       }
+      .quick-armory-card[data-entering][data-visible="true"] { animation: none; }
       .quick-armory-card__skeleton { background: var(--cb-elevated); }
     }
   `;

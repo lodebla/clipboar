@@ -1,0 +1,1 @@
+{"schemaVersion":1,"operationId":"browser-settings","actorId":"browser-☕","clock":{"wallTime":1700000000001.5,"counter":0,"actorId":"browser-☕"},"kind":"shared-setting-set","targetId":"shared-settings","encryptedBody":{"mode":"none","body":{"themeName":"nord","linkPreviews":true}}}

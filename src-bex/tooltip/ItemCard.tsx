@@ -15,6 +15,7 @@ import {
   IconFileZip,
   IconPin,
   IconPinFilled,
+  IconHistory,
   IconStack2,
   IconTrash,
 } from "@tabler/icons-preact";
@@ -221,10 +222,17 @@ function ItemCardBase(props: ItemCardProps) {
       class={`item-action${active ? " active" : ""}${confirmation === confirmationKind ? " item-action--confirmed" : ""}`}
       onClick={(event) => {
         event.stopPropagation();
-        onClick(event.currentTarget);
+        const menu = event.currentTarget.closest<HTMLDetailsElement>("details.item-overflow");
+        const opener = menu?.querySelector("summary");
+        if (menu && opener) {
+          menu.open = false;
+          opener.focus({ preventScroll: true });
+        }
+        onClick(opener ?? event.currentTarget);
       }}
       title={definition.label}
       aria-label={definition.label}
+      aria-pressed={confirmationKind === "pin" ? active : undefined}
     >
       {icon}
     </button>
@@ -275,6 +283,8 @@ function ItemCardBase(props: ItemCardProps) {
     </div>
   );
 
+  const badgeLabel = item.isPinned ? `${categoryLabel} · Fissato`
+    : item.suggested ? `${categoryLabel} · Suggerita per questa finestra` : categoryLabel;
   return (
     <div
       class={`clipboard-item density-${density}${hasThumbnail ? " is-image" : ""}${item.type === "file" && hasThumbnail ? " is-file-image" : ""}${selectMode ? " is-selecting" : ""}${isKeyboardSelected ? " keyboard-selected" : ""}${isMultiSelected ? " multi-selected" : ""}`}
@@ -328,6 +338,7 @@ function ItemCardBase(props: ItemCardProps) {
       {selectMode && (
         <input
           type="checkbox"
+          aria-label={`Seleziona ${categoryLabel}: ${item.preview}`}
           tabIndex={props.isInteractionVisible ? 0 : -1}
           checked={isMultiSelected}
           onClick={(event) => event.stopPropagation()}
@@ -339,8 +350,8 @@ function ItemCardBase(props: ItemCardProps) {
       <div class="item-header">
         <span
           class={`item-type ${item.type}`}
-          title={item.isPinned ? `${categoryLabel} · Fissato` : categoryLabel}
-          aria-label={item.isPinned ? `${categoryLabel}, fissato` : categoryLabel}
+          title={badgeLabel}
+          aria-label={badgeLabel}
         >
           <span class="item-type-label">
             {color ? (isCompact ? "COL" : "Colore") : isCompact
@@ -350,6 +361,7 @@ function ItemCardBase(props: ItemCardProps) {
           {isCompact && item.isPinned && (
             <IconPinFilled class="item-type-pin" aria-hidden="true" size={12} stroke={1.75} />
           )}
+          {item.suggested && <IconHistory aria-hidden="true" size={12} stroke={2} />}
         </span>
         {isCards && item.type === "code" ? <span class="item-card-language">{item.language || "text"}</span> : !isCompact && languageSelect}
         {!isCompact && !isCards && item.sourceApp && (
@@ -484,6 +496,14 @@ function ItemCardBase(props: ItemCardProps) {
             {isCompact || isCards ? (
               <details
                 class="item-overflow"
+                name="clip-actions"
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !event.currentTarget.open || event.defaultPrevented) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                }}
                 onClick={(event) => event.stopPropagation()}
               >
                 <summary

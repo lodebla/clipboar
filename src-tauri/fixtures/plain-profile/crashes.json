@@ -1,0 +1,68 @@
+[
+  {
+    "point": "after-journal",
+    "profile": "crashes/after-journal/profile",
+    "expected": "crashes/after-journal/expected.json",
+    "error": "injected crash at after-journal"
+  },
+  {
+    "point": "after-operations",
+    "profile": "crashes/after-operations/profile",
+    "expected": "crashes/after-operations/expected.json",
+    "error": "injected crash at after-operations"
+  },
+  {
+    "point": "after-object",
+    "profile": "crashes/after-object/profile",
+    "expected": "crashes/after-object/expected.json",
+    "error": "injected crash at after-object"
+  },
+  {
+    "point": "after-generation",
+    "profile": "crashes/after-generation/profile",
+    "expected": "crashes/after-generation/expected.json",
+    "error": "injected crash at after-generation"
+  },
+  {
+    "point": "before-current",
+    "profile": "crashes/before-current/profile",
+    "expected": "crashes/before-current/expected.json",
+    "error": "injected crash at before-current"
+  },
+  {
+    "point": "after-current-publication",
+    "profile": "crashes/after-current-publication/profile",
+    "expected": "crashes/after-current-publication/expected.json",
+    "error": "injected crash at after-current-publication"
+  },
+  {
+    "point": "journal-cleanup",
+    "profile": "crashes/journal-cleanup/profile",
+    "expected": "crashes/journal-cleanup/expected.json",
+    "error": null
+  },
+  {
+    "point": "after-journal-cleanup",
+    "profile": "crashes/after-journal-cleanup/profile",
+    "expected": "crashes/after-journal-cleanup/expected.json",
+    "error": null
+  },
+  {
+    "point": "before-retention",
+    "profile": "crashes/before-retention/profile",
+    "expected": "crashes/before-retention/expected.json",
+    "error": "injected crash at before-retention"
+  },
+  {
+    "point": "after-retention",
+    "profile": "crashes/after-retention/profile",
+    "expected": "crashes/after-retention/expected.json",
+    "error": "injected crash at after-retention"
+  },
+  {
+    "point": "invalid-current",
+    "profile": "crashes/invalid-current/profile",
+    "expected": "crashes/invalid-current/expected.json",
+    "error": null
+  }
+]

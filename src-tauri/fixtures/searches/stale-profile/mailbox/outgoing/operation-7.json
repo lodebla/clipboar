@@ -1,0 +1,1 @@
+{"schemaVersion":1,"operationId":"operation-7","actorId":"desktop-Actor-🍃","clock":{"wallTime":1700000000000,"counter":6,"actorId":"desktop-Actor-🍃"},"kind":"clip-upsert","targetId":"unicode","encryptedBody":{"mode":"none","body":{"item":{"timestamp":1700000000000,"isPinned":false,"source":"desktop","id":"unicode","type":"text","content":"İstanbul I ΣΟΣ Straße CAFÉ 😀\ud800﷐"}}}}

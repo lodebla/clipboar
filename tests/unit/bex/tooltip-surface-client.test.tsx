@@ -12,8 +12,9 @@ import {
   createBexSurfaceClient,
   type BexRuntimePort,
 } from "../../../src-bex/tooltip/bex-surface-client";
-import { createElectronSurfaceClient } from "../../../src-electron/renderer/electron-surface-client";
-import { parseHistoryQueryRequest } from "../../../src-electron/ipc/validate";
+import { createDesktopSurfaceClient } from "../../../src/desktop/desktop-surface-client";
+import { normalizeInvokeError } from "../../../src/desktop-bridge/errors";
+import { parseHistoryQueryRequest } from "../../../src/desktop-bridge/validation";
 import { CLIPBOARD_MESSAGES } from "../../../src/shared/clipboard-messages";
 import type {
   HistoryPage,
@@ -26,9 +27,9 @@ import type {
   SurfaceClient,
   SurfaceInvalidation,
 } from "../../../src/shared/surface-client";
-import type { ClipboardDesktopApi } from "../../../src/types/electron";
+import type { ClipboardDesktopApi } from "../../../src/types/desktop-bridge";
 
-type Kind = "bex" | "electron";
+type Kind = "bex" | "desktop";
 
 /**
  * One in-memory history backend. Each runtime fixture exposes it through the
@@ -50,7 +51,7 @@ function createBackend() {
     revision: ++revision,
     reason,
     ids,
-    ...(undoToken ? { undoToken } : {}),
+    ...(undoToken ? { undoToken, expiresAt: Date.now() + 6000 } : {}),
   });
   return {
     queryHistory: vi.fn(
@@ -202,7 +203,7 @@ function createBexFixture(backend: Backend): ClientFixture {
   };
 }
 
-function createElectronFixture(backend: Backend): ClientFixture {
+function createDesktopFixture(backend: Backend): ClientFixture {
   type Listener = (event: SurfaceInvalidation) => void;
   const channels = new Map<string, Set<Listener>>();
   const on = (channel: string) => (listener: Listener) => {
@@ -219,7 +220,7 @@ function createElectronFixture(backend: Backend): ClientFixture {
     "sync-status-changed": "sync",
   };
   const api = {
-    // Same request validation as the real preload bridge.
+    // Same request validation as the real desktop bridge.
     queryHistory: (query: unknown) =>
       parseHistoryQueryRequest(query)
         ? backend.queryHistory()
@@ -243,12 +244,10 @@ function createElectronFixture(backend: Backend): ClientFixture {
     assignQuickSlot: (slot: QuickSlotNumber, itemId: string, replace: boolean) =>
       backend.assignQuickSlot(slot, itemId, replace),
     removeQuickSlot: async () => ({ success: true, slots: [] }),
-    // Electron rejects main-process errors with its own wrapper message.
+    // The desktop bridge rejects backend failures as `<CODE>: <message>` errors.
     setSnippetTag: (id: string, tag: string | null) =>
       backend.setSnippetTag(id, tag).catch((error: Error) => {
-        throw new Error(
-          `Error invoking remote method 'history:set-snippet-tag': Error: ${error.message}`,
-        );
+        throw normalizeInvokeError(`${error.message}: ${error.message}`);
       }),
     onHistoryInvalidated: on("history"),
     onQuickArmoryInvalidated: on("armory"),
@@ -257,7 +256,7 @@ function createElectronFixture(backend: Backend): ClientFixture {
     onSyncStatusChanged: on("sync"),
   } as unknown as ClipboardDesktopApi;
   return {
-    client: createElectronSurfaceClient(api),
+    client: createDesktopSurfaceClient(api),
     backend,
     emit(event) {
       for (const listener of [...(channels.get(channelFor[event.type]) ?? [])])
@@ -272,7 +271,7 @@ function createClientFixture(kind: Kind): ClientFixture {
   const backend = createBackend();
   return kind === "bex"
     ? createBexFixture(backend)
-    : createElectronFixture(backend);
+    : createDesktopFixture(backend);
 }
 
 const container = document.createElement("div");
@@ -280,11 +279,11 @@ document.body.appendChild(container);
 
 function createActions(overrides: Partial<HistoryActions> = {}): HistoryActions {
   return {
-    paste: vi.fn(async () => "handled"),
-    copy: vi.fn(async () => "handled"),
-    copyMany: vi.fn(async () => "handled"),
-    pasteMany: vi.fn(async () => "handled"),
-    openLink: vi.fn(async () => "handled"),
+    paste: vi.fn<HistoryActions["paste"]>(async () => "handled"),
+    copy: vi.fn<HistoryActions["copy"]>(async () => "handled"),
+    copyMany: vi.fn<HistoryActions["copyMany"]>(async () => "handled"),
+    pasteMany: vi.fn<HistoryActions["pasteMany"]>(async () => "handled"),
+    openLink: vi.fn<HistoryActions["openLink"]>(async () => "handled"),
     ...overrides,
   };
 }
@@ -336,7 +335,7 @@ afterEach(() => {
   render(null, container);
 });
 
-describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (kind) => {
+describe.each(["bex", "desktop"] as const)("Tooltip on the %s SurfaceClient", (kind) => {
   it("maps invalidations to one active-page refresh and unsubscribes on unmount", async () => {
     const { fixture, app } = await renderLoaded(kind);
     expect(fixture.backend.queryHistory).toHaveBeenCalledTimes(1);
@@ -390,7 +389,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   });
 
   it("routes a fast ArrowDown+Enter from the search field before any re-render", async () => {
-    const paste = vi.fn(async () => "handled" as const);
+    const paste = vi.fn<HistoryActions["paste"]>(async () => "handled");
     await renderLoaded(kind, { actions: createActions({ paste }) });
     const search = container.querySelector<HTMLInputElement>(
       'input[aria-label="Cerca nella cronologia degli appunti"]',
@@ -452,7 +451,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   });
 
   it("passes a summary item to the surface action without resolving its payload", async () => {
-    const paste = vi.fn(async () => "handled" as const);
+    const paste = vi.fn<HistoryActions["paste"]>(async () => "handled");
     const { fixture } = await renderLoaded(kind, { actions: createActions({ paste }) });
     await click('[data-item-id="clip-2"] [aria-label="Incolla"]');
     await vi.waitFor(() => expect(paste).toHaveBeenCalledTimes(1));
@@ -488,7 +487,7 @@ describe.each(["bex", "electron"] as const)("Tooltip on the %s SurfaceClient", (
   it("copies a selected bulk set once while that copy is in flight", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const copyMany = vi.fn(async () => {
+    const copyMany = vi.fn<HistoryActions["copyMany"]>(async () => {
       await gate;
       return "handled" as const;
     });

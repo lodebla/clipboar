@@ -1,153 +1,103 @@
-import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
-import ThemePicker from "../../../src/components/ThemePicker.vue";
+import { describe, expect, it, vi } from "vitest";
+import ThemePicker from "../../../src/components/ThemePicker";
 import { THEME_NAMES } from "../../../src/themes";
+import { click, key, query, queryAll, renderComponent, settle, text } from "../preact-dom";
 
 describe("ThemePicker", () => {
   it("renders the extension palettes and marks the controlled theme as selected", () => {
-    const wrapper = mount(ThemePicker, { props: { modelValue: "nord" } });
-    const radios = wrapper.findAll('[role="radio"]');
+    const { container } = renderComponent(ThemePicker, { modelValue: "nord" });
+    const radios = queryAll(container, '[role="radio"]');
 
     expect(radios).toHaveLength(THEME_NAMES.length);
-    expect(radios.map((radio) => radio.attributes("data-theme-name"))).toEqual([
-      ...THEME_NAMES,
-    ]);
-    expect(
-      wrapper.get('[role="radiogroup"]').attributes("aria-labelledby"),
-    ).toBe(wrapper.get(".theme-picker__label").attributes("id"));
-    expect(wrapper.get('[data-testid="theme-preview"]').text()).toContain(
-      "Il testo copiato apparirà qui.",
+    expect(radios.map(radio => radio.getAttribute("data-theme-name"))).toEqual([...THEME_NAMES]);
+    expect(query(container, '[role="radiogroup"]').getAttribute("aria-labelledby")).toBe(
+      query(container, ".theme-picker__label").id,
     );
-    expect(
-      wrapper.get('[data-theme-name="nord"]').attributes("aria-checked"),
-    ).toBe("true");
-    expect(
-      wrapper.get('[data-theme-name="midnight"]').attributes("tabindex"),
-    ).toBe("-1");
+    expect(text(query(container, '[data-testid="theme-preview"]'))).toContain("Il testo copiato apparirà qui.");
+    expect(query(container, '[data-theme-name="nord"]').getAttribute("aria-checked")).toBe("true");
+    expect(query(container, '[data-theme-name="midnight"]').getAttribute("tabindex")).toBe("-1");
   });
 
   it("emits a choice while keeping checked state controlled by the prop", async () => {
-    const wrapper = mount(ThemePicker, { props: { modelValue: "midnight" } });
+    const onChange = vi.fn();
+    const { container, rerender } = renderComponent(ThemePicker, { modelValue: "midnight", onChange });
 
-    await wrapper.get('[data-theme-name="cyberpunk"]').trigger("click");
+    await click(query(container, '[data-theme-name="cyberpunk"]'));
 
-    expect(wrapper.emitted("update:modelValue")).toEqual([["cyberpunk"]]);
-    expect(
-      wrapper.get('[data-theme-name="midnight"]').attributes("aria-checked"),
-    ).toBe("true");
-    expect(
-      wrapper.get('[data-theme-name="cyberpunk"]').attributes("aria-checked"),
-    ).toBe("false");
+    expect(onChange.mock.calls).toEqual([["cyberpunk"]]);
+    expect(query(container, '[data-theme-name="midnight"]').getAttribute("aria-checked")).toBe("true");
+    expect(query(container, '[data-theme-name="cyberpunk"]').getAttribute("aria-checked")).toBe("false");
 
-    await wrapper.setProps({ modelValue: "cyberpunk" });
-    expect(
-      wrapper.get('[data-theme-name="cyberpunk"]').attributes("aria-checked"),
-    ).toBe("true");
-    expect(
-      wrapper
-        .get('[data-testid="theme-preview"]')
-        .attributes("data-theme-name"),
-    ).toBe("cyberpunk");
+    await rerender({ modelValue: "cyberpunk" });
+    expect(query(container, '[data-theme-name="cyberpunk"]').getAttribute("aria-checked")).toBe("true");
+    expect(query(container, '[data-testid="theme-preview"]').getAttribute("data-theme-name")).toBe("cyberpunk");
   });
 
   it("uses roving radio navigation and chooses with arrows, Home, and End", async () => {
-    const wrapper = mount(ThemePicker, {
-      attachTo: document.body,
-      props: { modelValue: "midnight" },
-    });
-    const midnight = wrapper.get('[data-theme-name="midnight"]');
+    const onChange = vi.fn();
+    const { container } = renderComponent(ThemePicker, { modelValue: "midnight", onChange });
+    const midnight = query(container, '[data-theme-name="midnight"]');
 
-    midnight.element.focus();
-    await midnight.trigger("keydown", { key: "ArrowLeft" });
-    expect(wrapper.emitted("update:modelValue")?.[0]).toEqual(["phosphor"]);
-    expect(wrapper.get('[data-theme-name="phosphor"]').element).toBe(
-      wrapper.element.ownerDocument.activeElement,
-    );
-    expect(
-      wrapper.get('[data-theme-name="phosphor"]').attributes("tabindex"),
-    ).toBe("0");
+    midnight.focus();
+    await key(midnight, { key: "ArrowLeft" });
+    expect(onChange.mock.calls[0]).toEqual(["phosphor"]);
+    expect(query(container, '[data-theme-name="phosphor"]')).toBe(document.activeElement);
+    expect(query(container, '[data-theme-name="phosphor"]').getAttribute("tabindex")).toBe("0");
 
-    await wrapper
-      .get('[data-theme-name="phosphor"]')
-      .trigger("keydown", { key: "Home" });
-    await wrapper
-      .get('[data-theme-name="midnight"]')
-      .trigger("keydown", { key: "End" });
-    expect(wrapper.emitted("update:modelValue")).toEqual([
-      ["phosphor"],
-      ["midnight"],
-      ["phosphor"],
-    ]);
-    wrapper.unmount();
+    await key(query(container, '[data-theme-name="phosphor"]'), { key: "Home" });
+    await key(query(container, '[data-theme-name="midnight"]'), { key: "End" });
+    expect(onChange.mock.calls).toEqual([["phosphor"], ["midnight"], ["phosphor"]]);
   });
 
   it("falls back safely for unknown values and blocks interaction when disabled", async () => {
-    const wrapper = mount(ThemePicker, {
-      props: { modelValue: "legacy-palette", disabled: true },
-    });
+    const onChange = vi.fn();
+    const { container } = renderComponent(ThemePicker, { modelValue: "legacy-palette", disabled: true, onChange });
 
-    expect(
-      wrapper.get('[data-theme-name="midnight"]').attributes("tabindex"),
-    ).toBe("0");
-    expect(wrapper.findAll('[aria-checked="true"]')).toHaveLength(0);
-    expect(
-      wrapper
-        .get('[data-testid="theme-preview"]')
-        .attributes("data-theme-name"),
-    ).toBe("midnight");
-    expect(wrapper.findAll('[role="radio"]')).toHaveLength(THEME_NAMES.length);
-    expect(
-      wrapper
-        .findAll('[role="radio"]')
-        .every((radio) => radio.attributes("disabled") !== undefined),
-    ).toBe(true);
+    expect(query(container, '[data-theme-name="midnight"]').getAttribute("tabindex")).toBe("0");
+    expect(queryAll(container, '[aria-checked="true"]')).toHaveLength(0);
+    expect(query(container, '[data-testid="theme-preview"]').getAttribute("data-theme-name")).toBe("midnight");
+    const radios = queryAll<HTMLButtonElement>(container, '[role="radio"]');
+    expect(radios).toHaveLength(THEME_NAMES.length);
+    expect(radios.every(radio => radio.disabled)).toBe(true);
 
-    await wrapper.get('[data-theme-name="midnight"]').trigger("click");
-    await wrapper
-      .get('[data-theme-name="midnight"]')
-      .trigger("keydown", { key: "ArrowRight" });
-    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    await click(query(container, '[data-theme-name="midnight"]'));
+    await key(query(container, '[data-theme-name="midnight"]'), { key: "ArrowRight" });
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("restores the radio focus after a pending save disables and re-enables it", async () => {
-    const wrapper = mount(ThemePicker, {
-      attachTo: document.body,
-      props: { modelValue: "midnight" },
-    });
-    const midnight = wrapper.get('[data-theme-name="midnight"]').element;
+    const { container, rerender, unmount } = renderComponent(ThemePicker, { modelValue: "midnight" });
+    const midnight = query(container, '[data-theme-name="midnight"]');
     midnight.focus();
 
-    await wrapper.setProps({ disabled: true });
+    await rerender({ disabled: true });
     document.body.tabIndex = -1;
     document.body.focus();
     expect(document.activeElement).toBe(document.body);
 
-    await wrapper.setProps({ disabled: false });
-    await flushPromises();
+    await rerender({ disabled: false });
+    await settle();
     expect(document.activeElement).toBe(midnight);
-    wrapper.unmount();
+    unmount();
     document.body.removeAttribute("tabindex");
   });
 
   it("does not restore radio focus if the user focused another control while saving", async () => {
-    const wrapper = mount(ThemePicker, {
-      attachTo: document.body,
-      props: { modelValue: "midnight" },
-    });
-    const midnight = wrapper.get('[data-theme-name="midnight"]').element;
+    const { container, rerender, unmount } = renderComponent(ThemePicker, { modelValue: "midnight" });
+    const midnight = query(container, '[data-theme-name="midnight"]');
     const elsewhere = document.createElement("button");
     document.body.append(elsewhere);
     midnight.focus();
 
-    await wrapper.setProps({ disabled: true });
+    await rerender({ disabled: true });
     elsewhere.focus();
     document.body.tabIndex = -1;
     document.body.focus();
-    await wrapper.setProps({ disabled: false });
-    await flushPromises();
+    await rerender({ disabled: false });
+    await settle();
 
     expect(document.activeElement).toBe(document.body);
-    wrapper.unmount();
+    unmount();
     elsewhere.remove();
     document.body.removeAttribute("tabindex");
   });

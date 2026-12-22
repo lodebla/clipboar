@@ -1,0 +1,1293 @@
+{
+  "schemaVersion": 1,
+  "runtime": "tauri",
+  "binary": "/home/user/wt-tauri/native/target/release/clipboard-desktop",
+  "host": {
+    "capturedAt": "2026-11-05T13:07:45.079Z",
+    "os": "Ubuntu 24.04.4 LTS",
+    "kernel": "6.8.0-117-generic",
+    "arch": "x64",
+    "cpuModel": "AMD Ryzen 7 9700X 8-Core Processor",
+    "cpuCount": 4,
+    "totalMemoryKiB": 8131944,
+    "swapTotalKiB": 2097148,
+    "cgroup": {
+      "cpuMax": null,
+      "memoryMax": null
+    },
+    "display": ":99",
+    "load": {
+      "at": "2026-11-05T13:07:45.079Z",
+      "loadAverage": [
+        1.38,
+        1.81,
+        1.86
+      ],
+      "runnable": "2/443",
+      "memAvailableKiB": 6937052,
+      "swapTotalKiB": 2097148,
+      "swapFreeKiB": 1828620,
+      "pressureSomeAvg10": {
+        "cpu": 4.95,
+        "memory": 0,
+        "io": 2.25
+      },
+      "vm": {
+        "pswpin": 1255,
+        "pswpout": 67981,
+        "zswpin": 0,
+        "zswpout": 0,
+        "pgmajfault": 121032
+      }
+    }
+  },
+  "protocol": {
+    "launchesPerProfile": 5,
+    "trayPollIntervalMs": 10,
+    "trayReadyTimeoutMs": 60000,
+    "idleAfterTrayReadyMs": 20000,
+    "idleAfterOverlaysMs": 60000,
+    "memorySampleOffsetsMs": [
+      0,
+      1000,
+      2000
+    ],
+    "memoryRepetitions": 3,
+    "unattendedAfterSpawnMs": 30000,
+    "overlayDwellMs": 2000,
+    "overlayTimeoutMs": 30000,
+    "quitTimeoutMs": 20000,
+    "specRuns": 3,
+    "quiet": {
+      "maxWaitMs": 20000,
+      "minIdlePct": 70,
+      "windowMs": 2000
+    }
+  },
+  "note": "Release-mode e2e binary, bare spawn; no WebDriver/inspector attached. Memory includes every descendant WebKit process. Fresh process launches with warm filesystem cache, as in the saved baseline.",
+  "empty": {
+    "launches": [
+      {
+        "trayReadyMs": 1525.3645670000005,
+        "previousPollMs": 1513.7283840000018,
+        "polls": 118,
+        "loadBefore": {
+          "at": "2026-11-05T13:07:47.083Z",
+          "loadAverage": [
+            1.35,
+            1.79,
+            1.85
+          ],
+          "runnable": "1/444",
+          "memAvailableKiB": 6928560,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 4.78,
+            "memory": 0,
+            "io": 1.84
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 594.5784380000005
+        }
+      },
+      {
+        "trayReadyMs": 1430.4471010000016,
+        "previousPollMs": 1419.3559690000002,
+        "polls": 119,
+        "loadBefore": {
+          "at": "2026-11-05T13:07:51.214Z",
+          "loadAverage": [
+            1.24,
+            1.76,
+            1.84
+          ],
+          "runnable": "1/448",
+          "memAvailableKiB": 6917764,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 3.93,
+            "memory": 0,
+            "io": 4.07
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 621.3432380000013
+        }
+      },
+      {
+        "trayReadyMs": 1437.4334920000001,
+        "previousPollMs": 1417.5745119999992,
+        "polls": 119,
+        "loadBefore": {
+          "at": "2026-11-05T13:07:55.270Z",
+          "loadAverage": [
+            1.24,
+            1.76,
+            1.84
+          ],
+          "runnable": "1/448",
+          "memAvailableKiB": 6939924,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 3.17,
+            "memory": 0,
+            "io": 5.06
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 596.3414010000015
+        }
+      },
+      {
+        "trayReadyMs": 1333.0026440000001,
+        "previousPollMs": 1322.2015049999973,
+        "polls": 113,
+        "loadBefore": {
+          "at": "2026-11-05T13:07:59.307Z",
+          "loadAverage": [
+            1.3,
+            1.77,
+            1.84
+          ],
+          "runnable": "1/446",
+          "memAvailableKiB": 6929016,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 2.67,
+            "memory": 0,
+            "io": 5.44
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 621.8872260000062
+        }
+      },
+      {
+        "trayReadyMs": 1423.7608679999976,
+        "previousPollMs": 1413.0092519999962,
+        "polls": 118,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:03.267Z",
+          "loadAverage": [
+            1.84,
+            1.87,
+            1.88
+          ],
+          "runnable": "1/445",
+          "memAvailableKiB": 6953864,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 2.33,
+            "memory": 0,
+            "io": 5.14
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 635.0146640000021
+        }
+      }
+    ],
+    "trayReadyMs": {
+      "count": 5,
+      "median": 1430.4471010000016,
+      "min": 1333.0026440000001,
+      "max": 1525.3645670000005,
+      "mean": 1430.0017344
+    }
+  },
+  "seeded": {
+    "launches": [
+      {
+        "trayReadyMs": 2492.4472370000003,
+        "previousPollMs": 2481.267820000001,
+        "polls": 206,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:07.330Z",
+          "loadAverage": [
+            1.69,
+            1.84,
+            1.87
+          ],
+          "runnable": "1/445",
+          "memAvailableKiB": 6955084,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 2.11,
+            "memory": 0,
+            "io": 5.13
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 662.7112990000023
+        }
+      },
+      {
+        "trayReadyMs": 2489.8811940000014,
+        "previousPollMs": 2480.171951000004,
+        "polls": 209,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:12.489Z",
+          "loadAverage": [
+            1.55,
+            1.81,
+            1.86
+          ],
+          "runnable": "1/445",
+          "memAvailableKiB": 6920812,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 1.7,
+            "memory": 0,
+            "io": 5.51
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 616.2267379999976
+        }
+      },
+      {
+        "trayReadyMs": 2508.330777999996,
+        "previousPollMs": 2496.7420130000028,
+        "polls": 209,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:17.600Z",
+          "loadAverage": [
+            1.67,
+            1.83,
+            1.86
+          ],
+          "runnable": "1/441",
+          "memAvailableKiB": 6915372,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 1.37,
+            "memory": 0,
+            "io": 3.17
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 622.5499350000027
+        }
+      },
+      {
+        "trayReadyMs": 2169.4884749999983,
+        "previousPollMs": 2158.3990769999946,
+        "polls": 180,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:22.735Z",
+          "loadAverage": [
+            1.54,
+            1.8,
+            1.85
+          ],
+          "runnable": "1/442",
+          "memAvailableKiB": 6895604,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 1.46,
+            "memory": 0,
+            "io": 2.67
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 650.8016200000056
+        }
+      },
+      {
+        "trayReadyMs": 2475.4065640000044,
+        "previousPollMs": 2464.702547000001,
+        "polls": 211,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:27.559Z",
+          "loadAverage": [
+            1.41,
+            1.77,
+            1.84
+          ],
+          "runnable": "1/442",
+          "memAvailableKiB": 6895404,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 1.25,
+            "memory": 0,
+            "io": 1.91
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121032
+          }
+        },
+        "memory": [],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 655.6080339999971
+        }
+      }
+    ],
+    "trayReadyMs": {
+      "count": 5,
+      "median": 2489.8811940000014,
+      "min": 2169.4884749999983,
+      "max": 2508.330777999996,
+      "mean": 2427.1108496
+    }
+  },
+  "idle": {
+    "runs": [
+      {
+        "trayReadyMs": 2490.276561999999,
+        "previousPollMs": 2474.9915820000024,
+        "polls": 211,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:32.694Z",
+          "loadAverage": [
+            1.86,
+            1.86,
+            1.87
+          ],
+          "runnable": "1/458",
+          "memAvailableKiB": 6698456,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 2.61,
+            "memory": 0,
+            "io": 2.73
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121035
+          }
+        },
+        "memory": [
+          {
+            "takenAtPerfMs": 88348.723767,
+            "processCount": 5,
+            "rssKiB": 1060772,
+            "pssKiB": 605294,
+            "ussKiB": 469564,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1060772,
+                "pssKiB": 605294
+              }
+            },
+            "processes": [
+              {
+                "pid": 375686,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 383460,
+                "pssKiB": 298505,
+                "ussKiB": 276764,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375707,
+                "ppid": 375686,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49516,
+                "pssKiB": 17103,
+                "ussKiB": 10148,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375735,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210352,
+                "pssKiB": 97586,
+                "ussKiB": 61868,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375746,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 204724,
+                "pssKiB": 92043,
+                "ussKiB": 56384,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375766,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 212720,
+                "pssKiB": 100057,
+                "ussKiB": 64400,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 89346.871642,
+            "processCount": 5,
+            "rssKiB": 1060652,
+            "pssKiB": 605174,
+            "ussKiB": 469444,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1060652,
+                "pssKiB": 605174
+              }
+            },
+            "processes": [
+              {
+                "pid": 375686,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 383340,
+                "pssKiB": 298385,
+                "ussKiB": 276644,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375707,
+                "ppid": 375686,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49516,
+                "pssKiB": 17103,
+                "ussKiB": 10148,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375735,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210352,
+                "pssKiB": 97586,
+                "ussKiB": 61868,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375746,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 204724,
+                "pssKiB": 92043,
+                "ussKiB": 56384,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375766,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 212720,
+                "pssKiB": 100057,
+                "ussKiB": 64400,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 90347.672156,
+            "processCount": 5,
+            "rssKiB": 1060472,
+            "pssKiB": 604994,
+            "ussKiB": 469264,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1060472,
+                "pssKiB": 604994
+              }
+            },
+            "processes": [
+              {
+                "pid": 375686,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 383340,
+                "pssKiB": 298385,
+                "ussKiB": 276644,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375707,
+                "ppid": 375686,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49516,
+                "pssKiB": 17103,
+                "ussKiB": 10148,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375735,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210352,
+                "pssKiB": 97586,
+                "ussKiB": 61868,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375746,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 204724,
+                "pssKiB": 92043,
+                "ussKiB": 56384,
+                "swapKiB": 0
+              },
+              {
+                "pid": 375766,
+                "ppid": 375686,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212540,
+                "pssKiB": 99877,
+                "ussKiB": 64220,
+                "swapKiB": 0
+              }
+            ]
+          }
+        ],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 675.0031509999972
+        }
+      },
+      {
+        "trayReadyMs": 2458.5113520000014,
+        "previousPollMs": 2447.5409470000013,
+        "polls": 215,
+        "loadBefore": {
+          "at": "2026-11-05T13:08:59.895Z",
+          "loadAverage": [
+            1.28,
+            1.72,
+            1.82
+          ],
+          "runnable": "1/443",
+          "memAvailableKiB": 6980800,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 0.24,
+            "memory": 0,
+            "io": 0.71
+          },
+          "vm": {
+            "pswpin": 1255,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121035
+          }
+        },
+        "memory": [
+          {
+            "takenAtPerfMs": 115509.147059,
+            "processCount": 5,
+            "rssKiB": 1067688,
+            "pssKiB": 611787,
+            "ussKiB": 475876,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1067688,
+                "pssKiB": 611787
+              }
+            },
+            "processes": [
+              {
+                "pid": 376003,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 389896,
+                "pssKiB": 305082,
+                "ussKiB": 283368,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376045,
+                "ppid": 376003,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49688,
+                "pssKiB": 17090,
+                "ussKiB": 10056,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376074,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210900,
+                "pssKiB": 98010,
+                "ussKiB": 62252,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376097,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 205116,
+                "pssKiB": 92307,
+                "ussKiB": 56600,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376106,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212088,
+                "pssKiB": 99298,
+                "ussKiB": 63600,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 116511.151031,
+            "processCount": 5,
+            "rssKiB": 1067652,
+            "pssKiB": 611751,
+            "ussKiB": 475840,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1067652,
+                "pssKiB": 611751
+              }
+            },
+            "processes": [
+              {
+                "pid": 376003,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 389868,
+                "pssKiB": 305054,
+                "ussKiB": 283340,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376045,
+                "ppid": 376003,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49688,
+                "pssKiB": 17090,
+                "ussKiB": 10056,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376074,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 210892,
+                "pssKiB": 98002,
+                "ussKiB": 62244,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376097,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 205116,
+                "pssKiB": 92307,
+                "ussKiB": 56600,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376106,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212088,
+                "pssKiB": 99298,
+                "ussKiB": 63600,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 117513.515678,
+            "processCount": 5,
+            "rssKiB": 1067652,
+            "pssKiB": 611751,
+            "ussKiB": 475840,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1067652,
+                "pssKiB": 611751
+              }
+            },
+            "processes": [
+              {
+                "pid": 376003,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 389868,
+                "pssKiB": 305054,
+                "ussKiB": 283340,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376045,
+                "ppid": 376003,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49688,
+                "pssKiB": 17090,
+                "ussKiB": 10056,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376074,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 210892,
+                "pssKiB": 98002,
+                "ussKiB": 62244,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376097,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 20,
+                "rssKiB": 205116,
+                "pssKiB": 92307,
+                "ussKiB": 56600,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376106,
+                "ppid": 376003,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212088,
+                "pssKiB": 99298,
+                "ussKiB": 63600,
+                "swapKiB": 0
+              }
+            ]
+          }
+        ],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 610.3769459999894
+        }
+      },
+      {
+        "trayReadyMs": 2446.393438999992,
+        "previousPollMs": 2434.552481999999,
+        "polls": 212,
+        "loadBefore": {
+          "at": "2026-11-05T13:09:26.994Z",
+          "loadAverage": [
+            0.83,
+            1.57,
+            1.77
+          ],
+          "runnable": "1/445",
+          "memAvailableKiB": 6985288,
+          "swapTotalKiB": 2097148,
+          "swapFreeKiB": 1828620,
+          "pressureSomeAvg10": {
+            "cpu": 0.11,
+            "memory": 0,
+            "io": 0.16
+          },
+          "vm": {
+            "pswpin": 1256,
+            "pswpout": 67981,
+            "zswpin": 0,
+            "zswpout": 0,
+            "pgmajfault": 121037
+          }
+        },
+        "memory": [
+          {
+            "takenAtPerfMs": 142603.411099,
+            "processCount": 5,
+            "rssKiB": 1050412,
+            "pssKiB": 594419,
+            "ussKiB": 458424,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1050412,
+                "pssKiB": 594419
+              }
+            },
+            "processes": [
+              {
+                "pid": 376365,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 373908,
+                "pssKiB": 288979,
+                "ussKiB": 267228,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376414,
+                "ppid": 376365,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49624,
+                "pssKiB": 17096,
+                "ussKiB": 10084,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376443,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210476,
+                "pssKiB": 97598,
+                "ussKiB": 61828,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376454,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 203896,
+                "pssKiB": 91117,
+                "ussKiB": 55420,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376469,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 25,
+                "rssKiB": 212508,
+                "pssKiB": 99629,
+                "ussKiB": 63864,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 143599.486126,
+            "processCount": 5,
+            "rssKiB": 1049868,
+            "pssKiB": 593875,
+            "ussKiB": 457880,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1049868,
+                "pssKiB": 593875
+              }
+            },
+            "processes": [
+              {
+                "pid": 376365,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 373856,
+                "pssKiB": 288927,
+                "ussKiB": 267176,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376414,
+                "ppid": 376365,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49624,
+                "pssKiB": 17096,
+                "ussKiB": 10084,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376443,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210476,
+                "pssKiB": 97598,
+                "ussKiB": 61828,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376454,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 203644,
+                "pssKiB": 90865,
+                "ussKiB": 55168,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376469,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212268,
+                "pssKiB": 99389,
+                "ussKiB": 63624,
+                "swapKiB": 0
+              }
+            ]
+          },
+          {
+            "takenAtPerfMs": 144599.995751,
+            "processCount": 5,
+            "rssKiB": 1049868,
+            "pssKiB": 593875,
+            "ussKiB": 457880,
+            "swapKiB": 0,
+            "byType": {
+              "browser": {
+                "count": 5,
+                "rssKiB": 1049868,
+                "pssKiB": 593875
+              }
+            },
+            "processes": [
+              {
+                "pid": 376365,
+                "ppid": 372857,
+                "name": "clipboard-deskt",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 33,
+                "rssKiB": 373856,
+                "pssKiB": 288927,
+                "ussKiB": 267176,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376414,
+                "ppid": 376365,
+                "name": "WebKitNetworkPr",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 12,
+                "rssKiB": 49624,
+                "pssKiB": 17096,
+                "ussKiB": 10084,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376443,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 22,
+                "rssKiB": 210476,
+                "pssKiB": 97598,
+                "ussKiB": 61828,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376454,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 203644,
+                "pssKiB": 90865,
+                "ussKiB": 55168,
+                "swapKiB": 0
+              },
+              {
+                "pid": 376469,
+                "ppid": 376365,
+                "name": "WebKitWebProces",
+                "type": "browser",
+                "subType": null,
+                "label": null,
+                "threads": 21,
+                "rssKiB": 212268,
+                "pssKiB": 99389,
+                "ussKiB": 63624,
+                "swapKiB": 0
+              }
+            ]
+          }
+        ],
+        "quit": {
+          "code": 0,
+          "signal": null,
+          "durationMs": 616.588969000004
+        }
+      }
+    ],
+    "processCount": 5,
+    "rssMiB": 1035.79296875,
+    "pssMiB": 590.990234375
+  }
+}

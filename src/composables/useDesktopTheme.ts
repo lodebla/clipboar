@@ -1,59 +1,54 @@
-import { onBeforeUnmount, onMounted, watch, type Ref } from "vue";
+import { useLayoutEffect } from "preact/hooks";
 import type { SharedSettings } from "../shared/desktop-settings";
 import { applyTheme } from "../themes";
 
-/** Keep each desktop window on the authoritative shared theme, not browser-local settings. */
-export function useDesktopTheme(shared?: Ref<SharedSettings | null>): void {
-  const system = window.matchMedia?.("(prefers-color-scheme: dark)");
-  const applySystemTheme = () =>
-    applyTheme(system?.matches ? "midnight" : "light");
-  if (shared) {
-    // Settings already reloads `shared` on invalidation; also covers local edits.
-    watch(
-      () => shared.value?.themeName,
-      (name) => {
-        if (name) applyTheme(name);
-        else applySystemTheme();
-      },
-      { immediate: true },
-    );
-    return;
-  }
+/** Omit `shared` to subscribe to the bridge; null is a controlled system theme. */
+export function useDesktopTheme(shared?: SharedSettings | null): void {
+  const controlled = shared !== undefined;
+  const themeName = shared?.themeName;
 
-  let active = true;
-  let request = 0;
-  let usingSystem = true;
-  const systemChanged = () => {
-    if (usingSystem) applySystemTheme();
-  };
-  let unsubscribe: (() => void) | undefined;
-  const refresh = async () => {
-    const current = ++request;
-    try {
-      const settings = await window.clipboardDesktop.getSharedSettings();
-      if (active && current === request) {
-        usingSystem = false;
-        applyTheme(settings.themeName);
-      }
-    } catch {
-      if (active && current === request) {
-        usingSystem = true;
-        applySystemTheme();
-      }
-    }
-  };
+  useLayoutEffect(() => {
+    const system = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const applySystemTheme = () =>
+      applyTheme(system?.matches ? "midnight" : "light");
+    let active = true;
+    let request = 0;
+    let usingSystem = !controlled || !themeName;
+    const systemChanged = () => {
+      if (usingSystem) applySystemTheme();
+    };
 
-  onMounted(() => {
-    applySystemTheme();
+    if (controlled && themeName) applyTheme(themeName);
+    else applySystemTheme();
     system?.addEventListener("change", systemChanged);
-    unsubscribe = window.clipboardDesktop.onSettingsInvalidated(
-      () => void refresh(),
-    );
-    void refresh();
-  });
-  onBeforeUnmount(() => {
-    active = false;
-    unsubscribe?.();
-    system?.removeEventListener("change", systemChanged);
-  });
+
+    let unsubscribe: (() => void) | undefined;
+    if (!controlled) {
+      const refresh = async () => {
+        const current = ++request;
+        try {
+          const settings = await window.clipboardDesktop.getSharedSettings();
+          if (active && current === request) {
+            usingSystem = false;
+            applyTheme(settings.themeName);
+          }
+        } catch {
+          if (active && current === request) {
+            usingSystem = true;
+            applySystemTheme();
+          }
+        }
+      };
+      unsubscribe = window.clipboardDesktop.onSettingsInvalidated(
+        () => void refresh(),
+      );
+      void refresh();
+    }
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+      system?.removeEventListener("change", systemChanged);
+    };
+  }, [controlled, themeName]);
 }

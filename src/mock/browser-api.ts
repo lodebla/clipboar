@@ -416,15 +416,19 @@ const mockTabs = {
   },
 };
 
+interface MockCommand {
+  name: string;
+  shortcut: string;
+  description?: string;
+}
+
 const mockCommands = {
   onCommand: {
     addListener() {},
     removeListener() {},
   },
-  getAll(): Promise<
-    Array<{ name: string; shortcut: string; description?: string }>
-  > {
-    return Promise.resolve([
+  getAll(callback?: (commands: MockCommand[]) => void): Promise<MockCommand[]> | void {
+    const commands: MockCommand[] = [
       {
         name: "_execute_action",
         shortcut: "Ctrl+Shift+Y",
@@ -440,7 +444,9 @@ const mockCommands = {
         shortcut: "Ctrl+Shift+K",
         description: "Toggle Quick Armory",
       },
-    ]);
+    ];
+    if (callback) setTimeout(() => callback(commands), 0);
+    else return Promise.resolve(commands);
   },
   update(details: { name: string; shortcut: string }, callback?: () => void) {
     if (callback) setTimeout(callback, 0);

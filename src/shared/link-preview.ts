@@ -2,7 +2,7 @@
  * Link previews: an optional, network-backed visual for link clips (page
  * title, Open Graph image, site icon) and the always-available local summary
  * the UI falls back to. Previews are requested by clip id: the fetching
- * service (browser background or Electron main) resolves the link from its
+ * service (browser background or Rust desktop) resolves the link from its
  * own history, checks the shared `linkPreviews` setting and the URL, and only
  * then contacts the site. Renderers never name a URL to fetch.
  */

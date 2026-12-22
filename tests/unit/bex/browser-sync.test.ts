@@ -1,8 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mergeSharedSettings, splitUserSettings, type SharedSettings } from "../../../src/shared/desktop-settings";
 import { createDefaultUserSettings } from "../../../src/shared/data-contracts";
 import { NATIVE_PROTOCOL_VERSION, type NativeMessage } from "../../../src/shared/native-protocol";
@@ -14,13 +11,8 @@ import { BrowserQuickSlotRepository } from "../../../src-bex/browser-quick-slot-
 import { createBrowserSync, OUTBOX_KEY, SYNC_STATE_KEY, type BrowserSync } from "../../../src-bex/browser-sync";
 import type { HistoryStorageArea } from "../../../src-bex/history-repository";
 import type { NativeBridgeStatus, NativeRequestBody } from "../../../src-bex/native-host-bridge";
-import { MemoryWindowsKeyStore, ProfileCryptoService } from "../../../src-electron/crypto/profile-crypto";
-import { FileDesktopHistoryRepository } from "../../../src-electron/repository/desktop-history-repository";
-
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
+import { createRustSyncInterop, type RustSyncInterop } from "../../helpers/rust-sync-interop";
+import { PNG_DATA_URL } from "../../fixtures/image";
 
 function memoryArea(): HistoryStorageArea & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
@@ -44,24 +36,18 @@ let ids = 0;
 const reply = (body: object) =>
   ({ protocolVersion: NATIVE_PROTOCOL_VERSION, id: `rep-${String(++ids).padStart(6, "0")}`, ...body }) as NativeMessage;
 
-import { thumbnailGenerator } from "../../fixtures/thumbnail-generator";
 
-async function desktopReplica(options: { crypto?: ProfileCryptoService } = {}) {
-  const root = await mkdtemp(join(tmpdir(), "kb-browser-sync-"));
-  roots.push(root);
-  const repository = new FileDesktopHistoryRepository({
-    root,
+async function desktopReplica(options: { encrypted?: boolean; profileId?: string } = {}): Promise<RustSyncInterop> {
+  return createRustSyncInterop({
     actorId: "desktop-app",
-    thumbnailGenerator,
-    ...(options.crypto ? { cryptoProfile: options.crypto } : {}),
+    profileId: options.profileId ?? "profile-1",
+    encrypted: options.encrypted ?? false,
   });
-  await repository.open();
-  return repository;
 }
 
-/** A browser whose bridge talks straight to a desktop repository. */
+/** A browser whose bridge relays operations to the real Rust history store. */
 function browserReplica(
-  desktop: FileDesktopHistoryRepository,
+  desktop: RustSyncInterop,
   options: {
     storage?: ReturnType<typeof memoryArea>;
     link?: () => NativeBridgeStatus;
@@ -83,7 +69,11 @@ function browserReplica(
       await desktop.applyOperations(body.operations);
       return reply({
         type: "ACK",
-        ack: { actorId: "desktop-app", vector: {}, operationIds: body.operations.map((operation) => operation.operationId) },
+        ack: {
+          actorId: desktop.actorId,
+          vector: await desktop.getRevisionVector(),
+          operationIds: body.operations.map((operation) => operation.operationId),
+        },
       });
     }
     if (body.type === "PULL_OPERATIONS") {
@@ -121,7 +111,7 @@ const clip = (id: string, content: string, timestamp: number, extra: Partial<Cli
   ...extra,
 });
 
-async function desktopView(desktop: FileDesktopHistoryRepository) {
+async function desktopView(desktop: RustSyncInterop) {
   const snapshot = await desktop.getCatalogSnapshot();
   return Promise.all(
     snapshot.entries.map(async (entry) => ({
@@ -403,9 +393,7 @@ describe("browser history sync", () => {
   });
 
   it("encrypts bodies for an encrypted profile and waits for the handed-off key", async () => {
-    const crypto = new ProfileCryptoService({ keyStore: new MemoryWindowsKeyStore(new Uint8Array(32).fill(6)) });
-    await crypto.createEncryptedProfile({ profileId: "enc-profile", passphrase: "correct horse battery staple" });
-    const desktop = await desktopReplica({ crypto });
+    const desktop = await desktopReplica({ encrypted: true, profileId: "enc-profile" });
     let key: Uint8Array | null = null;
     const browser = browserReplica(desktop, {
       link: () => ({ sync: "live", desktop: "live", mailbox: "available", profile: "encrypted" }),
@@ -417,7 +405,7 @@ describe("browser history sync", () => {
     await browser.sync.sync();
     expect(browser.pushed).toEqual([]); // never plaintext to an encrypted profile
 
-    key = crypto.exportMasterKeyForHandoff();
+    key = desktop.masterKey;
     await browser.sync.sync();
     expect(browser.pushed).toHaveLength(1);
     await expect(desktop.getPayload("b-1")).resolves.toMatchObject({ content: "encrypted clip" });
@@ -486,7 +474,7 @@ describe("browser history sync", () => {
   it("syncs OCR text on its own clock: a concurrent desktop pin and the browser OCR both survive", async () => {
     const desktop = await desktopReplica();
     const browser = browserReplica(desktop);
-    await browser.history.put(clip("b-img", "data:image/png;base64,SCAN", 1_000, { type: "image" }));
+    await browser.history.put(clip("b-img", PNG_DATA_URL, 1_000, { type: "image" }));
     await linked(browser);
 
     await desktop.transact([{ type: "set-pinned", id: "b-img", isPinned: true }]);
@@ -568,7 +556,7 @@ describe("browser history sync", () => {
 
     expect(await browserView(browser.history)).toEqual(await desktopView(desktop));
     await expect(browser.history.getItemBySnippetTag("saluto")).resolves.toMatchObject({
-      id: commit.mutation.replacement!.to,
+      id: commit.replacement!.to,
       content: "testo nuovo",
       timestamp: 1_000,
     });
@@ -684,7 +672,7 @@ describe("browser history sync", () => {
 
     const ids = (await desktopView(desktop)).map(({ id }) => id);
     expect(ids).toContain("text:y");
-    expect(ids.filter((id) => id === "text:w" || id === remote.mutation.replacement!.to)).toHaveLength(1);
+    expect(ids.filter((id) => id === "text:w" || id === remote.replacement!.to)).toHaveLength(1);
     expect(ids).not.toContain("text:x");
     expect(await browserView(browser.history)).toEqual(await desktopView(desktop));
     await desktop.close();
@@ -716,7 +704,7 @@ describe("browser history sync", () => {
 
     // The newer capture of X lives next to the desktop's edit Z.
     const view = await desktopView(desktop);
-    expect(view.map(({ id }) => id)).toEqual(["text:foo", remote.mutation.replacement!.to].sort());
+    expect(view.map(({ id }) => id)).toEqual(["text:foo", remote.replacement!.to].sort());
     expect(view.find(({ id }) => id === "text:foo")).toMatchObject({ content: "foo " });
     expect(await browserView(browser.history)).toEqual(view);
     expect(await browser.sync.reconcileLocal()).toBe(0);

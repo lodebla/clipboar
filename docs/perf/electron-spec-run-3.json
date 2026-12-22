@@ -1,0 +1,78 @@
+{
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "display": ":100",
+    "clips": 10500
+  },
+  "tooltipOpen": {
+    "count": 30,
+    "p50": 38,
+    "p95": 54.19999998807907,
+    "max": 63.5
+  },
+  "historyQuery": {
+    "count": 60,
+    "p50": 18,
+    "p95": 37.599999994039536,
+    "max": 264.59999999403954
+  },
+  "searchQuery": {
+    "count": 30,
+    "p50": 25.399999976158142,
+    "p95": 38.19999998807907,
+    "max": 264.59999999403954
+  },
+  "browseQuery": {
+    "count": 30,
+    "p50": 8.099999994039536,
+    "p95": 20.5,
+    "max": 22.69999998807907
+  },
+  "tabSwitchToRender": {
+    "count": 45,
+    "p50": 39.5,
+    "p95": 63.099999994039536,
+    "max": 111.59999999403954
+  },
+  "typedSearchToRender": {
+    "count": 15,
+    "p50": 185.59999999403954,
+    "p95": 206.90000000596046,
+    "max": 206.90000000596046,
+    "debounceMs": 120
+  },
+  "armoryOpen": {
+    "count": 30,
+    "p50": 7.0999999940395355,
+    "p95": 14.199999988079071,
+    "max": 15
+  },
+  "maxRenderedCards": 15,
+  "maxLongTaskMs": 0,
+  "longTaskCount": 0,
+  "renderer": {
+    "longTasks": [],
+    "responses": [
+      {
+        "count": 30,
+        "previewCharacters": 1228,
+        "hasContent": false,
+        "hasFullBody": false,
+        "hasImageData": false
+      },
+      {
+        "count": 30,
+        "previewCharacters": 0,
+        "hasContent": false,
+        "hasFullBody": false,
+        "hasImageData": false
+      }
+    ],
+    "cardCharacters": 910,
+    "renderedCards": 12,
+    "domHasFullBody": false,
+    "maxPreviewCharacters": 1228
+  }
+}

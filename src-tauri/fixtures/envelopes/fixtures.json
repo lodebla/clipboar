@@ -1,0 +1,854 @@
+{
+  "profileId": "synthetic-profile-🍃",
+  "metadata": {
+    "schemaVersion": 1,
+    "profileId": "synthetic-profile-🍃",
+    "mode": "encrypted",
+    "keyVersion": 1,
+    "kdf": {
+      "name": "PBKDF2-SHA-256",
+      "salt": "AwMDAwMDAwMDAwMDAwMDAw",
+      "iterations": 210000
+    },
+    "wrappingSlots": [
+      {
+        "id": "BAQEBAQEBAQEBAQEBAQEBA",
+        "kind": "passphrase",
+        "wrappedKey": "BQUFBQUFBQUFBQUFzaNy--n7vppw9HU0GFeaoOtIA9tPRyzn3K92B4M4mBj8JIM5BjZ9d1mbOw_ikDJ3"
+      },
+      {
+        "id": "BgYGBgYGBgYGBgYGBgYGBg",
+        "kind": "recovery",
+        "wrappedKey": "BwcHBwcHBwcHBwcHifYSP1SG0Hflyt_UFQLfTSCRxk0I3Hj-8eQ5iemBhDVaNSl588yO3Afc2e62imyr"
+      },
+      {
+        "id": "CAgICAgICAgICAgICAgICA",
+        "kind": "windows-dpapi",
+        "wrappedKey": "paWlpaWlpaWlpaWlpqzfFdvR6pxznnkLQZ1WUtLN10pNd4SYNP0__mtOZNUQGekmi8wz3QjZJ0Brt764"
+      }
+    ],
+    "mailboxKey": {
+      "id": "CQkJCQkJCQkJCQkJCQkJCQ",
+      "wrappedKey": "paWlpaWlpaWlpaWlpa_cFtjS6Z9wnXoIQp5VUdHO1ElOdIebN_48_WhNZ9Ylu27CbDk6BKIb2ncEEP2O"
+    }
+  },
+  "passphrase": "synthetic-passphrase-🔐",
+  "recoveryKey": "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567-89ABC-DEFGH",
+  "masterKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "mailboxKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "fixtureWrappingKey": "Y2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2M",
+  "cases": [
+    {
+      "record": {
+        "recordType": "clip",
+        "recordId": "clip-\ud800-🍃\u0000﷐",
+        "objectRevision": "generation-1",
+        "body": {
+          "2": 2,
+          "10": 10,
+          "content": "Caffè ☕\n\"\\\t\u0000\udfff﷐",
+          "explicitNull": null,
+          "numbers": [
+            1,
+            0,
+            1e-7,
+            1e+21,
+            9007199254740991
+          ],
+          "astral": "🧪"
+        }
+      },
+      "plainFile": "00-clip.plain.envelope",
+      "encryptedFile": "00-clip.encrypted.envelope",
+      "aadFile": "00-clip.aad",
+      "identityFile": "00-clip.identity.utf16le",
+      "identityHex": "64a5b619e59b1e5d19f9603e947471843b1289a12d54ff537c486cd67edae32c",
+      "recordIdHash": "ZKW2GeWbHl0Z-WA-lHRxhDsSiaEtVP9TfEhs1n7a4yw"
+    },
+    {
+      "record": {
+        "recordType": "catalog",
+        "recordId": "catalog",
+        "objectRevision": "g-2",
+        "body": {
+          "entries": [],
+          "revision": 1.5
+        }
+      },
+      "plainFile": "01-catalog.plain.envelope",
+      "encryptedFile": "01-catalog.encrypted.envelope",
+      "aadFile": "01-catalog.aad",
+      "identityFile": "01-catalog.identity.utf16le",
+      "identityHex": "898e0f7664be0f8dc51196ea3da51e9bc87bef53b2ccc3b1171077fb14aad610",
+      "recordIdHash": "iY4PdmS-D43FEZbqPaUem8h771OyzMOxFxB3-xSq1hA"
+    },
+    {
+      "record": {
+        "recordType": "shared-settings",
+        "recordId": "shared",
+        "objectRevision": "g-2",
+        "body": {
+          "language": "it",
+          "nullable": null
+        }
+      },
+      "plainFile": "02-shared-settings.plain.envelope",
+      "encryptedFile": "02-shared-settings.encrypted.envelope",
+      "aadFile": "02-shared-settings.aad",
+      "identityFile": "02-shared-settings.identity.utf16le",
+      "identityHex": "adc44ccd144e90853d7df20f15f5e43c1b0cd21c53a53e08b89bfded0a4c5a3b",
+      "recordIdHash": "rcRMzRROkIU9ffIPFfXkPBsM0hxTpT4IuJv97QpMWjs"
+    },
+    {
+      "record": {
+        "recordType": "quick-slots",
+        "recordId": "slots",
+        "objectRevision": "g-2",
+        "body": [
+          {
+            "slot": 1,
+            "itemId": "clip-1"
+          }
+        ]
+      },
+      "plainFile": "03-quick-slots.plain.envelope",
+      "encryptedFile": "03-quick-slots.encrypted.envelope",
+      "aadFile": "03-quick-slots.aad",
+      "identityFile": "03-quick-slots.identity.utf16le",
+      "identityHex": "a27854cd2cd741afc28d4bc2f9051b682ac012a8ed98905a51f6e5e6dae9a84d",
+      "recordIdHash": "onhUzSzXQa_CjUvC-QUbaCrAEqjtmJBaUfbl5trpqE0"
+    },
+    {
+      "record": {
+        "recordType": "thumbnail",
+        "recordId": "thumb-1",
+        "objectRevision": "m-2",
+        "body": {
+          "dataUrl": "data:image/png;base64,AA=="
+        }
+      },
+      "plainFile": "04-thumbnail.plain.envelope",
+      "encryptedFile": "04-thumbnail.encrypted.envelope",
+      "aadFile": "04-thumbnail.aad",
+      "identityFile": "04-thumbnail.identity.utf16le",
+      "identityHex": "ec35608b11807ff39df72a298a41ce7f941af554fb1f5c730d266d8c28de85e2",
+      "recordIdHash": "7DVgixGAf_Od9yopikHOf5Qa9VT7H1xzDSZtjCjeheI"
+    },
+    {
+      "record": {
+        "recordType": "link-preview",
+        "recordId": "url-1",
+        "objectRevision": "m-2",
+        "body": null
+      },
+      "plainFile": "05-link-preview.plain.envelope",
+      "encryptedFile": "05-link-preview.encrypted.envelope",
+      "aadFile": "05-link-preview.aad",
+      "identityFile": "05-link-preview.identity.utf16le",
+      "identityHex": "82975df055a23cafd5331ede77d35daaa9f054b99c283faf2c200a79af8936f9",
+      "recordIdHash": "gpdd8FWiPK_VMx7ed9NdqqnwVLmcKD-vLCAKea-JNvk"
+    },
+    {
+      "record": {
+        "recordType": "search-index",
+        "recordId": "index",
+        "objectRevision": "g-2",
+        "body": {
+          "version": "trigram-v2",
+          "documents": []
+        }
+      },
+      "plainFile": "06-search-index.plain.envelope",
+      "encryptedFile": "06-search-index.encrypted.envelope",
+      "aadFile": "06-search-index.aad",
+      "identityFile": "06-search-index.identity.utf16le",
+      "identityHex": "88c3f3c454d2d397662bae3f199cbd673f80815f2cd6099c15a5eacee380adbf",
+      "recordIdHash": "iMPzxFTS05dmK64_GZy9Zz-AgV8s1gmcFaXqzuOArb8"
+    },
+    {
+      "record": {
+        "recordType": "journal",
+        "recordId": "tx-1",
+        "objectRevision": "g-3",
+        "body": {
+          "value": null
+        }
+      },
+      "plainFile": "07-journal.plain.envelope",
+      "encryptedFile": "07-journal.encrypted.envelope",
+      "aadFile": "07-journal.aad",
+      "identityFile": "07-journal.identity.utf16le",
+      "identityHex": "119bb3f00ade6f612658b37524b1f9e7feb2092ab6bfdb242408bb37a5ba5a6c",
+      "recordIdHash": "EZuz8Areb2EmWLN1JLH55_6yCSq2v9skJAi7N6W6Wmw"
+    },
+    {
+      "record": {
+        "recordType": "mailbox-operation",
+        "recordId": "actor/op",
+        "objectRevision": "mailbox",
+        "body": {
+          "encryptedBody": {
+            "mode": "none",
+            "body": null
+          }
+        }
+      },
+      "plainFile": "08-mailbox-operation.plain.envelope",
+      "encryptedFile": "08-mailbox-operation.encrypted.envelope",
+      "aadFile": "08-mailbox-operation.aad",
+      "identityFile": "08-mailbox-operation.identity.utf16le",
+      "identityHex": "7d3d62affa5306e12c789ab028495034fb597f2868bf68a646523f9cd8904baa",
+      "recordIdHash": "fT1ir_pTBuEseJqwKElQNPtZfyhov2imRlI_nNiQS6o"
+    },
+    {
+      "record": {
+        "recordType": "mailbox-ack",
+        "recordId": "ack",
+        "objectRevision": "mailbox",
+        "body": {
+          "actor": 0
+        }
+      },
+      "plainFile": "09-mailbox-ack.plain.envelope",
+      "encryptedFile": "09-mailbox-ack.encrypted.envelope",
+      "aadFile": "09-mailbox-ack.aad",
+      "identityFile": "09-mailbox-ack.identity.utf16le",
+      "identityHex": "051d70ee586c8b601cb98a83d9c7c7d82f683ff94343ad2fda70a78ea25534be",
+      "recordIdHash": "BR1w7lhsi2AcuYqD2cfH2C9oP_lDQ60v2nCnjqJVNL4"
+    },
+    {
+      "record": {
+        "recordType": "recovery",
+        "recordId": "recovery",
+        "objectRevision": "g-3",
+        "body": []
+      },
+      "plainFile": "10-recovery.plain.envelope",
+      "encryptedFile": "10-recovery.encrypted.envelope",
+      "aadFile": "10-recovery.aad",
+      "identityFile": "10-recovery.identity.utf16le",
+      "identityHex": "cbf26ac60339d9a2a9ebf9dd20ef331bd998ee02c620ae70c9cc3fff5b06728a",
+      "recordIdHash": "y_JqxgM52aKp6_ndIO8zG9mY7gLGIK5wycw__1sGcoo"
+    }
+  ],
+  "negatives": [
+    {
+      "label": "wrong-profile",
+      "file": "00-clip.encrypted.envelope",
+      "expectation": {
+        "profileId": "other-profile",
+        "recordType": "clip",
+        "recordId": "clip-\ud800-🍃\u0000﷐",
+        "objectRevision": "generation-1",
+        "keyVersion": 1
+      },
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "wrong-type",
+      "file": "00-clip.encrypted.envelope",
+      "expectation": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "thumbnail",
+        "recordId": "clip-\ud800-🍃\u0000﷐",
+        "objectRevision": "generation-1",
+        "keyVersion": 1
+      },
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "wrong-id",
+      "file": "00-clip.encrypted.envelope",
+      "expectation": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "clip",
+        "recordId": "other-id",
+        "objectRevision": "generation-1",
+        "keyVersion": 1
+      },
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "wrong-revision",
+      "file": "00-clip.encrypted.envelope",
+      "expectation": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "clip",
+        "recordId": "clip-\ud800-🍃\u0000﷐",
+        "objectRevision": "other-generation",
+        "keyVersion": 1
+      },
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "wrong-version",
+      "file": "00-clip.encrypted.envelope",
+      "expectation": {
+        "profileId": "synthetic-profile-🍃",
+        "recordType": "clip",
+        "recordId": "clip-\ud800-🍃\u0000﷐",
+        "objectRevision": "generation-1",
+        "keyVersion": 2
+      },
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "nonce-short",
+      "file": "negative-nonce-short.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "nonce-invalid",
+      "file": "negative-nonce-invalid.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "tag-tampered",
+      "file": "negative-tag-tampered.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "ciphertext-short",
+      "file": "negative-ciphertext-short.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "aad-tampered",
+      "file": "negative-aad-tampered.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "profile-mismatch",
+      "file": "negative-profile-mismatch.envelope",
+      "expectation": {},
+      "error": "PROFILE_MISMATCH"
+    },
+    {
+      "label": "version-mismatch",
+      "file": "negative-version-mismatch.envelope",
+      "expectation": {},
+      "error": "WRONG_KEY_VERSION"
+    },
+    {
+      "label": "missing-aad",
+      "file": "negative-missing-aad.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "missing-body-plain",
+      "file": "negative-missing-body-plain.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "wrong-key",
+      "file": "negative-wrong-key.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "inner-id",
+      "file": "negative-inner-id.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "inner-type",
+      "file": "negative-inner-type.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    },
+    {
+      "label": "inner-revision",
+      "file": "negative-inner-revision.envelope",
+      "expectation": {},
+      "error": "AUTHENTICATION_FAILED"
+    }
+  ],
+  "clipIdCases": [
+    {
+      "type": "text",
+      "content": "  Caffè\r\n☕  ",
+      "plain": "c-uXgY9dLTSiVSKcfRfQdg4g",
+      "encrypted": "c-560A9yC9sw6ZvaAadraNnw"
+    },
+    {
+      "type": "code",
+      "content": "\tconst a = 1;\r\n",
+      "plain": "c-R0l6mzQ8lC77UMcjRrDe0w",
+      "encrypted": "c-FuQeXZV5KFeNcYE0NhqR-w"
+    },
+    {
+      "type": "link",
+      "content": " https://example.test/a ",
+      "plain": "c-3kGaKXoj07DqVgPN1m07Cw",
+      "encrypted": "c-0qFtub8hKohS7Fe3AvV6kA"
+    },
+    {
+      "type": "image",
+      "content": "data:image/png;base64,AA==",
+      "plain": "c-p16u-YhMGO8bY4RJNa5wgQ",
+      "encrypted": "c-JFJ7XjZJipVeBpv-kGF-iQ"
+    },
+    {
+      "type": "file",
+      "content": " A\r\nB ",
+      "plain": "c-hca6Ts4hvmT-UWIIs2Q7Mg",
+      "encrypted": "c-aA1N0IPZeycH8A0yO9nO9w"
+    },
+    {
+      "type": "text",
+      "content": "\ud800﷐🍃",
+      "plain": "c-XSHubPRvK7nhVnFjs5fQTw",
+      "encrypted": "c-nH4akwTlLQ3ByVeWrQKMHw"
+    }
+  ],
+  "syncCases": [
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-clip-upsert",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "clip-upsert",
+        "targetId": "target-clip-upsert",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "FRUVFRUVFRUVFRUV",
+          "ciphertext": "nCkatBsZbFLxZwRAV4Pgi8MEghkXM7T7YGvlcMuxy7jxbpwe-vCrPMdW1UHF7yayd9WKGrqP",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-clip-upsert",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1jbGlwLXVwc2VydCIsInNjaGVtYVZlcnNpb24iOjF9"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-clip-delete",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "clip-delete",
+        "targetId": "target-clip-delete",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "FhYWFhYWFhYWFhYW",
+          "ciphertext": "fvPJeGjc-TRIH5k1s8fwIryCKUX_G7Xd7J2RFGMc0AOIMqtv--GDXcb4on5BxaJhTT1xVk1F",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-clip-delete",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1jbGlwLWRlbGV0ZSIsInNjaGVtYVZlcnNpb24iOjF9"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-clip-replace",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "clip-replace",
+        "targetId": "target-clip-replace",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "FxcXFxcXFxcXFxcX",
+          "ciphertext": "s3ka9FrimGxKlisEJao1ZxHG0eejjlRQ9EO4_jN855i74Bc8Z7xBY1s0C8wWgQpx9MjwpbTB",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-clip-replace",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1jbGlwLXJlcGxhY2UiLCJzY2hlbWFWZXJzaW9uIjoxfQ"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-pin-set",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "pin-set",
+        "targetId": "target-pin-set",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "GBgYGBgYGBgYGBgY",
+          "ciphertext": "Dx03IFqw7OK0vSSZ_Iz7MZOxkS0XYLjTvvqauo01uqUBGTZ1FLDlb875ggjqtEN5Ap_N6lYK",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-pin-set",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1waW4tc2V0Iiwic2NoZW1hVmVyc2lvbiI6MX0"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-language-set",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "language-set",
+        "targetId": "target-language-set",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "GRkZGRkZGRkZGRkZ",
+          "ciphertext": "wtp1jsAHUHIITbHeOQZoEbbYJ6UlX-pbrk5YOwvRi1aMKeDaoqwtOVxgF_QDAIrHChAo39Va",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-language-set",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1sYW5ndWFnZS1zZXQiLCJzY2hlbWFWZXJzaW9uIjoxfQ"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-ocr-set",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "ocr-set",
+        "targetId": "target-ocr-set",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "GhoaGhoaGhoaGhoa",
+          "ciphertext": "vtc72GIqqBz21kPLEAvReXu1pfYgBNS0Mnhw90GVB1KVGR5UQgqNSDc9l6jzbtf_GObUs9wC",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-ocr-set",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1vY3Itc2V0Iiwic2NoZW1hVmVyc2lvbiI6MX0"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-snippet-set",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "snippet-set",
+        "targetId": "target-snippet-set",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "GxsbGxsbGxsbGxsb",
+          "ciphertext": "Ehw-WqM7Ng6FdPnBgWrRN1rrC-E0BW_6rstWdlKXkfATkOYl3CozH5qLPzDtNxDC5j9cVS-W",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "clip",
+            "recordId": "target-snippet-set",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6ImNsaXAiLCJyZWNvcmRJZCI6InRhcmdldC1zbmlwcGV0LXNldCIsInNjaGVtYVZlcnNpb24iOjF9"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-slot-assign",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "slot-assign",
+        "targetId": "target-slot-assign",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "HBwcHBwcHBwcHBwc",
+          "ciphertext": "aUZO9LIlnkeIKRidwuUvpnuBWHs2f_4uFjVewZFFIC_kXq2aYlK-v6abWviL-0tfIlPqNgzn",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "quick-slot",
+            "recordId": "target-slot-assign",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6InF1aWNrLXNsb3QiLCJyZWNvcmRJZCI6InRhcmdldC1zbG90LWFzc2lnbiIsInNjaGVtYVZlcnNpb24iOjF9"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-slot-remove",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "slot-remove",
+        "targetId": "target-slot-remove",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "HR0dHR0dHR0dHR0d",
+          "ciphertext": "ClZUBXaVi-vPBJJBZeYc8MVCN4VW3bT69lR6069A-unHfzKuIAK4RfM2Dk59ivB52tTEL9hb",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "quick-slot",
+            "recordId": "target-slot-remove",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6InF1aWNrLXNsb3QiLCJyZWNvcmRJZCI6InRhcmdldC1zbG90LXJlbW92ZSIsInNjaGVtYVZlcnNpb24iOjF9"
+    },
+    {
+      "operation": {
+        "schemaVersion": 1,
+        "operationId": "op-shared-setting-set",
+        "actorId": "actor-fixture",
+        "clock": {
+          "wallTime": 1700000000000.5,
+          "counter": 0,
+          "actorId": "actor-fixture"
+        },
+        "kind": "shared-setting-set",
+        "targetId": "target-shared-setting-set",
+        "encryptedBody": {
+          "mode": "aes-256-gcm",
+          "keyVersion": 1,
+          "nonce": "Hh4eHh4eHh4eHh4e",
+          "ciphertext": "2mxmi-SF36NBTkYVTZPN9qKA2KEKLKjfbQUN1oD2SF3g1-v-UstQEGKoHTCZa6zhnLF1GXl4",
+          "aad": {
+            "profileId": "synthetic-profile-🍃",
+            "recordType": "shared-setting",
+            "recordId": "target-shared-setting-set",
+            "schemaVersion": 1
+          }
+        }
+      },
+      "body": {
+        "content": "sync-☕",
+        "nullable": null
+      },
+      "aadBytes": "eyJwcm9maWxlSWQiOiJzeW50aGV0aWMtcHJvZmlsZS3wn42DIiwicmVjb3JkVHlwZSI6InNoYXJlZC1zZXR0aW5nIiwicmVjb3JkSWQiOiJ0YXJnZXQtc2hhcmVkLXNldHRpbmctc2V0Iiwic2NoZW1hVmVyc2lvbiI6MX0"
+    }
+  ],
+  "base64Cases": [
+    {
+      "value": "AA",
+      "decoded": [
+        0
+      ]
+    },
+    {
+      "value": "AA=",
+      "decoded": [
+        0
+      ]
+    },
+    {
+      "value": "AA==",
+      "decoded": [
+        0
+      ]
+    },
+    {
+      "value": "AB",
+      "decoded": [
+        0
+      ]
+    },
+    {
+      "value": "A_",
+      "decoded": [
+        3
+      ]
+    },
+    {
+      "value": "AAAA==",
+      "decoded": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "value": "A",
+      "decoded": null
+    },
+    {
+      "value": "AA===",
+      "decoded": null
+    },
+    {
+      "value": "A=A",
+      "decoded": null
+    },
+    {
+      "value": "+A",
+      "decoded": null
+    },
+    {
+      "value": "AA\n",
+      "decoded": null
+    },
+    {
+      "value": "",
+      "decoded": null
+    }
+  ],
+  "policyCases": [
+    {
+      "value": "",
+      "issue": "empty"
+    },
+    {
+      "value": " \t﻿",
+      "issue": "whitespace"
+    },
+    {
+      "value": "short",
+      "issue": "too-short"
+    },
+    {
+      "value": "12345678",
+      "issue": null
+    },
+    {
+      "value": "🧪🧪🧪🧪🧪🧪🧪🧪",
+      "issue": null
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "issue": null
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "issue": "too-long"
+    },
+    {
+      "value": "\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800",
+      "issue": null
+    }
+  ],
+  "recoveryCases": [
+    {
+      "value": " abcd-ef ghij ",
+      "normalized": "ABCDE-FGHIJ"
+    },
+    {
+      "value": "aß-bc-de",
+      "normalized": "ASSBC-DE"
+    },
+    {
+      "value": "abcde fghjk lmnpq rstuv wxyz2 34567 89abc defgh",
+      "normalized": "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567-89ABC-DEFGH"
+    },
+    {
+      "value": "",
+      "normalized": ""
+    },
+    {
+      "value": "ab",
+      "normalized": "AB"
+    },
+    {
+      "value": "a﷐\ud800b",
+      "normalized": "A﷐\ud800B"
+    }
+  ],
+  "safeStorage": {
+    "key": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI",
+    "nonce": "GRkZGRkZGRkZGRkZ",
+    "purpose": "clipboard-manager/profile/fixture/key/windows-dpapi/slot",
+    "value": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "none",
+  "authentication": {
+    "profileId": "synthetic-profile-🍃",
+    "recordType": "shared-settings",
+    "recordId": "shared-settings",
+    "objectRevision": "generation-9"
+  },
+  "body": {
+    "historyLimit": 0,
+    "retentionDays": 30,
+    "tooltipDensity": "compact",
+    "themeName": "midnight",
+    "categoryRules": [],
+    "armoryMode": "chronological",
+    "armoryHistoryLimit": 20,
+    "armorySize": "standard",
+    "dateFormat": "relative",
+    "showAbsoluteDateInDetail": true,
+    "linkPreviews": false,
+    "ocrEnabled": true,
+    "colorCategory": false,
+    "multiPasteSeparator": "newline"
+  }
+}

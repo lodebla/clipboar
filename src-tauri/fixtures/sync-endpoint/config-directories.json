@@ -1,0 +1,30 @@
+[
+  {
+    "platform": "linux",
+    "env": {},
+    "homeDir": "/fixture/home",
+    "directory": "/fixture/home/.clipboard-manager/native-host"
+  },
+  {
+    "platform": "linux",
+    "env": {
+      "CLIPBOARD_NATIVE_HOST_CONFIG_DIR": "/fixture/config/../override"
+    },
+    "homeDir": "/fixture/home",
+    "directory": "/fixture/override"
+  },
+  {
+    "platform": "win32",
+    "env": {},
+    "homeDir": "/fixture/home",
+    "directory": "/fixture/home/AppData/Local/ClipBoardManager/native-host"
+  },
+  {
+    "platform": "win32",
+    "env": {
+      "LOCALAPPDATA": "/fixture/local"
+    },
+    "homeDir": "/fixture/home",
+    "directory": "/fixture/local/ClipBoardManager/native-host"
+  }
+]

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ClipBoard Manager",
+  "version": "0.13.0",
+  "identifier": "clipboard-manager",
+  "mainBinaryName": "ClipBoard Manager",
+  "build": {
+    "beforeDevCommand": "npm run dev:desktop:ui",
+    "devUrl": "http://127.0.0.1:9000",
+    "frontendDist": "../dist/desktop-ui",
+    "beforeBuildCommand": "npm run build:desktop-ui"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ],
+      "capabilities": [
+        "tooltip",
+        "armory",
+        "settings",
+        "profile-setup",
+        "ocr-runtime"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "serverNonce": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "clientNonce": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+  "clientProof": "zPH8q3hpNQVYRgCfrn8TPKJ_TJImLv5wkdhFPyTLC04",
+  "serverProof": "D1fVwpgJlL0etxiJYCscaYY7G90yezyWWDj2OCx_LwE"
+}

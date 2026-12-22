@@ -1,0 +1,105 @@
+.cb-dialog-backdrop:has(> .onboarding-tour-dialog) {
+  align-items: flex-end;
+  background: transparent;
+  pointer-events: none;
+}
+
+.cb-dialog.onboarding-tour-dialog {
+  position: relative;
+  overflow: auto;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: auto;
+}
+
+.onboarding-tour-dialog::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cb-primary), transparent 70%);
+  opacity: var(--cb-hud-accent);
+  content: "";
+  pointer-events: none;
+}
+
+.onboarding-tour-dialog > .cb-dialog__title {
+  padding-right: 36px;
+  margin: 0;
+}
+
+.onboarding-card .onboarding-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.onboarding-card .onboarding-muted {
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-xs);
+}
+
+.onboarding-card .onboarding-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+}
+
+.onboarding-card .onboarding-content {
+  padding: 16px 0;
+}
+
+.onboarding-card .onboarding-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-elevated);
+  color: var(--cb-primary);
+}
+
+.onboarding-card .onboarding-step-title {
+  margin: 16px 0 0;
+  font-size: var(--cb-font-md);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.onboarding-card .onboarding-copy {
+  margin-top: 8px;
+  color: var(--cb-text-muted);
+  font-size: var(--cb-font-sm);
+  line-height: 1.5;
+}
+
+.onboarding-card .onboarding-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.onboarding-card .onboarding-dots {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.onboarding-card .onboarding-dots > span {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-border);
+}
+
+.onboarding-card .onboarding-dots > span.active {
+  background: var(--cb-primary);
+}

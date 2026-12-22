@@ -1,3 +1,7 @@
+---
+lastUpdated: 2026-10-28
+---
+
 # Unified History Panel — Design
 
 Date: 2026-10-02 · Branch: `polish/ux-code-cleanup` · Status: validated
@@ -9,31 +13,28 @@ desktop Tooltip render the same Preact `HistoryPanel`; they differ only in their
 wrapper and in their default density (Tooltip compact, popup detailed), which the
 user can change per surface.
 
-Non-goals: replacing Quasar (Settings, onboarding and pairing stay Vue), replacing
-Electron, changing the Quick Armory.
+Non-goals: redesigning Settings, onboarding or pairing, replacing Electron, or
+changing the Quick Armory.
 
 ## Context
 
-- Two implementations of the same list exist today: popup `src/pages/IndexPage.vue`
-  + `ClipboardItemCard.vue` + `TabBar.vue` + `SearchBar.vue` (Vue/Quasar), and Tooltip
-  `src-bex/tooltip/App.tsx` + `ItemCard.tsx` + `ItemList.tsx` (Preact). Feature parity
-  is already close: filters, multi-select, Quick Armory slot assignment, undo, density.
+- The popup (`src/pages/IndexPage.tsx`) and browser/desktop Tooltip wrappers share
+  `src-bex/history-panel/HistoryPanel.tsx`. The shared panel covers filters,
+  multi-select, Quick Armory slot assignment, undo, and density.
 - The Preact Tooltip already runs on desktop (`DesktopTooltipShell.tsx`) through
   `SurfaceClient` (`src/shared/surface-client.ts`).
-- One setting, `historyViewDensity` (default `"detailed"`), drives both surfaces and is
-  synced browser ↔ desktop (`src-bex/browser-sync.ts`).
-- Background invalidations reach only tabs (`browser.tabs.sendMessage` to
-  `historySubscribers` / `quickArmorySubscribers`, keyed by `sender.tab.id`); the popup
-  has no tab id and would get no live updates.
+- `tooltipDensity` (default `"compact"`, synced browser ↔ desktop) and `popupDensity`
+  (default `"detailed"`, browser-local) let each surface choose its own layout.
+- Background invalidations reach content-script tabs and the popup's
+  `history-panel` runtime port; the popup has no tab id.
 - The list is virtualized with a fixed row height per density (`ItemList.tsx`).
 
 ## 1. Architecture and components
 
-`HistoryPanel` (`src-bex/history-panel/`, Preact) is `App.tsx` minus Tooltip-only
-concerns. It owns search, tabs, filters, list, multi-select, slot assignment, undo,
-feedback. Props: `client: SurfaceClient`, `actions: HistoryActions`, `density`,
-`onDensityChange`, optional `headerSlot`. No positioning, input targeting or focus
-lifecycle.
+`HistoryPanel` (`src-bex/history-panel/`, Preact) owns search, tabs, filters, list,
+multi-select, slot assignment, undo, and feedback. Props: `client: SurfaceClient`,
+`actions: HistoryActions`, `density`, `onDensityChange`, and optional `headerSlot`.
+No positioning, input targeting, or focus lifecycle.
 
 Wrappers:
 
@@ -41,13 +42,11 @@ Wrappers:
   lifecycle, open/close guard; paste = insert into the targeted input.
 - **Desktop Tooltip** (`DesktopTooltipShell.tsx`): lock state, settings drawer,
   runtime-owned IPC paste.
-- **Popup** (`IndexPage.vue`): thin Vue page keeping the header (Settings, onboarding,
-  pairing card); mounts `HistoryPanel` into a `<div>` with Preact `render()` and
-  unmounts in `onBeforeUnmount`.
+- **Popup** (`src/pages/IndexPage.tsx`): thin Preact page keeping the header
+  (Settings, onboarding, pairing card) and rendering `HistoryPanel` directly.
 
-Removed: the list in `IndexPage.vue`, `ClipboardItemCard.vue`, Vue `TabBar.vue` and
-`SearchBar.vue`, and the parts of `stores/clipboard.ts` / `composables/useMultiSelect.ts`
-used only by that list (confirmed with LSP references before deletion).
+`src/stores/clipboard.ts` is a plain Preact-facing store for settings and bounded
+Quick Slot snapshots; the shared panel queries history through `SurfaceClient`.
 
 ## 2. Density and settings
 
@@ -64,9 +63,7 @@ used only by that list (confirmed with LSP references before deletion).
 
 ## 3. Data flow and errors
 
-One action contract replaces the two callback families in `App.tsx`
-(`onPasteItem`/`onPasteImage`/`onCopyItem` and
-`onPasteRequest`/`onCopyRequest`/`onCopyItemsRequest`):
+The shared panel uses one action contract:
 
 ```ts
 interface HistoryActions {
@@ -84,7 +81,7 @@ The panel owns feedback (confirmation, toast, in-flight guard) from the outcome;
 - Browser Tooltip adapter: resolve payload via `SurfaceClient`, insert into target,
   copy fallback → `"copied-only"`, then close.
 - Desktop adapter: IPC to main → `"handled"` (unchanged behavior).
-- Popup adapter: `paste-to-active` to the active tab (current `IndexPage.vue` logic);
+- Popup adapter: `paste-to-active` to the active tab (`src/pages/IndexPage.tsx`);
   the popup stays open; current messages kept ("Incollato", "Impossibile incollare.
   Riprova dalla pagina di destinazione.").
 
@@ -124,7 +121,7 @@ undo unchanged via `restoreDelete`.
 - New tests only for new behavior: density migration and sync mapping; outcome →
   feedback; popup port subscription and disconnect; filter panel Esc/focus return;
   preview following keyboard and mouse.
-- Tests covering only deleted Vue code are deleted, not ported.
+- Tests covering only obsolete popup list components are removed, not ported.
 - Popup e2e (`popup-structure`, `-a11y`, `-actions`, `-console`, `-layout-shift`,
   `-large-history`): same scenarios on the new panel; existing `data-testid`/aria kept
   where possible.
@@ -142,14 +139,13 @@ scenario list.
 |---|---|---|
 | 1 | Extract `HistoryPanel` + `HistoryActions`; browser and desktop Tooltip become wrappers | none |
 | 2 | Background `history-panel` port; `SurfaceClient.subscribe` on the port | none |
-| 3 | Popup mounts `HistoryPanel`; Vue list components deleted | popup = Tooltip in detailed |
+| 3 | Popup renders `HistoryPanel`; duplicate popup-only list removed | popup = Tooltip in detailed |
 | 4 | `tooltipDensity` / `popupDensity`, migration, Settings, desktop drawer, sync | Tooltip starts compact |
 | 5 | Compact redesign: 40px rows, active-row actions, "Filtri" panel, preview strip | new compact |
 | 6 | `ARCHITECTURE.md`, AGENTS.md test map and totals, `version:patch` for the build | — |
 
 ## Deferred (discussed, not in scope)
 
-- Replacing Quasar with Vite + Preact (completes the single-UI path for Settings).
 - Desktop runtime alternatives: Tauri 2 keeps the shared web UI; GPUI would need a
   separate native UI and a Rust rewrite of `src-electron/`. Revisit only with measured
   desktop memory/startup problems.

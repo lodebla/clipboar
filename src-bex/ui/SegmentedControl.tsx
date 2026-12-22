@@ -9,6 +9,8 @@ export interface SegmentedOption<Value extends string = string> {
 
 export interface SegmentedControlProps<Value extends string = string> {
   "aria-label": string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
   value: Value;
   options: readonly SegmentedOption<Value>[];
   onChange: (value: Value, control: HTMLButtonElement) => void;
@@ -79,7 +81,9 @@ export function SegmentedControl<Value extends string = string>(
     <div
       class={`cb-segmented${props.iconOnly ? " cb-segmented--icons" : ""}${props.className ? ` ${props.className}` : ""}`}
       role="radiogroup"
-      aria-label={props["aria-label"]}
+      aria-label={props["aria-labelledby"] ? undefined : props["aria-label"]}
+      aria-labelledby={props["aria-labelledby"]}
+      aria-describedby={props["aria-describedby"]}
       data-testid={props["data-testid"]}
       aria-disabled={props.disabled || undefined}
       style={{
@@ -95,7 +99,7 @@ export function SegmentedControl<Value extends string = string>(
           type="button"
           role="radio"
           aria-checked={option.value === props.value}
-          aria-label={props.iconOnly ? option.label : undefined}
+          aria-label={option.label}
           title={props.iconOnly ? option.label : undefined}
           tabIndex={index === selectedIndex ? 0 : -1}
           disabled={props.disabled}

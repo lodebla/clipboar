@@ -1,0 +1,59 @@
+[package]
+name = "desktop-platform"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+e2e = []
+
+[dependencies]
+aes-gcm = "0.10"
+async-trait = "0.1"
+base64 = "0.22"
+desktop-contracts = { path = "../contracts" }
+futures-util = "0.3"
+clipboard-manager-host.workspace = true
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+resvg = { version = "0.45", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zeroize.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = "3.4"
+
+[target.'cfg(windows)'.dependencies]
+clipboard-manager-host-helper = { package = "clipboard-win-helper", path = "../../../native/win-helper" }
+clipboard-win = "5"
+native-dpapi = { path = "../../../native/dpapi" }
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_System_DataExchange",
+  "Win32_System_Ole",
+  "Win32_System_Memory",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"

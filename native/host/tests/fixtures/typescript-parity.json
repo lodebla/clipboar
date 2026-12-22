@@ -1,0 +1,26 @@
+{
+  "hmac": {
+    "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "serverNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "clientNonce": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "clientProof": "rZdYYq3U74W4YwVENlCx1srROl0KYeHuPJ9Vk0vJhpw",
+    "serverProof": "NMqeKYnh30ejhH0qpk1du9JiYXA_JQPkbkForx-OvNU"
+  },
+  "helloFrameHex": "520000007b2270726f746f636f6c56657273696f6e223a312c226964223a22766563746f722d30303031222c2274797065223a2248454c4c4f222c22636c69656e74223a7b226b696e64223a226368726f6d65227d7d",
+  "plainMailbox": {
+    "relativeName": "incoming/actor-fixture-1/operation-fixture-1.json",
+    "bytesUtf8": "{\"schemaVersion\":1,\"operationId\":\"operation-fixture-1\",\"actorId\":\"actor-fixture-1\",\"clock\":{\"wallTime\":123456,\"counter\":2,\"actorId\":\"actor-fixture-1\"},\"kind\":\"clip-upsert\",\"targetId\":\"clip-fixture-1\",\"encryptedBody\":{\"mode\":\"none\",\"body\":{\"content\":\"mailbox-vector\"}}}"
+  },
+  "sealedMailbox": {
+    "name": "RtcrVDmaJgOi4sm5hp4CvIFrzpILJJwFrqxdGpbRm48.sealed",
+    "bytesUtf8": "{\"format\":\"clipboard-manager-sealed-mailbox\",\"version\":1,\"profileId\":\"fixture-profile\",\"ephemeralKey\":\"KCK3DmTmMr04HV6vhCAoz7qAvgtNVmZ9wCBvyM4xCkg\",\"nonce\":\"7FOYvntchpiDfFm4\",\"ciphertext\":\"tZK99JzFFZVjwiBYiVS6syY26CywWDM9iLN05XEQnET2LbNsndJqcjWapjvThIXTYKJvfNImUi5-biE-6dQcW4S0iqSUBjH-ULxo6D01ukwJxzo3XTwKMhvKwfVMlROZ4bI6dxEG90QgLhXESGyk1xqwcvV3G1IzFaDEiwHNdVxvle9d1yoZ81IIp15DLL-XgtU8czdAySDyX5s3STm9tsmHuWU2fDQ2eo2Mh2F3FuUrtlwRRgdrX2N5rKt4-bBTV8n3PrxfucsIDnRYdfpIfI8fX2-8DQkrRxH8bjg-vAa6QxPqlogknRErBcskDeogG_kEBbfvBrM0ADPuv3ghL-zHoyHBZln3KDD3b6kfW9Txw_JIZo_v8PODjsY\"}",
+    "recipientPrivateHex": "bfa6ebf902a74b8c634474e079fce5320aa5115b078bf8bda8e82e2402ea0c59",
+    "recipientPublicHex": "72da91534e6bb0317003f6f0dcf653533c146805d21f2c9b160eed63e50bf054"
+  },
+  "chunking": {
+    "inputJsonBytes": 1100371,
+    "chunkCount": 3,
+    "chunkHashes": ["ab8b8ec5e4c7bbe9b4173f96eca00767ed5379a9a4aa992ccd995e19356f27b7", "bc352c1a1b928cae8d4d4681f00a7575937f07af41ac957e275fcd3d2a381c0e", "b124ad7b10bb98b5de125764a839303f755b14a1df1ef88d25f0f659ccd8e1c9"]
+  },
+  "safeSegments": [["Actor/A", "%41ctor%2F%41"], ["Con", "%43on"], ["a.b ", "a.b%20"], ["..", ".%2E"]]
+}

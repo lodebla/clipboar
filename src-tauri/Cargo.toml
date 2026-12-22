@@ -1,0 +1,123 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/*"]
+
+[package]
+name = "clipboard-desktop"
+version = "0.13.0"
+description = "ClipBoard Manager desktop application"
+edition = "2024"
+license = "MIT"
+default-run = "clipboard-desktop"
+
+[lib]
+name = "clipboard_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clipboard-desktop"
+path = "src/main.rs"
+
+[features]
+default = []
+# Selected by the Tauri CLI and packaged-mode smoke/benchmark binaries.
+custom-protocol = ["tauri/custom-protocol"]
+# Test-only hooks (fake paste target, control socket, isolated profile override).
+# Never enabled for a release build.
+e2e = ["desktop-services/e2e", "desktop-platform/e2e", "dep:desktop-e2e-tools"]
+
+[build-dependencies]
+tauri-build = "2.7"
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+clipboard-manager-host.workspace = true
+desktop-contracts = { path = "crates/contracts" }
+desktop-crypto = { path = "crates/crypto" }
+desktop-e2e-tools = { path = "crates/e2e-tools", optional = true }
+desktop-platform = { path = "crates/platform" }
+desktop-services = { path = "crates/services" }
+desktop-sync = { path = "crates/sync" }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.12", features = ["tray-icon", "image-png", "image-ico"] }
+tauri-plugin-dialog = "2.8"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-single-instance = "2.5"
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Layered-window alpha, ShellExecuteExW and COM for opening links, WinRT toasts for a paste that did
+# not go through; windows-registry is the safe Run-key API behind launch-at-login (no autostart
+# plugin: exact value name and quoting).
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_Foundation", "Win32_Globalization", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-registry = "0.6"
+drag = "2.1.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# GTK window opacity; the same gtk-rs version tauri's GTK window type comes from.
+gtk = "0.18"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tauri = { version = "2.12", features = ["test"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[profile.dev]
+# Line tables keep backtraces useful; full debuginfo made each test binary 60-136 MB.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+async-trait = "0.1"
+aes-gcm = "0.10"
+base64 = "0.22"
+hkdf = "0.12"
+hmac = "0.12"
+clipboard-manager-host = { path = "../native/host" }
+rquickjs = "0.14"
+icu_casemap = "2"
+icu_locale_core = "2"
+native-dpapi = { path = "../native/dpapi" }
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+libc = "0.2"
+icu_collator = "2"
+indexmap = { version = "2", features = ["serde"] }
+p256 = { version = "0.13", features = ["ecdsa", "ecdh", "pkcs8"] }
+pbkdf2 = "0.12"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "unbounded_depth"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+unicode-normalization = "0.1"
+url = "2"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

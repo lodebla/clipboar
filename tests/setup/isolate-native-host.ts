@@ -9,4 +9,3 @@ import { join } from "node:path";
  * (a runtime still starting in the background would fall back to the real dir).
  */
 process.env.CLIPBOARD_NATIVE_HOST_CONFIG_DIR ??= mkdtempSync(join(tmpdir(), "kb-test-native-host-"));
-export const ISOLATED_NATIVE_HOST_CONFIG_DIR = process.env.CLIPBOARD_NATIVE_HOST_CONFIG_DIR;
